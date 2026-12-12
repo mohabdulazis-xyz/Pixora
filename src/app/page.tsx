@@ -4,14 +4,13 @@ import { useEffect, useState } from 'react';
 import { supabase, Profile } from '@/lib/supabase';
 import AdminPanel from '@/components/AdminPanel';
 import PixoraStudio from '@/components/PixoraStudio';
-import { Aperture, Clock, Lock, Mail, User } from 'lucide-react';
+import { Aperture, Clock, Lock, Mail, User, ArrowRight } from 'lucide-react';
 
 export default function Home() {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [showAdmin, setShowAdmin] = useState(false);
 
-  // State Form Login / Daftar
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -63,7 +62,7 @@ export default function Home() {
       } else {
         setAuthMsg({
           type: 'success',
-          text: 'Pendaftaran berhasil! Jika diminta konfirmasi email, cek inbox Anda atau langsung login.',
+          text: 'Pendaftaran berhasil! Silakan login atau tunggu persetujuan Admin.',
         });
       }
     } else {
@@ -82,36 +81,41 @@ export default function Home() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-200 flex items-center justify-center">
+      <div className="min-h-screen bg-[#09090B] text-zinc-200 flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <Aperture className="w-10 h-10 text-indigo-500 animate-spin" />
-          <p className="text-sm text-zinc-400">Memuat Pixora...</p>
+          <div className="w-12 h-12 rounded-2xl bg-indigo-600/15 border border-indigo-500/30 flex items-center justify-center">
+            <Aperture className="w-6 h-6 text-indigo-400 animate-spin" />
+          </div>
+          <p className="text-xs font-mono tracking-wider uppercase text-zinc-400">Memuat Pixora...</p>
         </div>
       </div>
     );
   }
 
-  // 1. BELUM LOGIN -> TAMPILKAN HALAMAN LOGIN / DAFTAR
+  // 1. HALAMAN LOGIN / DAFTAR
   if (!profile) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-3xl bg-zinc-900 border border-zinc-800 p-8 shadow-2xl">
-          <div className="flex flex-col items-center text-center mb-6">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center text-white shadow-lg mb-3">
+      <div className="relative min-h-screen bg-[#09090B] text-zinc-100 flex items-center justify-center p-4 overflow-hidden">
+        {/* Aksen Cahaya Latar */}
+        <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[560px] h-[560px] rounded-full bg-indigo-600/15 blur-[120px]" />
+
+        <div className="relative w-full max-w-[420px] rounded-3xl bg-[#101013]/90 backdrop-blur-xl border border-zinc-800/90 p-8 shadow-2xl animate-modal">
+          <div className="flex flex-col items-center text-center mb-7">
+            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center text-white shadow-lg shadow-indigo-600/25 mb-3.5">
               <Aperture className="w-6 h-6" />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight">Pixora</h1>
-            <p className="text-xs text-zinc-400 mt-1">
-              {isRegister ? 'Daftar untuk meminta izin akses galeri' : 'Masuk ke studio arsip visual bersama'}
+            <h1 className="font-editorial font-bold text-3xl tracking-tight text-white">Pixora</h1>
+            <p className="text-xs text-zinc-400 mt-1.5">
+              {isRegister ? 'Ajukan akses untuk bergabung ke galeri bersama' : 'Studio arsip visual & kalender editorial bersama'}
             </p>
           </div>
 
           {authMsg && (
             <div
-              className={`mb-4 p-3 rounded-xl text-xs ${
+              className={`mb-5 p-3.5 rounded-2xl text-xs leading-relaxed ${
                 authMsg.type === 'error'
-                  ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
-                  : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                  ? 'bg-rose-500/10 text-rose-300 border border-rose-500/25'
+                  : 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/25'
               }`}
             >
               {authMsg.text}
@@ -121,7 +125,7 @@ export default function Home() {
           <form onSubmit={handleAuth} className="space-y-4">
             {isRegister && (
               <div>
-                <label className="block text-xs text-zinc-400 mb-1">Nama Lengkap</label>
+                <label className="block text-[11px] font-semibold text-zinc-400 mb-1.5">Nama Lengkap</label>
                 <div className="relative">
                   <User className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                   <input
@@ -130,14 +134,14 @@ export default function Home() {
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
                     placeholder="Nama kamu"
-                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm focus:outline-none focus:border-indigo-500"
+                    className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#09090B] border border-zinc-800 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500 transition"
                   />
                 </div>
               </div>
             )}
 
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">Email</label>
+              <label className="block text-[11px] font-semibold text-zinc-400 mb-1.5">Email</label>
               <div className="relative">
                 <Mail className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -146,13 +150,13 @@ export default function Home() {
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="nama@email.com"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm focus:outline-none focus:border-indigo-500"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#09090B] border border-zinc-800 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block text-xs text-zinc-400 mb-1">Password</label>
+              <label className="block text-[11px] font-semibold text-zinc-400 mb-1.5">Password</label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -162,7 +166,7 @@ export default function Home() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimal 6 karakter"
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 text-sm focus:outline-none focus:border-indigo-500"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#09090B] border border-zinc-800 text-sm text-white placeholder:text-zinc-600 focus:outline-none focus:border-indigo-500 transition"
                 />
               </div>
             </div>
@@ -170,20 +174,21 @@ export default function Home() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-semibold transition cursor-pointer disabled:opacity-50"
+              className="w-full mt-2 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white text-sm font-semibold shadow-lg shadow-indigo-600/20 flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-50"
             >
-              {submitting ? 'Memproses...' : isRegister ? 'Daftar Sekarang' : 'Masuk'}
+              <span>{submitting ? 'Memproses...' : isRegister ? 'Daftar Sekarang' : 'Masuk ke Pixora'}</span>
+              {!submitting && <ArrowRight className="w-4 h-4" />}
             </button>
           </form>
 
-          <p className="text-center text-xs text-zinc-400 mt-6">
+          <p className="text-center text-xs text-zinc-400 mt-6 pt-5 border-t border-zinc-800/80">
             {isRegister ? 'Sudah punya akun?' : 'Belum punya akun?'}{' '}
             <button
               onClick={() => {
                 setIsRegister(!isRegister);
                 setAuthMsg(null);
               }}
-              className="text-indigo-400 hover:underline font-semibold cursor-pointer"
+              className="text-indigo-400 hover:text-indigo-300 hover:underline font-semibold cursor-pointer"
             >
               {isRegister ? 'Masuk di sini' : 'Daftar di sini'}
             </button>
@@ -193,32 +198,34 @@ export default function Home() {
     );
   }
 
-  // 2. STATUS PENDING / REJECTED -> RUANG TUNGGU PERSETUJUAN ADMIN
+  // 2. RUANG TUNGGU PERSETUJUAN ADMIN
   if (profile.status !== 'approved') {
     return (
-      <div className="min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center p-4">
-        <div className="w-full max-w-md rounded-3xl bg-zinc-900 border border-zinc-800 p-8 text-center shadow-2xl">
-          <div className="w-14 h-14 rounded-2xl bg-amber-500/15 text-amber-400 flex items-center justify-center mx-auto mb-4">
+      <div className="relative min-h-screen bg-[#09090B] text-zinc-100 flex items-center justify-center p-4 overflow-hidden">
+        <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[500px] h-[500px] rounded-full bg-amber-500/10 blur-[120px]" />
+
+        <div className="relative w-full max-w-md rounded-3xl bg-[#101013]/90 backdrop-blur-xl border border-zinc-800 p-8 text-center shadow-2xl animate-modal">
+          <div className="w-14 h-14 rounded-2xl bg-amber-500/15 border border-amber-500/25 text-amber-400 flex items-center justify-center mx-auto mb-5">
             <Clock className="w-7 h-7" />
           </div>
-          <h2 className="text-xl font-bold">
-            {profile.status === 'rejected' ? 'Akses Ditolak' : 'Menunggu Persetujuan Admin'}
+          <h2 className="font-editorial font-bold text-2xl text-white">
+            {profile.status === 'rejected' ? 'Akses Ditolak' : 'Menunggu Persetujuan'}
           </h2>
-          <p className="text-sm text-zinc-400 mt-2 leading-relaxed">
+          <p className="text-xs sm:text-sm text-zinc-400 mt-2.5 leading-relaxed">
             {profile.status === 'rejected'
               ? 'Maaf, permintaan akses akun Anda tidak disetujui oleh Admin Pixora.'
               : `Halo ${profile.full_name || profile.email}, akun Anda sudah terdaftar dan sedang menunggu persetujuan Admin sebelum bisa mengakses galeri.`}
           </p>
-          <div className="mt-6 flex items-center justify-center gap-3">
+          <div className="mt-7 flex items-center justify-center gap-3">
             <button
               onClick={loadUserProfile}
-              className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold transition cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold transition cursor-pointer"
             >
               Cek Status Lagi
             </button>
             <button
               onClick={handleLogout}
-              className="px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white text-xs font-semibold transition cursor-pointer"
+              className="px-4 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/25 text-xs font-semibold transition cursor-pointer"
             >
               Keluar
             </button>
@@ -228,7 +235,7 @@ export default function Home() {
     );
   }
 
-  // 3. STATUS APPROVED -> MASUK KE GALERI & KALENDER PIXORA
+  // 3. GALERI & KALENDER PIXORA
   return (
     <>
       <PixoraStudio
