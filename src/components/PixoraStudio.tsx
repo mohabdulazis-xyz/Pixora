@@ -51,18 +51,73 @@ const KATEGORI_LIST = ['Semua', 'Favorit', 'Perjalanan', 'Arsitektur', 'Alam', '
 
 const padZero = (n: number) => String(n).padStart(2, '0');
 
+// Format: 12 Desember 2026
+const formatTanggalIndo = (dateStr: string) => {
+  if (!dateStr) return '';
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return dateStr;
+  const [y, m, d] = parts;
+  return `${d} ${NAMA_BULAN[m - 1]} ${y}`;
+};
+
+// Format: Sabtu, 12 Desember 2026
 const formatTanggalLengkap = (dateStr: string) => {
   if (!dateStr) return '';
-  const [y, m, d] = dateStr.split('-').map(Number);
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return dateStr;
+  const [y, m, d] = parts;
   const dt = new Date(y, m - 1, d);
   return `${NAMA_HARI[dt.getDay()]}, ${d} ${NAMA_BULAN[m - 1]} ${y}`;
 };
 
-const formatTanggalSingkat = (dateStr: string) => {
-  if (!dateStr) return '';
-  const [y, m, d] = dateStr.split('-').map(Number);
-  return `${d} ${BULAN_SINGKAT[m - 1]} ${y}`;
-};
+// Komponen Input Tanggal kustom yang selalu tampil sebagai "12 Desember 2026"
+function IndoDateInput({
+  value,
+  onChange,
+  placeholder = 'Pilih tanggal',
+  disabled = false,
+  required = false,
+  className = '',
+  showIcon = true
+}: {
+  value: string;
+  onChange: (val: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  required?: boolean;
+  className?: string;
+  showIcon?: boolean;
+}) {
+  return (
+    <div
+      className={`relative flex items-center justify-between gap-2 select-none ${
+        disabled ? 'opacity-75 cursor-default' : 'cursor-pointer'
+      } ${className}`}
+    >
+      <span className={`truncate ${value ? '' : 'opacity-55'}`}>
+        {value ? formatTanggalIndo(value) : placeholder}
+      </span>
+      {showIcon && <Calendar className="w-3.5 h-3.5 opacity-60 shrink-0" />}
+      <input
+        type="date"
+        required={required}
+        disabled={disabled}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onClick={(e) => {
+          if (!disabled) {
+            try {
+              e.currentTarget.showPicker();
+            } catch {
+              // Fallback browser yang tidak mendukung showPicker
+            }
+          }
+        }}
+        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
+      />
+    </div>
+  );
+}
 
 export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraStudioProps) {
   const now = new Date();
@@ -73,9 +128,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const [loading, setLoading] = useState(true);
   const [darkMode, setDarkMode] = useState(true);
   const [accent, setAccent] = useState<AccentKey>('indigo');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
 
-  // State Pengaturan (Settings Modal)
+  // State Pengaturan
   const [showSettings, setShowSettings] = useState(false);
   const [settingsTab, setSettingsTab] = useState<'appearance' | 'profile' | 'upload'>('appearance');
   const [displayName, setDisplayName] = useState(profile.full_name || '');
@@ -125,7 +179,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const [slideshow, setSlideshow] = useState(false);
   const [inlineSaved, setInlineSaved] = useState(false);
 
-  // Toast Notifikasi
   const [toast, setToast] = useState<string | null>(null);
   const showToast = (msg: string) => {
     setToast(msg);
@@ -134,36 +187,27 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   const theme = ACCENTS[accent];
 
-  // Muat preferensi dari browser
   useEffect(() => {
     const savedAccent = localStorage.getItem('pixora_accent') as AccentKey | null;
     const savedTheme = localStorage.getItem('pixora_theme');
-    const savedView = localStorage.getItem('pixora_default_view') as ViewMode | null;
     const savedCam = localStorage.getItem('pixora_default_camera');
     const savedExif = localStorage.getItem('pixora_default_exif');
 
     if (savedAccent && ACCENTS[savedAccent]) setAccent(savedAccent);
     if (savedTheme === 'light') setDarkMode(false);
-    if (savedView && ['grouped', 'grid', 'masonry', 'story'].includes(savedView)) setViewMode(savedView);
     if (savedCam) setDefaultCamera(savedCam);
     if (savedExif) setDefaultExif(savedExif);
-    if (window.innerWidth < 1024) setSidebarOpen(false);
   }, []);
 
-  const setThemeMode = (isDark: boolean) => {
-    setDarkMode(isDark);
-    localStorage.setItem('pixora_theme', isDark ? 'dark' : 'light');
+  const toggleTheme = () => {
+    const next = !darkMode;
+    setDarkMode(next);
+    localStorage.setItem('pixora_theme', next ? 'dark' : 'light');
   };
 
   const changeAccent = (key: AccentKey) => {
     setAccent(key);
     localStorage.setItem('pixora_accent', key);
-  };
-
-  const changeDefaultView = (mode: ViewMode) => {
-    setViewMode(mode);
-    localStorage.setItem('pixora_default_view', mode);
-    showToast(`Tampilan default diatur ke mode ${mode}`);
   };
 
   const saveUploadDefaults = (e: React.FormEvent) => {
@@ -181,15 +225,11 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       .update({ full_name: displayName.trim() })
       .eq('id', profile.id);
 
-    if (error) {
-      showToast('Gagal memperbarui nama: ' + error.message);
-    } else {
-      showToast('Nama profil berhasil diperbarui!');
-    }
+    if (error) showToast('Gagal memperbarui nama: ' + error.message);
+    else showToast('Nama profil berhasil diperbarui!');
     setSavingProfile(false);
   };
 
-  // Ambil semua foto dari Supabase
   const fetchPhotos = async () => {
     setLoading(true);
     const { data, error } = await supabase
@@ -198,9 +238,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       .order('date', { ascending: false })
       .order('created_at', { ascending: false });
 
-    if (!error && data) {
-      setPhotos(data as Photo[]);
-    }
+    if (!error && data) setPhotos(data as Photo[]);
     setLoading(false);
   };
 
@@ -208,26 +246,22 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     fetchPhotos();
   }, []);
 
-  // Daftar lokasi unik
   const uniqueLocations = useMemo(() => {
     return [...new Set(photos.map((p) => p.location).filter(Boolean))].sort();
   }, [photos]);
 
-  // Statistik ringkas
   const stats = useMemo(() => {
     const uniqueDays = new Set(photos.map((p) => p.date)).size;
     const favs = photos.filter((p) => p.favorite).length;
     return { total: photos.length, days: uniqueDays, favs };
   }, [photos]);
 
-  // Hitung 7 hari terakhir
   const sevenDaysAgoStr = useMemo(() => {
     const d = new Date(now);
     d.setDate(d.getDate() - 6);
     return `${d.getFullYear()}-${padZero(d.getMonth() + 1)}-${padZero(d.getDate())}`;
   }, []);
 
-  // Filter & Urutkan Foto
   const filteredPhotos = useMemo(() => {
     return photos
       .filter((p) => {
@@ -251,7 +285,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       .sort((a, b) => (sortOrder === 'desc' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
   }, [photos, quickFilter, todayStr, sevenDaysAgoStr, selectedDate, selectedMonth, rangeStart, rangeEnd, selectedCategory, selectedLocation, searchQuery, sortOrder]);
 
-  // Slideshow Timer
   useEffect(() => {
     if (!slideshow || lightboxIndex === null || filteredPhotos.length <= 1) return;
     const timer = setInterval(() => {
@@ -260,7 +293,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     return () => clearInterval(timer);
   }, [slideshow, lightboxIndex, filteredPhotos.length]);
 
-  // Shortcut Keyboard di Lightbox
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (lightboxIndex === null) return;
@@ -296,7 +328,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setSearchQuery('');
   };
 
-  // Buka Modal Tambah / Edit
   const openModal = (photo: Photo | null = null, prefillDate?: string) => {
     setFileToUpload(null);
     if (photo) {
@@ -331,7 +362,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setShowModal(true);
   };
 
-  // Simpan Foto
   const handleSavePhoto = async (e: React.FormEvent) => {
     e.preventDefault();
     setUploading(true);
@@ -392,7 +422,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setUploading(false);
   };
 
-  // Update Field Langsung (Inline Edit di Lightbox)
   const updatePhotoField = async (photo: Photo, field: keyof Photo, value: string | boolean) => {
     setPhotos((prev) => prev.map((p) => (p.id === photo.id ? { ...p, [field]: value } : p)));
     const { error } = await supabase.from('photos').update({ [field]: value }).eq('id', photo.id);
@@ -402,13 +431,11 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     }
   };
 
-  // Hapus Foto Tunggal
   const deletePhoto = async (photo: Photo) => {
     if (!confirm(`Hapus momen "${photo.title}"?`)) return;
     const { error } = await supabase.from('photos').delete().eq('id', photo.id);
-    if (error) {
-      showToast('Tidak memiliki izin untuk menghapus foto ini.');
-    } else {
+    if (error) showToast('Tidak memiliki izin untuk menghapus foto ini.');
+    else {
       setLightboxIndex(null);
       setSlideshow(false);
       setPhotos((prev) => prev.filter((p) => p.id !== photo.id));
@@ -416,7 +443,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     }
   };
 
-  // Seleksi Massal
   const toggleSelect = (id: string) => {
     const next = new Set(selectedIds);
     if (next.has(id)) next.delete(id);
@@ -435,9 +461,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     const ids = Array.from(selectedIds);
     if (!ids.length) return;
     const { error } = await supabase.from('photos').update(updates).in('id', ids);
-    if (error) {
-      showToast('Beberapa foto gagal diperbarui (cek izin akses).');
-    } else {
+    if (error) showToast('Beberapa foto gagal diperbarui (cek izin akses).');
+    else {
       setPhotos((prev) => prev.map((p) => (selectedIds.has(p.id) ? { ...p, ...updates } : p)));
       showToast(successMsg);
       exitSelection();
@@ -448,25 +473,22 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     const ids = Array.from(selectedIds);
     if (!ids.length || !confirm(`Hapus ${ids.length} foto terpilih?`)) return;
     const { error } = await supabase.from('photos').delete().in('id', ids);
-    if (error) {
-      showToast('Gagal menghapus beberapa foto (hanya pemilik/admin yang bisa menghapus).');
-    } else {
+    if (error) showToast('Gagal menghapus beberapa foto (hanya pemilik/admin yang bisa menghapus).');
+    else {
       setPhotos((prev) => prev.filter((p) => !selectedIds.has(p.id)));
       showToast(`${ids.length} foto berhasil dihapus.`);
       exitSelection();
     }
   };
 
-  // Drag & Drop Foto ke Tanggal Kalender
   const handleDropToDate = async (photoId: string, targetDate: string) => {
     const target = photos.find((p) => p.id === photoId);
     if (!target || target.date === targetDate || !canModify(target)) return;
     setPhotos((prev) => prev.map((p) => (p.id === photoId ? { ...p, date: targetDate } : p)));
     const { error } = await supabase.from('photos').update({ date: targetDate }).eq('id', photoId);
-    if (!error) showToast(`"${target.title}" dipindahkan ke ${formatTanggalSingkat(targetDate)}`);
+    if (!error) showToast(`"${target.title}" dipindahkan ke ${formatTanggalIndo(targetDate)}`);
   };
 
-  // Data Kalender
   const photosByDate = useMemo(() => {
     const map: Record<string, Photo[]> = {};
     photos.forEach((p) => {
@@ -506,17 +528,15 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     <div className={darkMode ? 'dark' : ''}>
       <div className="min-h-screen bg-[#FAF9F6] text-zinc-800 dark:bg-[#09090B] dark:text-zinc-100 transition-colors duration-300">
 
-        {/* Toast Notifikasi */}
         {toast && (
           <div className="fixed bottom-5 right-5 z-[90] px-4 py-3 rounded-2xl bg-zinc-900/95 text-white border border-zinc-700/80 shadow-2xl text-xs font-medium backdrop-blur-xl animate-modal">
             {toast}
           </div>
         )}
 
-        {/* HEADER PIXORA (BERSIH & MINIMALIS) */}
+        {/* HEADER PIXORA */}
         <header className="sticky top-0 z-30 bg-[#FAF9F6]/85 dark:bg-[#09090B]/85 backdrop-blur-xl border-b border-zinc-200/80 dark:border-zinc-800/80 transition-colors">
-          <div className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[70px] flex items-center justify-between gap-3">
-            {/* Kiri: Khusus Brand Pixora */}
+          <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[70px] flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className={`w-10 h-10 rounded-2xl ${theme.bg} flex items-center justify-center text-white shadow-lg`}>
                 <Aperture className="w-5 h-5" />
@@ -536,7 +556,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               </div>
             </div>
 
-            {/* Kanan: Pilih, Admin, Pengaturan, Tambah Momen */}
             <div className="flex items-center gap-2">
               <button
                 onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
@@ -560,6 +579,15 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </button>
               )}
 
+              {/* Tombol Mode Gelap / Terang di Header */}
+              <button
+                onClick={toggleTheme}
+                title={darkMode ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
+                className="p-2.5 rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-[#101013] text-zinc-700 dark:text-amber-400 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+              >
+                {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </button>
+
               <button
                 onClick={() => setShowSettings(true)}
                 title="Pengaturan Pixora"
@@ -579,278 +607,266 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         </header>
 
-        {/* BACKDROP DRAWER MOBILE */}
-        {sidebarOpen && (
-          <div
-            onClick={() => setSidebarOpen(false)}
-            className="fixed inset-0 z-40 bg-black/60 backdrop-blur-sm lg:hidden"
-          />
-        )}
-
         {/* KONTEN UTAMA */}
-        <main className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
+        <main className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
 
-          {/* SIDEBAR KALENDER */}
-          {sidebarOpen && (
-            <aside className="fixed inset-y-0 left-0 z-50 w-[340px] sm:w-[380px] bg-[#FAF9F6] dark:bg-[#09090B] lg:bg-transparent lg:dark:bg-transparent p-4 lg:p-0 overflow-y-auto lg:overflow-visible lg:static lg:w-[385px] shrink-0 lg:sticky lg:top-24 space-y-5">
-              <div className="flex items-center justify-between lg:hidden pb-3 border-b border-zinc-200 dark:border-zinc-800">
-                <span className="font-editorial font-bold text-lg">Kalender & Kronologi</span>
-                <button
-                  onClick={() => setSidebarOpen(false)}
-                  className="p-2 rounded-xl bg-zinc-200/70 dark:bg-zinc-800"
-                >
-                  <X className="w-4 h-4" />
-                </button>
+          {/* SIDEBAR KALENDER (SELALU TAMPIL DEFAULT) */}
+          <aside className="w-full lg:w-[365px] shrink-0 lg:sticky lg:top-24 space-y-5">
+            {/* Kartu Kalender Utama */}
+            <div className="bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 shadow-sm">
+              <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-zinc-100/90 dark:bg-[#09090B] border border-zinc-200/70 dark:border-zinc-800 mb-4">
+                {([
+                  ['all', 'Semua'],
+                  ['today', 'Hari Ini'],
+                  ['7days', '7 Hari'],
+                  ['month', 'Bulan Ini']
+                ] as const).map(([key, label]) => (
+                  <button
+                    key={key}
+                    onClick={() => {
+                      setQuickFilter(key);
+                      setSelectedDate(null);
+                      setRangeStart('');
+                      setRangeEnd('');
+                      setSelectedMonth(key === 'month' ? currentYM : null);
+                    }}
+                    className={`py-1.5 rounded-xl text-[11px] font-semibold transition cursor-pointer ${
+                      quickFilter === key
+                        ? 'bg-white dark:bg-[#141417] text-zinc-900 dark:text-white shadow-sm'
+                        : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
               </div>
 
-              {/* Kartu Kalender Utama */}
-              <div className="bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 shadow-sm">
-                <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-zinc-100/90 dark:bg-[#09090B] border border-zinc-200/70 dark:border-zinc-800 mb-4">
-                  {([
-                    ['all', 'Semua'],
-                    ['today', 'Hari Ini'],
-                    ['7days', '7 Hari'],
-                    ['month', 'Bulan Ini']
-                  ] as const).map(([key, label]) => (
+              {/* Navigasi Bulan & Tahun */}
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center gap-1">
+                  <select
+                    value={calMonth}
+                    onChange={(e) => setCalMonth(Number(e.target.value))}
+                    className="font-editorial font-bold text-lg text-zinc-900 dark:text-white bg-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800 px-2 py-1 rounded-xl cursor-pointer focus:outline-none"
+                  >
+                    {NAMA_BULAN.map((nama, i) => (
+                      <option key={nama} value={i} className="bg-white dark:bg-zinc-900 text-sm font-sans">
+                        {nama}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={calYear}
+                    onChange={(e) => setCalYear(Number(e.target.value))}
+                    className="font-mono font-semibold text-sm text-zinc-600 dark:text-zinc-300 bg-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800 px-2 py-1 rounded-xl cursor-pointer focus:outline-none"
+                  >
+                    {Array.from({ length: 11 }, (_, i) => 2020 + i).map((y) => (
+                      <option key={y} value={y} className="bg-white dark:bg-zinc-900">
+                        {y}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => {
+                      if (calMonth === 0) { setCalMonth(11); setCalYear(calYear - 1); }
+                      else setCalMonth(calMonth - 1);
+                    }}
+                    className="p-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 cursor-pointer"
+                  >
+                    <ChevronLeft className="w-4 h-4" />
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (calMonth === 11) { setCalMonth(0); setCalYear(calYear + 1); }
+                      else setCalMonth(calMonth + 1);
+                    }}
+                    className="p-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 cursor-pointer"
+                  >
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Label Hari */}
+              <div className="grid grid-cols-7 gap-1.5 text-center mb-2 text-[10px] font-mono font-semibold uppercase text-zinc-400">
+                <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span>
+                <span className="text-rose-400">Sab</span><span className="text-rose-400">Min</span>
+              </div>
+
+              {/* Grid Tanggal */}
+              <div className="grid grid-cols-7 gap-1.5">
+                {Array.from({ length: startOffset }).map((_, i) => <div key={`empty-${i}`} className="aspect-square" />)}
+                {Array.from({ length: daysInMonth }).map((_, idx) => {
+                  const day = idx + 1;
+                  const dateStr = `${calYear}-${padZero(calMonth + 1)}-${padZero(day)}`;
+                  const dayPhotos = photosByDate[dateStr] || [];
+                  const isSelected = quickFilter === 'date' && selectedDate === dateStr;
+                  const isToday = dateStr === todayStr;
+
+                  return (
                     <button
-                      key={key}
+                      key={dateStr}
                       onClick={() => {
-                        setQuickFilter(key);
-                        setSelectedDate(null);
-                        setRangeStart('');
-                        setRangeEnd('');
-                        setSelectedMonth(key === 'month' ? currentYM : null);
+                        if (isSelected) {
+                          setQuickFilter('all');
+                          setSelectedDate(null);
+                        } else {
+                          setQuickFilter('date');
+                          setSelectedDate(dateStr);
+                          setSelectedMonth(null);
+                        }
                       }}
-                      className={`py-1.5 rounded-xl text-[11px] font-semibold transition cursor-pointer ${
-                        quickFilter === key
-                          ? 'bg-white dark:bg-[#141417] text-zinc-900 dark:text-white shadow-sm'
-                          : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                      onDragOver={(e) => e.preventDefault()}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        const pid = e.dataTransfer.getData('text/plain');
+                        if (pid) handleDropToDate(pid, dateStr);
+                      }}
+                      className={`group relative aspect-square rounded-2xl overflow-hidden flex flex-col items-center justify-center text-xs font-mono transition cursor-pointer ${
+                        isSelected
+                          ? `ring-2 ${theme.ring} scale-105 shadow-md z-10`
+                          : isToday
+                          ? 'ring-2 ring-amber-500 font-bold'
+                          : ''
+                      } ${
+                        dayPhotos.length > 0
+                          ? 'text-white font-bold shadow-sm'
+                          : 'hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
                       }`}
                     >
-                      {label}
+                      {dayPhotos.length > 0 && (
+                        <>
+                          <img src={dayPhotos[0].url} alt="" className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition duration-300" />
+                          <div className="absolute inset-0 bg-black/45 group-hover:bg-black/30 transition" />
+                        </>
+                      )}
+                      <span className="relative z-10">{day}</span>
+                      {dayPhotos.length > 0 && (
+                        <span className="relative z-10 mt-0.5 px-1.5 py-[1px] rounded-full bg-white/95 text-zinc-900 text-[9px] font-bold leading-none">
+                          {dayPhotos.length}
+                        </span>
+                      )}
                     </button>
-                  ))}
-                </div>
+                  );
+                })}
+              </div>
 
-                {/* Navigasi Bulan & Tahun Dropdown */}
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-1">
-                    <select
-                      value={calMonth}
-                      onChange={(e) => setCalMonth(Number(e.target.value))}
-                      className="font-editorial font-bold text-lg text-zinc-900 dark:text-white bg-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800 px-2 py-1 rounded-xl cursor-pointer focus:outline-none"
-                    >
-                      {NAMA_BULAN.map((nama, i) => (
-                        <option key={nama} value={i} className="bg-white dark:bg-zinc-900 text-sm font-sans">
-                          {nama}
-                        </option>
-                      ))}
-                    </select>
-                    <select
-                      value={calYear}
-                      onChange={(e) => setCalYear(Number(e.target.value))}
-                      className="font-mono font-semibold text-sm text-zinc-600 dark:text-zinc-300 bg-transparent hover:bg-zinc-100 dark:hover:bg-zinc-800 px-2 py-1 rounded-xl cursor-pointer focus:outline-none"
-                    >
-                      {Array.from({ length: 11 }, (_, i) => 2020 + i).map((y) => (
-                        <option key={y} value={y} className="bg-white dark:bg-zinc-900">
-                          {y}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div className="flex items-center gap-1">
+              {/* Rentang Tanggal Kustom (Format 12 Desember 2026) */}
+              <div className="mt-4 pt-3.5 border-t border-zinc-100 dark:border-zinc-800 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
+                  <span className="flex items-center gap-1.5">
+                    <CalendarSearch className={`w-3.5 h-3.5 ${theme.text}`} /> Periode:
+                  </span>
+                  {(rangeStart || rangeEnd) && (
                     <button
-                      onClick={() => {
-                        if (calMonth === 0) { setCalMonth(11); setCalYear(calYear - 1); }
-                        else setCalMonth(calMonth - 1);
-                      }}
-                      className="p-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 cursor-pointer"
+                      onClick={() => { setRangeStart(''); setRangeEnd(''); setQuickFilter('all'); }}
+                      className="text-[10px] text-rose-500 hover:underline cursor-pointer"
                     >
-                      <ChevronLeft className="w-4 h-4" />
+                      Hapus
                     </button>
-                    <button
-                      onClick={() => {
-                        if (calMonth === 11) { setCalMonth(0); setCalYear(calYear + 1); }
-                        else setCalMonth(calMonth + 1);
-                      }}
-                      className="p-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400 cursor-pointer"
-                    >
-                      <ChevronRight className="w-4 h-4" />
-                    </button>
-                  </div>
+                  )}
                 </div>
-
-                {/* Label Hari */}
-                <div className="grid grid-cols-7 gap-1.5 text-center mb-2 text-[10px] font-mono font-semibold uppercase text-zinc-400">
-                  <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span>
-                  <span className="text-rose-400">Sab</span><span className="text-rose-400">Min</span>
-                </div>
-
-                {/* Grid Tanggal */}
-                <div className="grid grid-cols-7 gap-1.5">
-                  {Array.from({ length: startOffset }).map((_, i) => <div key={`empty-${i}`} className="aspect-square" />)}
-                  {Array.from({ length: daysInMonth }).map((_, idx) => {
-                    const day = idx + 1;
-                    const dateStr = `${calYear}-${padZero(calMonth + 1)}-${padZero(day)}`;
-                    const dayPhotos = photosByDate[dateStr] || [];
-                    const isSelected = quickFilter === 'date' && selectedDate === dateStr;
-                    const isToday = dateStr === todayStr;
-
-                    return (
-                      <button
-                        key={dateStr}
-                        onClick={() => {
-                          if (isSelected) {
-                            setQuickFilter('all');
-                            setSelectedDate(null);
-                          } else {
-                            setQuickFilter('date');
-                            setSelectedDate(dateStr);
-                            setSelectedMonth(null);
-                          }
-                          if (window.innerWidth < 1024) setSidebarOpen(false);
-                        }}
-                        onDragOver={(e) => e.preventDefault()}
-                        onDrop={(e) => {
-                          e.preventDefault();
-                          const pid = e.dataTransfer.getData('text/plain');
-                          if (pid) handleDropToDate(pid, dateStr);
-                        }}
-                        className={`group relative aspect-square rounded-2xl overflow-hidden flex flex-col items-center justify-center text-xs font-mono transition cursor-pointer ${
-                          isSelected
-                            ? `ring-2 ${theme.ring} scale-105 shadow-md z-10`
-                            : isToday
-                            ? 'ring-2 ring-amber-500 font-bold'
-                            : ''
-                        } ${
-                          dayPhotos.length > 0
-                            ? 'text-white font-bold shadow-sm'
-                            : 'hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-600 dark:text-zinc-400'
-                        }`}
-                      >
-                        {dayPhotos.length > 0 && (
-                          <>
-                            <img src={dayPhotos[0].url} alt="" className="absolute inset-0 w-full h-full object-cover group-hover:scale-110 transition duration-300" />
-                            <div className="absolute inset-0 bg-black/45 group-hover:bg-black/30 transition" />
-                          </>
-                        )}
-                        <span className="relative z-10">{day}</span>
-                        {dayPhotos.length > 0 && (
-                          <span className="relative z-10 mt-0.5 px-1.5 py-[1px] rounded-full bg-white/95 text-zinc-900 text-[9px] font-bold leading-none">
-                            {dayPhotos.length}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Rentang Tanggal Kustom */}
-                <div className="mt-4 pt-3.5 border-t border-zinc-100 dark:border-zinc-800 space-y-2">
-                  <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
-                    <span className="flex items-center gap-1.5">
-                      <CalendarSearch className={`w-3.5 h-3.5 ${theme.text}`} /> Rentang Kustom
-                    </span>
-                    {(rangeStart || rangeEnd) && (
-                      <button
-                        onClick={() => { setRangeStart(''); setRangeEnd(''); setQuickFilter('all'); }}
-                        className="text-[10px] text-rose-500 hover:underline cursor-pointer"
-                      >
-                        Hapus
-                      </button>
-                    )}
-                  </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <input
-                      type="date"
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <span className="block text-[9px] font-mono uppercase text-zinc-400 mb-1">Dari</span>
+                    <IndoDateInput
                       value={rangeStart}
-                      onChange={(e) => { setRangeStart(e.target.value); setQuickFilter('range'); }}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-[11px] font-mono"
+                      onChange={(val) => { setRangeStart(val); setQuickFilter(val || rangeEnd ? 'range' : 'all'); }}
+                      placeholder="Pilih tanggal"
+                      showIcon={false}
+                      className="w-full px-2.5 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-[11px] font-medium"
                     />
-                    <input
-                      type="date"
+                  </div>
+                  <div>
+                    <span className="block text-[9px] font-mono uppercase text-zinc-400 mb-1">Sampai</span>
+                    <IndoDateInput
                       value={rangeEnd}
-                      onChange={(e) => { setRangeEnd(e.target.value); setQuickFilter('range'); }}
-                      className="w-full px-2.5 py-1.5 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-[11px] font-mono"
+                      onChange={(val) => { setRangeEnd(val); setQuickFilter(rangeStart || val ? 'range' : 'all'); }}
+                      placeholder="Pilih tanggal"
+                      showIcon={false}
+                      className="w-full px-2.5 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-[11px] font-medium"
                     />
                   </div>
                 </div>
               </div>
+            </div>
 
-              {/* Kartu Heatmap Tahunan & Statistik */}
-              <div className="bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 shadow-sm">
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
-                    <Flame className={`w-3.5 h-3.5 ${theme.text}`} /> Aktivitas {calYear}
-                  </span>
-                  <span className={`text-xs font-mono ${theme.text} font-semibold`}>
-                    {monthCounts.reduce((a, b) => a + b, 0)} foto
-                  </span>
-                </div>
-                <div className="grid grid-cols-6 gap-1.5 mb-4">
-                  {BULAN_SINGKAT.map((label, idx) => {
-                    const count = monthCounts[idx];
-                    const ym = `${calYear}-${padZero(idx + 1)}`;
-                    const isSel = quickFilter === 'month' && selectedMonth === ym;
-                    return (
-                      <button
-                        key={label}
-                        onClick={() => {
-                          setCalMonth(idx);
-                          if (isSel) { setQuickFilter('all'); setSelectedMonth(null); }
-                          else { setQuickFilter('month'); setSelectedMonth(ym); setSelectedDate(null); }
-                        }}
-                        className={`py-2 rounded-xl text-center border text-[10px] transition cursor-pointer ${
-                          isSel ? 'ring-2 ring-amber-500 scale-105' : ''
-                        } ${
-                          count >= 3
-                            ? `${theme.bg} text-white border-transparent shadow-sm`
-                            : count >= 1
-                            ? `${theme.softBg} ${theme.text} ${theme.border}`
-                            : 'bg-zinc-100 dark:bg-[#09090B] text-zinc-400 border-transparent'
-                        }`}
-                      >
-                        <div className="font-bold">{label}</div>
-                        <div className="font-mono opacity-80 mt-0.5">{count || '·'}</div>
-                      </button>
-                    );
-                  })}
-                </div>
+            {/* Heatmap Tahunan & Statistik */}
+            <div className="bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 shadow-sm">
+              <div className="flex items-center justify-between mb-3">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
+                  <Flame className={`w-3.5 h-3.5 ${theme.text}`} /> Aktivitas {calYear}
+                </span>
+                <span className={`text-xs font-mono ${theme.text} font-semibold`}>
+                  {monthCounts.reduce((a, b) => a + b, 0)} foto
+                </span>
+              </div>
+              <div className="grid grid-cols-6 gap-1.5 mb-4">
+                {BULAN_SINGKAT.map((label, idx) => {
+                  const count = monthCounts[idx];
+                  const ym = `${calYear}-${padZero(idx + 1)}`;
+                  const isSel = quickFilter === 'month' && selectedMonth === ym;
+                  return (
+                    <button
+                      key={label}
+                      onClick={() => {
+                        setCalMonth(idx);
+                        if (isSel) { setQuickFilter('all'); setSelectedMonth(null); }
+                        else { setQuickFilter('month'); setSelectedMonth(ym); setSelectedDate(null); }
+                      }}
+                      className={`py-2 rounded-xl text-center border text-[10px] transition cursor-pointer ${
+                        isSel ? 'ring-2 ring-amber-500 scale-105' : ''
+                      } ${
+                        count >= 3
+                          ? `${theme.bg} text-white border-transparent shadow-sm`
+                          : count >= 1
+                          ? `${theme.softBg} ${theme.text} ${theme.border}`
+                          : 'bg-zinc-100 dark:bg-[#09090B] text-zinc-400 border-transparent'
+                      }`}
+                    >
+                      <div className="font-bold">{label}</div>
+                      <div className="font-mono opacity-80 mt-0.5">{count || '·'}</div>
+                    </button>
+                  );
+                })}
+              </div>
 
-                <div className="grid grid-cols-3 gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800 text-center">
-                  <div className="bg-zinc-50 dark:bg-[#09090B] rounded-2xl p-2.5">
-                    <p className="font-mono font-bold text-base text-zinc-900 dark:text-white">{stats.total}</p>
-                    <p className="text-[10px] text-zinc-500">Total Foto</p>
-                  </div>
-                  <div className="bg-zinc-50 dark:bg-[#09090B] rounded-2xl p-2.5">
-                    <p className="font-mono font-bold text-base text-zinc-900 dark:text-white">{stats.days}</p>
-                    <p className="text-[10px] text-zinc-500">Hari Aktif</p>
-                  </div>
-                  <div className="bg-zinc-50 dark:bg-[#09090B] rounded-2xl p-2.5">
-                    <p className="font-mono font-bold text-base text-rose-500">{stats.favs}</p>
-                    <p className="text-[10px] text-zinc-500">Favorit</p>
-                  </div>
+              <div className="grid grid-cols-3 gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800 text-center">
+                <div className="bg-zinc-50 dark:bg-[#09090B] rounded-2xl p-2.5">
+                  <p className="font-mono font-bold text-base text-zinc-900 dark:text-white">{stats.total}</p>
+                  <p className="text-[10px] text-zinc-500">Total Foto</p>
+                </div>
+                <div className="bg-zinc-50 dark:bg-[#09090B] rounded-2xl p-2.5">
+                  <p className="font-mono font-bold text-base text-zinc-900 dark:text-white">{stats.days}</p>
+                  <p className="text-[10px] text-zinc-500">Hari Aktif</p>
+                </div>
+                <div className="bg-zinc-50 dark:bg-[#09090B] rounded-2xl p-2.5">
+                  <p className="font-mono font-bold text-base text-rose-500">{stats.favs}</p>
+                  <p className="text-[10px] text-zinc-500">Favorit</p>
                 </div>
               </div>
-            </aside>
-          )}
+            </div>
+          </aside>
 
           {/* KANVAS GALERI KANAN */}
           <section className="flex-1 w-full min-w-0 space-y-6">
-            {/* Bilah Kontrol Galeri (Tombol Kalender sekarang di sini) */}
+            {/* Bilah Kontrol Galeri */}
             <div className="bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 space-y-4 shadow-sm">
-              <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3.5">
+              {/* Baris 1: Judul di kiri, Mode Tampilan di kanan (tanpa ikon Kalender) */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2.5 flex-wrap">
                     <h2 className="font-editorial font-bold text-2xl sm:text-[26px] text-zinc-900 dark:text-white leading-tight">
                       {quickFilter === 'date' && selectedDate
                         ? formatTanggalLengkap(selectedDate)
                         : quickFilter === 'today'
-                        ? 'Momen Hari Ini'
+                        ? `Hari Ini (${formatTanggalIndo(todayStr)})`
                         : quickFilter === '7days'
                         ? 'Momen 7 Hari Terakhir'
                         : quickFilter === 'range'
-                        ? `Rentang ${rangeStart || 'Awal'} — ${rangeEnd || 'Sekarang'}`
+                        ? `${rangeStart ? formatTanggalIndo(rangeStart) : 'Awal'} — ${rangeEnd ? formatTanggalIndo(rangeEnd) : 'Sekarang'}`
                         : quickFilter === 'month' && selectedMonth
                         ? `Arsip ${NAMA_BULAN[Number(selectedMonth.split('-')[1]) - 1]} ${selectedMonth.split('-')[0]}`
                         : selectedCategory === 'Favorit'
@@ -866,37 +882,47 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* Tombol Toggle Kalender */}
-                  <button
-                    onClick={() => setSidebarOpen(!sidebarOpen)}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                      sidebarOpen
-                        ? `${theme.softBg} ${theme.text} ${theme.border}`
-                        : 'bg-zinc-50 dark:bg-[#09090B] border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                    }`}
-                  >
-                    <Calendar className="w-3.5 h-3.5" />
-                    <span>Kalender</span>
-                  </button>
+                <div className="bg-zinc-100 dark:bg-[#09090B] p-1 rounded-xl flex items-center border border-zinc-200/70 dark:border-zinc-800 self-start sm:self-center">
+                  {([
+                    ['grouped', CalendarRange, 'Grup'],
+                    ['grid', LayoutGrid, 'Grid'],
+                    ['masonry', Columns3, 'Masonry'],
+                    ['story', BookOpen, 'Cerita']
+                  ] as const).map(([mode, Icon, label]) => (
+                    <button
+                      key={mode}
+                      onClick={() => setViewMode(mode)}
+                      className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                        viewMode === mode
+                          ? 'bg-white dark:bg-[#141417] text-zinc-900 dark:text-white shadow-sm'
+                          : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span className="hidden md:inline">{label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
 
-                  {/* Search */}
-                  <div className="relative flex-1 sm:flex-initial">
-                    <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Cari judul, lokasi..."
-                      className="pl-8 pr-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs focus:outline-none w-full sm:w-44"
-                    />
-                  </div>
+              {/* Baris 2: Pencarian, Filter Lokasi, Urutkan */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800/80">
+                <div className="relative flex-1">
+                  <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari judul, lokasi, kamera, atau cerita..."
+                    className="w-full pl-9 pr-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600 transition"
+                  />
+                </div>
 
-                  {/* Filter Lokasi Unik */}
+                <div className="flex items-center gap-2">
                   <select
                     value={selectedLocation}
                     onChange={(e) => setSelectedLocation(e.target.value)}
-                    className="px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 cursor-pointer max-w-[155px]"
+                    className="flex-1 sm:flex-initial px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 cursor-pointer sm:max-w-[180px]"
                   >
                     <option value="Semua">Semua Lokasi ({uniqueLocations.length})</option>
                     {uniqueLocations.map((loc) => (
@@ -904,42 +930,18 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     ))}
                   </select>
 
-                  {/* Urutkan */}
                   <button
                     onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
-                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 cursor-pointer"
+                    className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer shrink-0"
                   >
                     <ArrowDownUp className={`w-3.5 h-3.5 ${theme.text}`} />
                     <span>{sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}</span>
                   </button>
-
-                  {/* 4 Mode Tampilan */}
-                  <div className="bg-zinc-100 dark:bg-[#09090B] p-1 rounded-xl flex items-center border border-zinc-200/70 dark:border-zinc-800">
-                    {([
-                      ['grouped', CalendarRange, 'Grup'],
-                      ['grid', LayoutGrid, 'Grid'],
-                      ['masonry', Columns3, 'Masonry'],
-                      ['story', BookOpen, 'Cerita']
-                    ] as const).map(([mode, Icon, label]) => (
-                      <button
-                        key={mode}
-                        onClick={() => setViewMode(mode)}
-                        className={`flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                          viewMode === mode
-                            ? 'bg-white dark:bg-[#141417] text-zinc-900 dark:text-white shadow-sm'
-                            : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
-                        }`}
-                      >
-                        <Icon className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline">{label}</span>
-                      </button>
-                    ))}
-                  </div>
                 </div>
               </div>
 
-              {/* Kategori & Reset */}
-              <div className="pt-3 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-3">
+              {/* Baris 3: Pill Kategori & Reset */}
+              <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                   {KATEGORI_LIST.map((cat) => (
                     <button
@@ -1143,7 +1145,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </button>
               </div>
 
-              {/* Tab Navigasi Pengaturan */}
               <div className="px-6 pt-4">
                 <div className="grid grid-cols-3 gap-1 p-1 rounded-2xl bg-zinc-100 dark:bg-[#09090B] border border-zinc-200/70 dark:border-zinc-800">
                   <button
@@ -1174,77 +1175,27 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               </div>
 
               <div className="p-6 space-y-5">
-                {/* TAB 1: TAMPILAN */}
+                {/* TAB 1: TAMPILAN (Fokus Aksen Warna Studio) */}
                 {settingsTab === 'appearance' && (
-                  <>
-                    <div>
-                      <label className="block text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-2">
-                        Mode Tema
-                      </label>
-                      <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-2.5">
+                      Aksen Warna Studio
+                    </label>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                      {(['indigo', 'emerald', 'amber', 'rose'] as AccentKey[]).map((key) => (
                         <button
-                          onClick={() => setThemeMode(false)}
-                          className={`flex items-center justify-center gap-2 py-2.5 rounded-2xl border text-xs font-semibold transition cursor-pointer ${
-                            !darkMode ? `${theme.softBg} ${theme.text} ${theme.border}` : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900'
+                          key={key}
+                          onClick={() => changeAccent(key)}
+                          className={`flex items-center justify-center gap-2 py-3 rounded-2xl border text-xs font-semibold transition cursor-pointer ${
+                            accent === key ? `${ACCENTS[key].softBg} ${ACCENTS[key].text} ${ACCENTS[key].border}` : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900'
                           }`}
                         >
-                          <Sun className="w-4 h-4" /> Mode Terang
+                          <span className={`w-3.5 h-3.5 rounded-full ${ACCENTS[key].dot}`} />
+                          <span>{ACCENTS[key].label}</span>
                         </button>
-                        <button
-                          onClick={() => setThemeMode(true)}
-                          className={`flex items-center justify-center gap-2 py-2.5 rounded-2xl border text-xs font-semibold transition cursor-pointer ${
-                            darkMode ? `${theme.softBg} ${theme.text} ${theme.border}` : 'border-zinc-200 dark:border-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-900'
-                          }`}
-                        >
-                          <Moon className="w-4 h-4" /> Mode Gelap
-                        </button>
-                      </div>
+                      ))}
                     </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-2">
-                        Aksen Warna Studio
-                      </label>
-                      <div className="grid grid-cols-4 gap-2">
-                        {(['indigo', 'emerald', 'amber', 'rose'] as AccentKey[]).map((key) => (
-                          <button
-                            key={key}
-                            onClick={() => changeAccent(key)}
-                            className={`flex items-center justify-center gap-2 py-2.5 rounded-2xl border text-xs font-semibold transition cursor-pointer ${
-                              accent === key ? `${ACCENTS[key].softBg} ${ACCENTS[key].text} ${ACCENTS[key].border}` : 'border-zinc-200 dark:border-zinc-800'
-                            }`}
-                          >
-                            <span className={`w-3 h-3 rounded-full ${ACCENTS[key].dot}`} />
-                            <span>{ACCENTS[key].label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-2">
-                        Tampilan Default Galeri
-                      </label>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                        {([
-                          ['grouped', 'Grup'],
-                          ['grid', 'Grid'],
-                          ['masonry', 'Masonry'],
-                          ['story', 'Cerita']
-                        ] as const).map(([mode, label]) => (
-                          <button
-                            key={mode}
-                            onClick={() => changeDefaultView(mode)}
-                            className={`py-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
-                              viewMode === mode ? `${theme.bg} text-white border-transparent` : 'border-zinc-200 dark:border-zinc-800'
-                            }`}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </>
+                  </div>
                 )}
 
                 {/* TAB 2: PROFIL & AKUN */}
@@ -1364,14 +1315,13 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               ))}
             </select>
 
-            <input
-              type="date"
-              onChange={(e) => {
-                if (e.target.value) bulkUpdate({ date: e.target.value }, `Tanggal dipindah ke ${formatTanggalSingkat(e.target.value)}`);
-                e.target.value = '';
+            <IndoDateInput
+              value=""
+              placeholder="Pindah Tanggal"
+              onChange={(val) => {
+                if (val) bulkUpdate({ date: val }, `Tanggal dipindah ke ${formatTanggalIndo(val)}`);
               }}
-              className="px-2 py-1.5 rounded-xl text-xs font-mono bg-white/10 text-zinc-100 cursor-pointer"
-              title="Pindah Tanggal Massal"
+              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-zinc-100"
             />
 
             <button
@@ -1436,12 +1386,11 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="block text-xs font-semibold mb-1">Tanggal *</label>
-                    <input
-                      type="date"
+                    <IndoDateInput
                       required
                       value={form.date}
-                      onChange={(e) => setForm({ ...form, date: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs font-mono"
+                      onChange={(val) => setForm({ ...form, date: val })}
+                      className="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs font-medium"
                     />
                   </div>
                   <div>
@@ -1607,12 +1556,13 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <div className="w-full lg:w-[385px] p-6 flex flex-col justify-between border-t lg:border-t-0 lg:border-l border-zinc-200 dark:border-zinc-800 overflow-y-auto">
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    <input
-                      type="date"
+                    <IndoDateInput
                       disabled={!canModify(activeLightboxPhoto)}
                       value={activeLightboxPhoto.date}
-                      onChange={(e) => updatePhotoField(activeLightboxPhoto, 'date', e.target.value)}
-                      className={`px-3 py-1 rounded-full ${theme.softBg} ${theme.text} text-xs font-mono font-semibold focus:outline-none cursor-pointer`}
+                      onChange={(val) => {
+                        if (val) updatePhotoField(activeLightboxPhoto, 'date', val);
+                      }}
+                      className={`px-3 py-1 rounded-full ${theme.softBg} ${theme.text} text-xs font-semibold`}
                     />
                     <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-[10px] font-mono font-semibold uppercase">
                       {activeLightboxPhoto.category}
@@ -1734,7 +1684,7 @@ function PhotoCard({
       draggable
       onDragStart={(e) => e.dataTransfer.setData('text/plain', photo.id)}
       onClick={onOpen}
-      className={`group bg-white dark:bg-[#101013] rounded-3xl border overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col ${
+      className={`group bg-white dark:bg-[#101013] rounded-3xl border overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 cursor-pointer flex flex-col ring-1 ring-inset ring-black/[0.03] dark:ring-white/[0.04] ${
         isSelected ? `ring-2 ${theme.ring} border-transparent` : 'border-zinc-200/90 dark:border-zinc-800'
       }`}
     >
@@ -1746,7 +1696,7 @@ function PhotoCard({
           className={`w-full h-full object-cover tone-${photo.tone} group-hover:scale-105 transition duration-500`}
         />
 
-        <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
 
         <button
           onClick={(e) => { e.stopPropagation(); onSelect(); }}
@@ -1781,8 +1731,8 @@ function PhotoCard({
             {photo.category}
           </span>
           {showDate && (
-            <span className="px-2.5 py-1 rounded-xl bg-white/95 dark:bg-[#101013]/95 backdrop-blur-md text-zinc-800 dark:text-zinc-100 text-[10px] font-mono font-semibold shadow-sm">
-              {formatTanggalSingkat(photo.date)}
+            <span className="px-2.5 py-1 rounded-xl bg-white/95 dark:bg-[#101013]/95 backdrop-blur-md text-zinc-800 dark:text-zinc-100 text-[10px] font-semibold shadow-sm">
+              {formatTanggalIndo(photo.date)}
             </span>
           )}
         </div>
