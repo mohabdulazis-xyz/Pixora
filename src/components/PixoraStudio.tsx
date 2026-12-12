@@ -6,7 +6,8 @@ import {
   Aperture, Plus, ShieldCheck, LogOut, PanelLeft, Sun, Moon,
   Calendar, Search, ArrowDownUp, LayoutGrid, Columns3, BookOpen,
   CalendarRange, Heart, MapPin, Pencil, Trash2, X, ChevronLeft,
-  ChevronRight, Play, Pause, ZoomIn, UploadCloud, Flame, RotateCcw
+  ChevronRight, Play, Pause, ZoomIn, UploadCloud, Flame, RotateCcw,
+  CheckSquare, Check, Download, CalendarSearch
 } from 'lucide-react';
 
 interface PixoraStudioProps {
@@ -14,6 +15,29 @@ interface PixoraStudioProps {
   onOpenAdmin: () => void;
   onLogout: () => void;
 }
+
+type AccentKey = 'indigo' | 'emerald' | 'amber' | 'rose';
+
+const ACCENTS: Record<AccentKey, {
+  bg: string; hover: string; text: string; softBg: string; border: string; ring: string; dot: string;
+}> = {
+  indigo: {
+    bg: 'bg-indigo-600', hover: 'hover:bg-indigo-500', text: 'text-indigo-500',
+    softBg: 'bg-indigo-500/15', border: 'border-indigo-500/30', ring: 'ring-indigo-500', dot: 'bg-indigo-500'
+  },
+  emerald: {
+    bg: 'bg-emerald-600', hover: 'hover:bg-emerald-500', text: 'text-emerald-500',
+    softBg: 'bg-emerald-500/15', border: 'border-emerald-500/30', ring: 'ring-emerald-500', dot: 'bg-emerald-500'
+  },
+  amber: {
+    bg: 'bg-amber-600', hover: 'hover:bg-amber-500', text: 'text-amber-500',
+    softBg: 'bg-amber-500/15', border: 'border-amber-500/30', ring: 'ring-amber-500', dot: 'bg-amber-500'
+  },
+  rose: {
+    bg: 'bg-rose-600', hover: 'hover:bg-rose-500', text: 'text-rose-500',
+    softBg: 'bg-rose-500/15', border: 'border-rose-500/30', ring: 'ring-rose-500', dot: 'bg-rose-500'
+  }
+};
 
 const NAMA_BULAN = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -39,23 +63,32 @@ const formatTanggalSingkat = (dateStr: string) => {
 };
 
 export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraStudioProps) {
-  const todayStr = new Date().toISOString().split('T')[0];
   const now = new Date();
+  const todayStr = `${now.getFullYear()}-${padZero(now.getMonth() + 1)}-${padZero(now.getDate())}`;
+  const currentYM = `${now.getFullYear()}-${padZero(now.getMonth() + 1)}`;
 
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [loading, setLoading] = useState(true);
   const [darkMode, setDarkMode] = useState(true);
+  const [accent, setAccent] = useState<AccentKey>('indigo');
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   // State Kalender & Filter
   const [calYear, setCalYear] = useState(now.getFullYear());
   const [calMonth, setCalMonth] = useState(now.getMonth());
+  const [quickFilter, setQuickFilter] = useState<'all' | 'today' | '7days' | 'month' | 'date' | 'range'>('all');
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
+  const [rangeStart, setRangeStart] = useState('');
+  const [rangeEnd, setRangeEnd] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('Semua');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
   const [viewMode, setViewMode] = useState<'grouped' | 'grid' | 'masonry' | 'story'>('grouped');
+
+  // State Seleksi Massal (Bulk Action)
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   // State Modal Upload/Edit
   const [showModal, setShowModal] = useState(false);
@@ -75,16 +108,30 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     url: ''
   });
 
-  // State Lightbox
+  // State Lightbox & Inline Edit
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [lightboxZoom, setLightboxZoom] = useState(false);
   const [slideshow, setSlideshow] = useState(false);
+  const [inlineSaved, setInlineSaved] = useState(false);
 
   // Toast Notifikasi
   const [toast, setToast] = useState<string | null>(null);
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3200);
+  };
+
+  const theme = ACCENTS[accent];
+
+  // Muat preferensi warna dari browser
+  useEffect(() => {
+    const savedAccent = localStorage.getItem('pixora_accent') as AccentKey | null;
+    if (savedAccent && ACCENTS[savedAccent]) setAccent(savedAccent);
+  }, []);
+
+  const changeAccent = (key: AccentKey) => {
+    setAccent(key);
+    localStorage.setItem('pixora_accent', key);
   };
 
   // Ambil semua foto dari Supabase
@@ -106,12 +153,25 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     fetchPhotos();
   }, []);
 
+  // Hitung 7 hari terakhir
+  const sevenDaysAgoStr = useMemo(() => {
+    const d = new Date(now);
+    d.setDate(d.getDate() - 6);
+    return `${d.getFullYear()}-${padZero(d.getMonth() + 1)}-${padZero(d.getDate())}`;
+  }, []);
+
   // Filter & Urutkan Foto
   const filteredPhotos = useMemo(() => {
     return photos
       .filter((p) => {
-        if (selectedDate && p.date !== selectedDate) return false;
-        if (selectedMonth && !p.date.startsWith(selectedMonth)) return false;
+        if (quickFilter === 'today' && p.date !== todayStr) return false;
+        if (quickFilter === '7days' && (p.date < sevenDaysAgoStr || p.date > todayStr)) return false;
+        if (quickFilter === 'month' && selectedMonth && !p.date.startsWith(selectedMonth)) return false;
+        if (quickFilter === 'date' && selectedDate && p.date !== selectedDate) return false;
+        if (quickFilter === 'range') {
+          if (rangeStart && p.date < rangeStart) return false;
+          if (rangeEnd && p.date > rangeEnd) return false;
+        }
         if (selectedCategory === 'Favorit' && !p.favorite) return false;
         if (selectedCategory !== 'Semua' && selectedCategory !== 'Favorit' && p.category !== selectedCategory) return false;
         if (searchQuery) {
@@ -121,7 +181,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         return true;
       })
       .sort((a, b) => (sortOrder === 'desc' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
-  }, [photos, selectedDate, selectedMonth, selectedCategory, searchQuery, sortOrder]);
+  }, [photos, quickFilter, todayStr, sevenDaysAgoStr, selectedDate, selectedMonth, rangeStart, rangeEnd, selectedCategory, searchQuery, sortOrder]);
 
   // Slideshow Timer
   useEffect(() => {
@@ -131,6 +191,19 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     }, 3500);
     return () => clearInterval(timer);
   }, [slideshow, lightboxIndex, filteredPhotos.length]);
+
+  const canModify = (photo: Photo) => profile.role === 'admin' || photo.uploaded_by === profile.id;
+
+  // Reset semua filter
+  const resetAllFilters = () => {
+    setQuickFilter('all');
+    setSelectedDate(null);
+    setSelectedMonth(null);
+    setRangeStart('');
+    setRangeEnd('');
+    setSelectedCategory('Semua');
+    setSearchQuery('');
+  };
 
   // Buka Modal Tambah / Edit
   const openModal = (photo: Photo | null = null, prefillDate?: string) => {
@@ -228,20 +301,17 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setUploading(false);
   };
 
-  // Toggle Favorit
-  const toggleFavorite = async (photo: Photo) => {
-    const nextFav = !photo.favorite;
-    setPhotos((prev) => prev.map((p) => (p.id === photo.id ? { ...p, favorite: nextFav } : p)));
-    await supabase.from('photos').update({ favorite: nextFav }).eq('id', photo.id);
+  // Update Field Langsung (Inline Edit di Lightbox)
+  const updatePhotoField = async (photo: Photo, field: keyof Photo, value: string | boolean) => {
+    setPhotos((prev) => prev.map((p) => (p.id === photo.id ? { ...p, [field]: value } : p)));
+    const { error } = await supabase.from('photos').update({ [field]: value }).eq('id', photo.id);
+    if (!error) {
+      setInlineSaved(true);
+      setTimeout(() => setInlineSaved(false), 1800);
+    }
   };
 
-  // Ubah Tone di Lightbox
-  const updateTone = async (photo: Photo, tone: Photo['tone']) => {
-    setPhotos((prev) => prev.map((p) => (p.id === photo.id ? { ...p, tone } : p)));
-    await supabase.from('photos').update({ tone }).eq('id', photo.id);
-  };
-
-  // Hapus Foto
+  // Hapus Foto Tunggal
   const deletePhoto = async (photo: Photo) => {
     if (!confirm(`Hapus momen "${photo.title}"?`)) return;
     const { error } = await supabase.from('photos').delete().eq('id', photo.id);
@@ -255,10 +325,51 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     }
   };
 
+  // Seleksi Massal (Bulk Actions)
+  const toggleSelect = (id: string) => {
+    const next = new Set(selectedIds);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setSelectedIds(next);
+    if (next.size > 0 && !selectionMode) setSelectionMode(true);
+    if (next.size === 0) setSelectionMode(false);
+  };
+
+  const exitSelection = () => {
+    setSelectionMode(false);
+    setSelectedIds(new Set());
+  };
+
+  const bulkUpdate = async (updates: Partial<Photo>, successMsg: string) => {
+    const ids = Array.from(selectedIds);
+    if (!ids.length) return;
+    const { error } = await supabase.from('photos').update(updates).in('id', ids);
+    if (error) {
+      showToast('Beberapa foto gagal diperbarui (cek izin akses).');
+    } else {
+      setPhotos((prev) => prev.map((p) => (selectedIds.has(p.id) ? { ...p, ...updates } : p)));
+      showToast(successMsg);
+      exitSelection();
+    }
+  };
+
+  const bulkDelete = async () => {
+    const ids = Array.from(selectedIds);
+    if (!ids.length || !confirm(`Hapus ${ids.length} foto terpilih?`)) return;
+    const { error } = await supabase.from('photos').delete().in('id', ids);
+    if (error) {
+      showToast('Gagal menghapus beberapa foto (hanya pemilik/admin yang bisa menghapus).');
+    } else {
+      setPhotos((prev) => prev.filter((p) => !selectedIds.has(p.id)));
+      showToast(`${ids.length} foto berhasil dihapus.`);
+      exitSelection();
+    }
+  };
+
   // Drag & Drop Foto ke Tanggal Kalender
   const handleDropToDate = async (photoId: string, targetDate: string) => {
     const target = photos.find((p) => p.id === photoId);
-    if (!target || target.date === targetDate) return;
+    if (!target || target.date === targetDate || !canModify(target)) return;
     setPhotos((prev) => prev.map((p) => (p.id === photoId ? { ...p, date: targetDate } : p)));
     const { error } = await supabase.from('photos').update({ date: targetDate }).eq('id', photoId);
     if (!error) showToast(`"${target.title}" dipindahkan ke ${formatTanggalSingkat(targetDate)}`);
@@ -287,10 +398,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const startOffset = (firstDay + 6) % 7;
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
 
-  const canModify = (photo: Photo) => profile.role === 'admin' || photo.uploaded_by === profile.id;
   const activeLightboxPhoto = lightboxIndex !== null ? filteredPhotos[lightboxIndex] : null;
 
-  // Grup berdasarkan tanggal untuk mode 'grouped'
   const groupedDates = useMemo(() => {
     const groups: Record<string, Photo[]> = {};
     filteredPhotos.forEach((p) => {
@@ -311,19 +420,19 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {/* HEADER PIXORA */}
+        {/* HEADER PIXORA STUDIO PRO */}
         <header className="sticky top-0 z-30 bg-[#FAF9F6]/85 dark:bg-[#09090B]/85 backdrop-blur-xl border-b border-zinc-200 dark:border-zinc-800">
           <div className="max-w-[1520px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <button
                 onClick={() => setSidebarOpen(!sidebarOpen)}
-                className="p-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:text-indigo-500 transition cursor-pointer"
+                className="p-2 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 transition cursor-pointer"
                 title="Tampilkan / Sembunyikan Kalender"
               >
                 <PanelLeft className="w-4 h-4" />
               </button>
               <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-2xl bg-gradient-to-br from-indigo-600 to-indigo-700 flex items-center justify-center text-white shadow-md">
+                <div className={`w-9 h-9 rounded-2xl ${theme.bg} flex items-center justify-center text-white shadow-md`}>
                   <Aperture className="w-5 h-5" />
                 </div>
                 <div>
@@ -336,13 +445,40 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
             </div>
 
             <div className="flex items-center gap-2">
+              {/* 4 Pilihan Aksen Warna */}
+              <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800">
+                {(['indigo', 'emerald', 'amber', 'rose'] as AccentKey[]).map((key) => (
+                  <button
+                    key={key}
+                    onClick={() => changeAccent(key)}
+                    title={`Tema ${key}`}
+                    className={`w-4 h-4 rounded-full ${ACCENTS[key].dot} transition-transform hover:scale-125 cursor-pointer ${
+                      accent === key ? 'ring-2 ring-offset-2 ring-zinc-900 dark:ring-white dark:ring-offset-zinc-900 scale-110' : ''
+                    }`}
+                  />
+                ))}
+              </div>
+
+              {/* Tombol Seleksi Massal */}
+              <button
+                onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                  selectionMode
+                    ? `${theme.bg} text-white border-transparent`
+                    : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900'
+                }`}
+              >
+                <CheckSquare className="w-4 h-4" />
+                <span className="hidden sm:inline">Pilih</span>
+              </button>
+
               {profile.role === 'admin' && (
                 <button
                   onClick={onOpenAdmin}
-                  className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-500/30 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition cursor-pointer"
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${theme.softBg} ${theme.text} border ${theme.border} transition cursor-pointer`}
                 >
                   <ShieldCheck className="w-4 h-4" />
-                  <span className="hidden sm:inline">Panel Admin</span>
+                  <span className="hidden sm:inline">Admin</span>
                 </button>
               )}
 
@@ -356,10 +492,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
               <button
                 onClick={() => openModal(null)}
-                className="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-md transition cursor-pointer"
+                className={`flex items-center gap-1.5 ${theme.bg} ${theme.hover} text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-md transition cursor-pointer`}
               >
                 <Plus className="w-4 h-4" />
-                <span>Tambah Momen</span>
+                <span>Tambah</span>
               </button>
 
               <button
@@ -378,12 +514,41 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
           {/* SIDEBAR KALENDER */}
           {sidebarOpen && (
-            <aside className="w-full lg:w-[370px] shrink-0 lg:sticky lg:top-22 space-y-5">
+            <aside className="w-full lg:w-[375px] shrink-0 lg:sticky lg:top-22 space-y-5">
               {/* Kartu Kalender */}
               <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-5 shadow-sm">
+                {/* Chip Cepat Rentang Waktu */}
+                <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-zinc-100 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 mb-4">
+                  {([
+                    ['all', 'Semua'],
+                    ['today', 'Hari Ini'],
+                    ['7days', '7 Hari'],
+                    ['month', 'Bulan Ini']
+                  ] as const).map(([key, label]) => (
+                    <button
+                      key={key}
+                      onClick={() => {
+                        setQuickFilter(key);
+                        setSelectedDate(null);
+                        setRangeStart('');
+                        setRangeEnd('');
+                        setSelectedMonth(key === 'month' ? currentYM : null);
+                      }}
+                      className={`py-1.5 rounded-xl text-[11px] font-semibold transition cursor-pointer ${
+                        quickFilter === key
+                          ? 'bg-white dark:bg-zinc-800 text-zinc-900 dark:text-white shadow-sm'
+                          : 'text-zinc-500 hover:text-zinc-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Navigasi Bulan */}
                 <div className="flex items-center justify-between mb-4">
                   <div className="flex items-center gap-1.5">
-                    <Calendar className="w-4 h-4 text-indigo-500" />
+                    <Calendar className={`w-4 h-4 ${theme.text}`} />
                     <span className="font-bold text-base">
                       {NAMA_BULAN[calMonth]} {calYear}
                     </span>
@@ -423,15 +588,21 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     const day = idx + 1;
                     const dateStr = `${calYear}-${padZero(calMonth + 1)}-${padZero(day)}`;
                     const dayPhotos = photosByDate[dateStr] || [];
-                    const isSelected = selectedDate === dateStr;
+                    const isSelected = quickFilter === 'date' && selectedDate === dateStr;
                     const isToday = dateStr === todayStr;
 
                     return (
                       <button
                         key={dateStr}
                         onClick={() => {
-                          setSelectedMonth(null);
-                          setSelectedDate(isSelected ? null : dateStr);
+                          if (isSelected) {
+                            setQuickFilter('all');
+                            setSelectedDate(null);
+                          } else {
+                            setQuickFilter('date');
+                            setSelectedDate(dateStr);
+                            setSelectedMonth(null);
+                          }
                         }}
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={(e) => {
@@ -441,7 +612,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         }}
                         className={`relative aspect-square rounded-xl overflow-hidden flex flex-col items-center justify-center text-xs font-mono transition cursor-pointer ${
                           isSelected
-                            ? 'ring-2 ring-indigo-500 scale-105 z-10'
+                            ? `ring-2 ${theme.ring} scale-105 z-10`
                             : isToday
                             ? 'ring-2 ring-amber-500 font-bold'
                             : ''
@@ -467,39 +638,67 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     );
                   })}
                 </div>
-                <p className="text-[10px] text-zinc-400 mt-3">
-                  Tips: Seret kartu foto ke tanggal kalender untuk memindahkan jadwalnya.
-                </p>
+
+                {/* Rentang Tanggal Kustom */}
+                <div className="mt-4 pt-3.5 border-t border-zinc-100 dark:border-zinc-800 space-y-2">
+                  <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-500">
+                    <span className="flex items-center gap-1.5">
+                      <CalendarSearch className={`w-3.5 h-3.5 ${theme.text}`} /> Rentang Kustom
+                    </span>
+                    {(rangeStart || rangeEnd) && (
+                      <button
+                        onClick={() => { setRangeStart(''); setRangeEnd(''); setQuickFilter('all'); }}
+                        className="text-[10px] text-rose-500 hover:underline cursor-pointer"
+                      >
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <input
+                      type="date"
+                      value={rangeStart}
+                      onChange={(e) => { setRangeStart(e.target.value); setQuickFilter('range'); }}
+                      className="w-full px-2 py-1.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-[11px] font-mono"
+                    />
+                    <input
+                      type="date"
+                      value={rangeEnd}
+                      onChange={(e) => { setRangeEnd(e.target.value); setQuickFilter('range'); }}
+                      className="w-full px-2 py-1.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-[11px] font-mono"
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* Heatmap Tahunan */}
               <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-5 shadow-sm">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 flex items-center gap-1.5">
-                    <Flame className="w-3.5 h-3.5 text-indigo-500" /> Aktivitas {calYear}
+                    <Flame className={`w-3.5 h-3.5 ${theme.text}`} /> Aktivitas {calYear}
                   </span>
-                  <span className="text-xs font-mono text-indigo-500 font-semibold">{photos.length} total</span>
+                  <span className={`text-xs font-mono ${theme.text} font-semibold`}>{photos.length} total</span>
                 </div>
                 <div className="grid grid-cols-6 gap-1.5">
                   {BULAN_SINGKAT.map((label, idx) => {
                     const count = monthCounts[idx];
                     const ym = `${calYear}-${padZero(idx + 1)}`;
-                    const isSel = selectedMonth === ym;
+                    const isSel = quickFilter === 'month' && selectedMonth === ym;
                     return (
                       <button
                         key={label}
                         onClick={() => {
-                          setSelectedDate(null);
                           setCalMonth(idx);
-                          setSelectedMonth(isSel ? null : ym);
+                          if (isSel) { setQuickFilter('all'); setSelectedMonth(null); }
+                          else { setQuickFilter('month'); setSelectedMonth(ym); setSelectedDate(null); }
                         }}
                         className={`py-2 rounded-xl text-center border text-[10px] transition cursor-pointer ${
                           isSel ? 'ring-2 ring-amber-500' : ''
                         } ${
                           count >= 3
-                            ? 'bg-indigo-600 text-white border-indigo-600'
+                            ? `${theme.bg} text-white border-transparent`
                             : count >= 1
-                            ? 'bg-indigo-500/20 text-indigo-500 border-indigo-500/30'
+                            ? `${theme.softBg} ${theme.text} ${theme.border}`
                             : 'bg-zinc-100 dark:bg-zinc-950 text-zinc-400 border-transparent'
                         }`}
                       >
@@ -520,9 +719,15 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3">
                 <div>
                   <h2 className="font-bold text-xl sm:text-2xl">
-                    {selectedDate
+                    {quickFilter === 'date' && selectedDate
                       ? formatTanggalLengkap(selectedDate)
-                      : selectedMonth
+                      : quickFilter === 'today'
+                      ? 'Momen Hari Ini'
+                      : quickFilter === '7days'
+                      ? 'Momen 7 Hari Terakhir'
+                      : quickFilter === 'range'
+                      ? `Rentang ${rangeStart || 'Awal'} — ${rangeEnd || 'Sekarang'}`
+                      : quickFilter === 'month' && selectedMonth
                       ? `Arsip ${NAMA_BULAN[Number(selectedMonth.split('-')[1]) - 1]} ${selectedMonth.split('-')[0]}`
                       : 'Semua Momen Bersama'}
                   </h2>
@@ -537,7 +742,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Cari judul, lokasi..."
-                      className="pl-8 pr-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs focus:outline-none focus:border-indigo-500 w-44"
+                      className="pl-8 pr-3 py-2 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs focus:outline-none w-44"
                     />
                   </div>
 
@@ -545,7 +750,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
                     className="flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 cursor-pointer"
                   >
-                    <ArrowDownUp className="w-3.5 h-3.5 text-indigo-500" />
+                    <ArrowDownUp className={`w-3.5 h-3.5 ${theme.text}`} />
                     <span>{sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}</span>
                   </button>
 
@@ -583,7 +788,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       onClick={() => setSelectedCategory(cat)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                         selectedCategory === cat
-                          ? 'bg-indigo-600 text-white'
+                          ? `${theme.bg} text-white`
                           : 'bg-zinc-100 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800'
                       }`}
                     >
@@ -592,14 +797,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   ))}
                 </div>
 
-                {(selectedDate || selectedMonth || selectedCategory !== 'Semua' || searchQuery) && (
+                {(quickFilter !== 'all' || selectedCategory !== 'Semua' || searchQuery) && (
                   <button
-                    onClick={() => {
-                      setSelectedDate(null);
-                      setSelectedMonth(null);
-                      setSelectedCategory('Semua');
-                      setSearchQuery('');
-                    }}
+                    onClick={resetAllFilters}
                     className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-500 hover:bg-rose-500/25 shrink-0 cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" /> Reset
@@ -614,10 +814,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
             ) : filteredPhotos.length === 0 ? (
               <div className="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 p-12 text-center">
                 <p className="font-bold text-lg">Belum Ada Momen di Sini</p>
-                <p className="text-xs text-zinc-500 mt-1">Klik tombol di bawah untuk mengunggah foto pertama.</p>
+                <p className="text-xs text-zinc-500 mt-1">Klik tombol di bawah untuk mengunggah foto.</p>
                 <button
                   onClick={() => openModal(null)}
-                  className="mt-4 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold cursor-pointer"
+                  className={`mt-4 px-4 py-2 rounded-xl ${theme.bg} ${theme.hover} text-white text-xs font-semibold cursor-pointer`}
                 >
                   + Tambah Momen
                 </button>
@@ -633,7 +833,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       </div>
                       <button
                         onClick={() => openModal(null, dateStr)}
-                        className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-indigo-500/15 text-indigo-500 hover:bg-indigo-500/25 cursor-pointer"
+                        className={`px-3 py-1.5 rounded-xl text-xs font-semibold ${theme.softBg} ${theme.text} cursor-pointer`}
                       >
                         + Tambah di Tanggal Ini
                       </button>
@@ -643,10 +843,18 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         <PhotoCard
                           key={photo.id}
                           photo={photo}
+                          theme={theme}
+                          selectionMode={selectionMode}
+                          isSelected={selectedIds.has(photo.id)}
                           canEdit={canModify(photo)}
-                          onOpen={() => setLightboxIndex(filteredPhotos.findIndex((p) => p.id === photo.id))}
+                          onSelect={() => toggleSelect(photo.id)}
+                          onOpen={() =>
+                            selectionMode
+                              ? toggleSelect(photo.id)
+                              : setLightboxIndex(filteredPhotos.findIndex((p) => p.id === photo.id))
+                          }
                           onEdit={() => openModal(photo)}
-                          onToggleFav={() => toggleFavorite(photo)}
+                          onToggleFav={() => updatePhotoField(photo, 'favorite', !photo.favorite)}
                         />
                       ))}
                     </div>
@@ -659,11 +867,15 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   <PhotoCard
                     key={photo.id}
                     photo={photo}
+                    theme={theme}
                     showDate
+                    selectionMode={selectionMode}
+                    isSelected={selectedIds.has(photo.id)}
                     canEdit={canModify(photo)}
-                    onOpen={() => setLightboxIndex(idx)}
+                    onSelect={() => toggleSelect(photo.id)}
+                    onOpen={() => (selectionMode ? toggleSelect(photo.id) : setLightboxIndex(idx))}
                     onEdit={() => openModal(photo)}
-                    onToggleFav={() => toggleFavorite(photo)}
+                    onToggleFav={() => updatePhotoField(photo, 'favorite', !photo.favorite)}
                   />
                 ))}
               </div>
@@ -673,12 +885,16 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   <div key={photo.id} className="masonry-item">
                     <PhotoCard
                       photo={photo}
+                      theme={theme}
                       showDate
                       isMasonry
+                      selectionMode={selectionMode}
+                      isSelected={selectedIds.has(photo.id)}
                       canEdit={canModify(photo)}
-                      onOpen={() => setLightboxIndex(idx)}
+                      onSelect={() => toggleSelect(photo.id)}
+                      onOpen={() => (selectionMode ? toggleSelect(photo.id) : setLightboxIndex(idx))}
                       onEdit={() => openModal(photo)}
-                      onToggleFav={() => toggleFavorite(photo)}
+                      onToggleFav={() => updatePhotoField(photo, 'favorite', !photo.favorite)}
                     />
                   </div>
                 ))}
@@ -688,15 +904,17 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 {filteredPhotos.map((photo, idx) => (
                   <article
                     key={photo.id}
-                    onClick={() => setLightboxIndex(idx)}
-                    className="bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 overflow-hidden flex flex-col md:flex-row cursor-pointer hover:shadow-xl transition"
+                    onClick={() => (selectionMode ? toggleSelect(photo.id) : setLightboxIndex(idx))}
+                    className={`bg-white dark:bg-zinc-900 rounded-3xl border overflow-hidden flex flex-col md:flex-row cursor-pointer hover:shadow-xl transition ${
+                      selectedIds.has(photo.id) ? `ring-2 ${theme.ring} border-transparent` : 'border-zinc-200 dark:border-zinc-800'
+                    }`}
                   >
                     <div className="md:w-1/2 aspect-[16/10] md:aspect-auto overflow-hidden">
                       <img src={photo.url} alt={photo.title} className={`w-full h-full object-cover tone-${photo.tone}`} />
                     </div>
                     <div className="flex-1 p-6 flex flex-col justify-between">
                       <div className="space-y-2">
-                        <span className="text-xs font-mono text-indigo-500 font-semibold">{formatTanggalLengkap(photo.date)}</span>
+                        <span className={`text-xs font-mono ${theme.text} font-semibold`}>{formatTanggalLengkap(photo.date)}</span>
                         <h3 className="font-bold text-2xl">{photo.title}</h3>
                         <p className="text-xs text-zinc-500 flex items-center gap-1">
                           <MapPin className="w-3.5 h-3.5 text-rose-500" /> {photo.location}
@@ -714,6 +932,60 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </section>
         </main>
 
+        {/* FLOATING BULK ACTION BAR */}
+        {selectedIds.size > 0 && (
+          <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 flex flex-wrap items-center justify-center gap-2 sm:gap-3 px-4 py-3 rounded-2xl bg-zinc-900/95 text-white backdrop-blur-xl shadow-2xl border border-zinc-700 max-w-[95vw]">
+            <div className="flex items-center gap-2 pr-2 border-r border-zinc-700">
+              <span className={`w-6 h-6 rounded-full ${theme.bg} text-xs font-mono font-bold flex items-center justify-center`}>
+                {selectedIds.size}
+              </span>
+              <span className="text-xs font-semibold">Terpilih</span>
+            </div>
+
+            <button
+              onClick={() => bulkUpdate({ favorite: true }, `${selectedIds.size} foto difavoritkan`)}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-rose-300 cursor-pointer"
+            >
+              <Heart className="w-3.5 h-3.5 fill-current" /> Favorit
+            </button>
+
+            <select
+              defaultValue=""
+              onChange={(e) => {
+                if (e.target.value) bulkUpdate({ category: e.target.value }, `Dipindah ke kategori ${e.target.value}`);
+                e.target.value = '';
+              }}
+              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white/10 text-zinc-100 cursor-pointer"
+            >
+              <option value="" className="bg-zinc-900">Pindah Kategori...</option>
+              {KATEGORI_LIST.filter((c) => c !== 'Semua' && c !== 'Favorit').map((c) => (
+                <option key={c} value={c} className="bg-zinc-900">{c}</option>
+              ))}
+            </select>
+
+            <input
+              type="date"
+              onChange={(e) => {
+                if (e.target.value) bulkUpdate({ date: e.target.value }, `Tanggal dipindah ke ${formatTanggalSingkat(e.target.value)}`);
+                e.target.value = '';
+              }}
+              className="px-2 py-1.5 rounded-xl text-xs font-mono bg-white/10 text-zinc-100 cursor-pointer"
+              title="Pindah Tanggal Massal"
+            />
+
+            <button
+              onClick={bulkDelete}
+              className="flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 text-white cursor-pointer"
+            >
+              <Trash2 className="w-3.5 h-3.5" /> Hapus
+            </button>
+
+            <button onClick={exitSelection} className="p-1.5 rounded-lg text-zinc-400 hover:text-white cursor-pointer">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        )}
+
         {/* MODAL UPLOAD / EDIT FOTO */}
         {showModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
@@ -726,9 +998,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               </div>
 
               <form onSubmit={handleSavePhoto} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
-                {/* Upload File ke Supabase Storage */}
-                <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl cursor-pointer hover:border-indigo-500 transition">
-                  <UploadCloud className="w-6 h-6 text-indigo-500 mb-1" />
+                <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl cursor-pointer transition">
+                  <UploadCloud className={`w-6 h-6 ${theme.text} mb-1`} />
                   <span className="text-xs font-semibold">
                     {fileToUpload ? fileToUpload.name : 'Klik untuk pilih file foto dari perangkat'}
                   </span>
@@ -832,7 +1103,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   <button
                     type="submit"
                     disabled={uploading}
-                    className="px-5 py-2 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white disabled:opacity-50 cursor-pointer"
+                    className={`px-5 py-2 rounded-xl text-xs font-semibold ${theme.bg} ${theme.hover} text-white disabled:opacity-50 cursor-pointer`}
                   >
                     {uploading ? 'Mengunggah...' : 'Simpan ke Pixora'}
                   </button>
@@ -842,11 +1113,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {/* LIGHTBOX STUDIO */}
+        {/* LIGHTBOX STUDIO PRO (INLINE EDIT + UNDUH) */}
         {activeLightboxPhoto && lightboxIndex !== null && (
           <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/95 backdrop-blur-xl p-3 sm:p-6">
             <div className="relative w-full max-w-6xl bg-white dark:bg-zinc-900 rounded-3xl overflow-hidden border border-zinc-800 flex flex-col lg:flex-row max-h-[94vh]">
-              {/* Kontrol Atas */}
               <div className="absolute top-3 left-3 right-3 z-20 flex items-center justify-between pointer-events-none">
                 <div className="flex items-center gap-2 pointer-events-auto">
                   <button
@@ -905,9 +1175,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   {(['original', 'bw', 'vintage', 'cinematic'] as const).map((t) => (
                     <button
                       key={t}
-                      onClick={() => updateTone(activeLightboxPhoto, t)}
+                      onClick={() => updatePhotoField(activeLightboxPhoto, 'tone', t)}
                       className={`px-3 py-1 rounded-lg text-xs font-semibold cursor-pointer ${
-                        activeLightboxPhoto.tone === t ? 'bg-indigo-600 text-white' : 'text-zinc-400 hover:text-white'
+                        activeLightboxPhoto.tone === t ? `${theme.bg} text-white` : 'text-zinc-400 hover:text-white'
                       }`}
                     >
                       {t === 'original' ? 'Asli' : t === 'bw' ? 'Hitam Putih' : t === 'vintage' ? 'Vintage' : 'Sinematik'}
@@ -916,24 +1186,49 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </div>
               </div>
 
-              {/* Detail Kanan */}
-              <div className="w-full lg:w-[360px] p-6 flex flex-col justify-between border-t lg:border-t-0 lg:border-l border-zinc-200 dark:border-zinc-800 overflow-y-auto">
+              {/* Detail Kanan + Edit Langsung */}
+              <div className="w-full lg:w-[375px] p-6 flex flex-col justify-between border-t lg:border-t-0 lg:border-l border-zinc-200 dark:border-zinc-800 overflow-y-auto">
                 <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-mono text-indigo-500 font-semibold">
-                      {formatTanggalLengkap(activeLightboxPhoto.date)}
-                    </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <input
+                      type="date"
+                      disabled={!canModify(activeLightboxPhoto)}
+                      value={activeLightboxPhoto.date}
+                      onChange={(e) => updatePhotoField(activeLightboxPhoto, 'date', e.target.value)}
+                      className={`px-2.5 py-1 rounded-full ${theme.softBg} ${theme.text} text-xs font-mono font-semibold focus:outline-none cursor-pointer`}
+                    />
                     <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-[10px] font-semibold uppercase">
                       {activeLightboxPhoto.category}
                     </span>
                   </div>
+
                   <h3 className="font-bold text-2xl">{activeLightboxPhoto.title}</h3>
                   <p className="text-xs text-zinc-500 flex items-center gap-1">
                     <MapPin className="w-3.5 h-3.5 text-rose-500" /> {activeLightboxPhoto.location}
                   </p>
-                  <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed">
-                    {activeLightboxPhoto.description || 'Tidak ada catatan cerita.'}
-                  </p>
+
+                  {/* Edit Cerita Langsung */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[10px] font-mono uppercase text-zinc-400">
+                        Cerita Momen {canModify(activeLightboxPhoto) ? '(Edit Langsung)' : ''}
+                      </span>
+                      {inlineSaved && <span className="text-[10px] font-mono text-emerald-500">Tersimpan ✓</span>}
+                    </div>
+                    <textarea
+                      rows={3}
+                      disabled={!canModify(activeLightboxPhoto)}
+                      defaultValue={activeLightboxPhoto.description}
+                      key={activeLightboxPhoto.id}
+                      onBlur={(e) => {
+                        if (e.target.value !== activeLightboxPhoto.description) {
+                          updatePhotoField(activeLightboxPhoto, 'description', e.target.value);
+                        }
+                      }}
+                      className="w-full p-2.5 rounded-xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs leading-relaxed resize-none focus:outline-none"
+                    />
+                  </div>
+
                   <div className="p-3 rounded-2xl bg-zinc-50 dark:bg-zinc-950 border border-zinc-200 dark:border-zinc-800 text-xs font-mono space-y-1">
                     <div className="flex justify-between"><span className="text-zinc-400">Kamera</span><span>{activeLightboxPhoto.camera}</span></div>
                     <div className="flex justify-between"><span className="text-zinc-400">EXIF</span><span>{activeLightboxPhoto.exif}</span></div>
@@ -946,13 +1241,23 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button
-                      onClick={() => toggleFavorite(activeLightboxPhoto)}
+                      onClick={() => updatePhotoField(activeLightboxPhoto, 'favorite', !activeLightboxPhoto.favorite)}
                       className={`p-2 rounded-xl border cursor-pointer ${
                         activeLightboxPhoto.favorite ? 'bg-rose-500 border-rose-500 text-white' : 'border-zinc-200 dark:border-zinc-700'
                       }`}
                     >
                       <Heart className={`w-4 h-4 ${activeLightboxPhoto.favorite ? 'fill-current' : ''}`} />
                     </button>
+                    <a
+                      href={activeLightboxPhoto.url}
+                      download={`${activeLightboxPhoto.title}.jpg`}
+                      target="_blank"
+                      rel="noreferrer"
+                      title="Unduh Foto"
+                      className="p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    >
+                      <Download className="w-4 h-4" />
+                    </a>
                     {canModify(activeLightboxPhoto) && (
                       <>
                         <button
@@ -983,17 +1288,25 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 // Komponen Kartu Foto
 function PhotoCard({
   photo,
+  theme,
   showDate = false,
   isMasonry = false,
+  selectionMode,
+  isSelected,
   canEdit,
+  onSelect,
   onOpen,
   onEdit,
   onToggleFav
 }: {
   photo: Photo;
+  theme: typeof ACCENTS['indigo'];
   showDate?: boolean;
   isMasonry?: boolean;
+  selectionMode: boolean;
+  isSelected: boolean;
   canEdit: boolean;
+  onSelect: () => void;
   onOpen: () => void;
   onEdit: () => void;
   onToggleFav: () => void;
@@ -1003,7 +1316,9 @@ function PhotoCard({
       draggable
       onDragStart={(e) => e.dataTransfer.setData('text/plain', photo.id)}
       onClick={onOpen}
-      className="group bg-white dark:bg-zinc-900 rounded-3xl border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition cursor-pointer flex flex-col"
+      className={`group bg-white dark:bg-zinc-900 rounded-3xl border overflow-hidden shadow-sm hover:shadow-xl hover:-translate-y-1 transition cursor-pointer flex flex-col ${
+        isSelected ? `ring-2 ${theme.ring} border-transparent` : 'border-zinc-200 dark:border-zinc-800'
+      }`}
     >
       <div className={`relative ${isMasonry ? 'h-auto' : 'aspect-[4/3]'} w-full overflow-hidden bg-zinc-100 dark:bg-zinc-950`}>
         <img
@@ -1012,6 +1327,17 @@ function PhotoCard({
           loading="lazy"
           className={`w-full h-full object-cover tone-${photo.tone} group-hover:scale-105 transition duration-500`}
         />
+
+        {/* Checkbox Seleksi Massal */}
+        <button
+          onClick={(e) => { e.stopPropagation(); onSelect(); }}
+          className={`absolute top-3 left-3 w-7 h-7 rounded-xl flex items-center justify-center transition cursor-pointer ${
+            selectionMode || isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+          } ${isSelected ? `${theme.bg} text-white` : 'bg-black/50 text-white'}`}
+        >
+          {isSelected ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+        </button>
+
         <div className="absolute top-3 right-3 flex items-center gap-1.5">
           {canEdit && (
             <button
