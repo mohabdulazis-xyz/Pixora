@@ -18,7 +18,7 @@ interface PixoraStudioProps {
 }
 
 type AccentKey = 'indigo' | 'emerald' | 'amber' | 'rose';
-type ViewMode = 'grouped' | 'grid' | 'masonry' | 'story';
+type ViewMode = 'grid' | 'grouped' | 'masonry' | 'story';
 
 const ACCENTS: Record<AccentKey, {
   bg: string; hover: string; text: string; softBg: string; border: string; ring: string; dot: string; label: string;
