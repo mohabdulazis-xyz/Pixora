@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { supabase, Photo, Profile } from '@/lib/supabase';
 import {
   Aperture, Plus, ShieldCheck, LogOut, Sun, Moon,
@@ -8,7 +8,7 @@ import {
   CalendarRange, Heart, MapPin, Pencil, Trash2, X, ChevronLeft,
   ChevronRight, Play, Pause, ZoomIn, UploadCloud, Flame, RotateCcw,
   CheckSquare, Check, Download, CalendarSearch, CameraOff, Settings,
-  Palette, User, Camera
+  Palette, User, Camera, ChevronDown, FolderPlus, LocateFixed, Loader2
 } from 'lucide-react';
 
 interface PixoraStudioProps {
@@ -18,7 +18,7 @@ interface PixoraStudioProps {
 }
 
 type AccentKey = 'indigo' | 'emerald' | 'amber' | 'rose';
-type ViewMode = 'grid' | 'grouped' | 'masonry' | 'story';
+type ViewMode = 'grouped' | 'grid' | 'masonry' | 'story';
 
 const ACCENTS: Record<AccentKey, {
   bg: string; hover: string; text: string; softBg: string; border: string; ring: string; dot: string; label: string;
@@ -47,11 +47,10 @@ const NAMA_BULAN = [
 ];
 const BULAN_SINGKAT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-const KATEGORI_LIST = ['Semua', 'Favorit', 'Perjalanan', 'Arsitektur', 'Alam', 'Kuliner', 'Potret'];
+const DEFAULT_ALBUMS = ['Perjalanan', 'Arsitektur', 'Alam', 'Kuliner', 'Potret'];
 
 const padZero = (n: number) => String(n).padStart(2, '0');
 
-// Format: 12 Desember 2026
 const formatTanggalIndo = (dateStr: string) => {
   if (!dateStr) return '';
   const parts = dateStr.split('-').map(Number);
@@ -60,7 +59,6 @@ const formatTanggalIndo = (dateStr: string) => {
   return `${d} ${NAMA_BULAN[m - 1]} ${y}`;
 };
 
-// Format: Sabtu, 12 Desember 2026
 const formatTanggalLengkap = (dateStr: string) => {
   if (!dateStr) return '';
   const parts = dateStr.split('-').map(Number);
@@ -70,7 +68,7 @@ const formatTanggalLengkap = (dateStr: string) => {
   return `${NAMA_HARI[dt.getDay()]}, ${d} ${NAMA_BULAN[m - 1]} ${y}`;
 };
 
-// Komponen Input Tanggal kustom yang selalu tampil sebagai "12 Desember 2026"
+// Komponen Input Tanggal format "12 Desember 2026"
 function IndoDateInput({
   value,
   onChange,
@@ -109,12 +107,208 @@ function IndoDateInput({
             try {
               e.currentTarget.showPicker();
             } catch {
-              // Fallback browser yang tidak mendukung showPicker
+              // Fallback browser
             }
           }
         }}
         className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
       />
+    </div>
+  );
+}
+
+// Komponen Dropdown Album dengan Pencarian + Tambah Album Baru
+function AlbumDropdown({
+  value,
+  albums,
+  onChange,
+  onAddAlbum,
+  placeholder = 'Pilih Album',
+  direction = 'down',
+  theme,
+  compact = false
+}: {
+  value: string;
+  albums: string[];
+  onChange: (val: string) => void;
+  onAddAlbum: (name: string) => void;
+  placeholder?: string;
+  direction?: 'down' | 'up';
+  theme: typeof ACCENTS['indigo'];
+  compact?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const [addingInline, setAddingInline] = useState(false);
+  const [newName, setNewName] = useState('');
+  const containerRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const addInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
+        setOpen(false);
+        setAddingInline(false);
+        setQuery('');
+        setNewName('');
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      setTimeout(() => searchInputRef.current?.focus(), 40);
+    }
+  }, [open]);
+
+  useEffect(() => {
+    if (addingInline) {
+      setTimeout(() => addInputRef.current?.focus(), 40);
+    }
+  }, [addingInline]);
+
+  const trimmedQuery = query.trim();
+  const filtered = albums.filter((a) => a.toLowerCase().includes(trimmedQuery.toLowerCase()));
+  const exactExists = albums.some((a) => a.toLowerCase() === trimmedQuery.toLowerCase());
+
+  const handleCreate = (rawName: string) => {
+    const clean = rawName.trim();
+    if (!clean) return;
+    onAddAlbum(clean);
+    onChange(clean);
+    setOpen(false);
+    setAddingInline(false);
+    setQuery('');
+    setNewName('');
+  };
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className={`w-full flex items-center justify-between gap-2 text-left transition cursor-pointer ${
+          compact
+            ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-zinc-100'
+            : 'px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs font-medium'
+        }`}
+      >
+        <span className="truncate">{value || placeholder}</span>
+        <ChevronDown className={`w-3.5 h-3.5 opacity-60 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
+      </button>
+
+      {open && (
+        <div
+          className={`absolute left-0 z-[80] w-56 sm:w-64 rounded-2xl bg-white dark:bg-[#141417] border border-zinc-200 dark:border-zinc-700 shadow-2xl overflow-hidden text-zinc-800 dark:text-zinc-100 ${
+            direction === 'up' ? 'bottom-full mb-2' : 'top-full mt-1.5'
+          }`}
+        >
+          {/* Kolom Pencarian Album */}
+          <div className="p-2 border-b border-zinc-100 dark:border-zinc-800">
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && trimmedQuery && !exactExists) {
+                    e.preventDefault();
+                    handleCreate(trimmedQuery);
+                  }
+                }}
+                placeholder="Cari atau tambah album..."
+                className="w-full pl-8 pr-2.5 py-1.5 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs focus:outline-none"
+              />
+            </div>
+          </div>
+
+          {/* Daftar Album */}
+          <div className="max-h-44 overflow-y-auto p-1.5 space-y-0.5">
+            {filtered.map((alb) => (
+              <button
+                key={alb}
+                type="button"
+                onClick={() => {
+                  onChange(alb);
+                  setOpen(false);
+                  setQuery('');
+                }}
+                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium text-left transition cursor-pointer ${
+                  value === alb
+                    ? `${theme.softBg} ${theme.text} font-semibold`
+                    : 'hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                }`}
+              >
+                <span className="truncate">{alb}</span>
+                {value === alb && <Check className="w-3.5 h-3.5 shrink-0" />}
+              </button>
+            ))}
+
+            {/* Jika pencarian tidak ditemukan -> otomatis muncul tombol + Tambah */}
+            {trimmedQuery && !exactExists && (
+              <button
+                type="button"
+                onClick={() => handleCreate(trimmedQuery)}
+                className={`w-full flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold ${theme.softBg} ${theme.text} hover:opacity-90 transition cursor-pointer`}
+              >
+                <FolderPlus className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">+ Tambah &ldquo;{trimmedQuery}&rdquo;</span>
+              </button>
+            )}
+          </div>
+
+          {/* Bagian Bawah Dropdown: Selalu ada tombol + Tambah */}
+          <div className="p-2 border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-[#09090B]/60">
+            {addingInline ? (
+              <div className="flex items-center gap-1.5">
+                <input
+                  ref={addInputRef}
+                  type="text"
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleCreate(newName);
+                    } else if (e.key === 'Escape') {
+                      setAddingInline(false);
+                    }
+                  }}
+                  placeholder="Nama album baru..."
+                  className="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#141417] border border-zinc-200 dark:border-zinc-700 text-xs focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => handleCreate(newName)}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold ${theme.bg} text-white shrink-0 cursor-pointer`}
+                >
+                  Simpan
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  if (trimmedQuery && !exactExists) {
+                    handleCreate(trimmedQuery);
+                  } else {
+                    setAddingInline(true);
+                  }
+                }}
+                className={`w-full flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-semibold ${theme.text} hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition cursor-pointer`}
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Tambah Album</span>
+              </button>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -128,6 +322,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const [loading, setLoading] = useState(true);
   const [darkMode, setDarkMode] = useState(true);
   const [accent, setAccent] = useState<AccentKey>('indigo');
+  const [customAlbums, setCustomAlbums] = useState<string[]>([]);
 
   // State Pengaturan
   const [showSettings, setShowSettings] = useState(false);
@@ -145,7 +340,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const [selectedMonth, setSelectedMonth] = useState<string | null>(null);
   const [rangeStart, setRangeStart] = useState('');
   const [rangeEnd, setRangeEnd] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('Semua');
+  const [selectedAlbum, setSelectedAlbum] = useState('Semua');
   const [selectedLocation, setSelectedLocation] = useState('Semua');
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
@@ -155,16 +350,19 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // State Modal Upload/Edit
+  // State Modal Upload Massal / Edit
   const [showModal, setShowModal] = useState(false);
   const [editingPhoto, setEditingPhoto] = useState<Photo | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [fileToUpload, setFileToUpload] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState('');
+  const [uploadProgress, setUploadProgress] = useState('');
+  const [filesToUpload, setFilesToUpload] = useState<File[]>([]);
+  const [previewUrls, setPreviewUrls] = useState<string[]>([]);
+  const [detectingLocation, setDetectingLocation] = useState(false);
   const [form, setForm] = useState({
     date: todayStr,
     title: '',
     location: '',
+    coords: '',
     category: 'Perjalanan',
     tone: 'original' as Photo['tone'],
     camera: 'Fujifilm X100VI',
@@ -192,12 +390,47 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     const savedTheme = localStorage.getItem('pixora_theme');
     const savedCam = localStorage.getItem('pixora_default_camera');
     const savedExif = localStorage.getItem('pixora_default_exif');
+    const savedAlbums = localStorage.getItem('pixora_custom_albums');
 
     if (savedAccent && ACCENTS[savedAccent]) setAccent(savedAccent);
     if (savedTheme === 'light') setDarkMode(false);
     if (savedCam) setDefaultCamera(savedCam);
     if (savedExif) setDefaultExif(savedExif);
+    if (savedAlbums) {
+      try {
+        const parsed = JSON.parse(savedAlbums);
+        if (Array.isArray(parsed)) setCustomAlbums(parsed);
+      } catch {
+        // Abaikan jika format rusak
+      }
+    }
   }, []);
+
+  // Gabungan Album default + Album dari database + Album kustom baru
+  const allAlbums = useMemo(() => {
+    const fromPhotos = photos.map((p) => p.category).filter(Boolean);
+    const merged = [...DEFAULT_ALBUMS, ...customAlbums, ...fromPhotos];
+    const unique: string[] = [];
+    merged.forEach((item) => {
+      if (!unique.some((u) => u.toLowerCase() === item.toLowerCase())) {
+        unique.push(item);
+      }
+    });
+    return unique;
+  }, [photos, customAlbums]);
+
+  const filterAlbumPills = useMemo(() => ['Semua', 'Favorit', ...allAlbums], [allAlbums]);
+
+  const handleAddAlbum = (name: string) => {
+    const clean = name.trim();
+    if (!clean) return;
+    if (!allAlbums.some((a) => a.toLowerCase() === clean.toLowerCase())) {
+      const next = [...customAlbums, clean];
+      setCustomAlbums(next);
+      localStorage.setItem('pixora_custom_albums', JSON.stringify(next));
+      showToast(`Album "${clean}" ditambahkan!`);
+    }
+  };
 
   const toggleTheme = () => {
     const next = !darkMode;
@@ -228,6 +461,48 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     if (error) showToast('Gagal memperbarui nama: ' + error.message);
     else showToast('Nama profil berhasil diperbarui!');
     setSavingProfile(false);
+  };
+
+  // Deteksi lokasi upload otomatis (GPS + Reverse Geocoding)
+  const detectUploadLocation = () => {
+    if (typeof window === 'undefined' || !('geolocation' in navigator)) return;
+    setDetectingLocation(true);
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        const coordsStr = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? 'E' : 'W'}`;
+
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=id`
+          );
+          const data = await res.json();
+          const addr = data?.address || {};
+          const area = addr.city || addr.town || addr.municipality || addr.county || addr.suburb || addr.village || '';
+          const state = addr.state || addr.country || '';
+          const locName = [area, state].filter(Boolean).join(', ') || coordsStr;
+
+          setForm((prev) => ({
+            ...prev,
+            location: locName,
+            coords: coordsStr
+          }));
+        } catch {
+          setForm((prev) => ({
+            ...prev,
+            location: prev.location || coordsStr,
+            coords: coordsStr
+          }));
+        }
+        setDetectingLocation(false);
+      },
+      () => {
+        setDetectingLocation(false);
+      },
+      { enableHighAccuracy: false, timeout: 8000 }
+    );
   };
 
   const fetchPhotos = async () => {
@@ -273,8 +548,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           if (rangeStart && p.date < rangeStart) return false;
           if (rangeEnd && p.date > rangeEnd) return false;
         }
-        if (selectedCategory === 'Favorit' && !p.favorite) return false;
-        if (selectedCategory !== 'Semua' && selectedCategory !== 'Favorit' && p.category !== selectedCategory) return false;
+        if (selectedAlbum === 'Favorit' && !p.favorite) return false;
+        if (selectedAlbum !== 'Semua' && selectedAlbum !== 'Favorit' && p.category !== selectedAlbum) return false;
         if (selectedLocation !== 'Semua' && p.location !== selectedLocation) return false;
         if (searchQuery) {
           const hay = `${p.title} ${p.location} ${p.description} ${p.camera} ${p.category}`.toLowerCase();
@@ -283,7 +558,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         return true;
       })
       .sort((a, b) => (sortOrder === 'desc' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
-  }, [photos, quickFilter, todayStr, sevenDaysAgoStr, selectedDate, selectedMonth, rangeStart, rangeEnd, selectedCategory, selectedLocation, searchQuery, sortOrder]);
+  }, [photos, quickFilter, todayStr, sevenDaysAgoStr, selectedDate, selectedMonth, rangeStart, rangeEnd, selectedAlbum, selectedLocation, searchQuery, sortOrder]);
 
   useEffect(() => {
     if (!slideshow || lightboxIndex === null || filteredPhotos.length <= 1) return;
@@ -323,20 +598,22 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setSelectedMonth(null);
     setRangeStart('');
     setRangeEnd('');
-    setSelectedCategory('Semua');
+    setSelectedAlbum('Semua');
     setSelectedLocation('Semua');
     setSearchQuery('');
   };
 
   const openModal = (photo: Photo | null = null, prefillDate?: string) => {
-    setFileToUpload(null);
+    setFilesToUpload([]);
+    setUploadProgress('');
     if (photo) {
       setEditingPhoto(photo);
-      setPreviewUrl(photo.url);
+      setPreviewUrls([photo.url]);
       setForm({
         date: photo.date,
         title: photo.title,
         location: photo.location,
+        coords: photo.coords || '',
         category: photo.category,
         tone: photo.tone,
         camera: photo.camera,
@@ -346,63 +623,80 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       });
     } else {
       setEditingPhoto(null);
-      setPreviewUrl('');
+      setPreviewUrls([]);
       setForm({
         date: prefillDate || selectedDate || todayStr,
         title: '',
         location: '',
-        category: 'Perjalanan',
+        coords: '',
+        category: selectedAlbum !== 'Semua' && selectedAlbum !== 'Favorit' ? selectedAlbum : 'Perjalanan',
         tone: 'original',
         camera: defaultCamera,
         exif: defaultExif,
         description: '',
         url: ''
       });
+      detectUploadLocation();
     }
     setShowModal(true);
   };
 
+  const handleFilesSelected = (fileList: FileList | null) => {
+    if (!fileList || fileList.length === 0) return;
+    const arr = Array.from(fileList);
+    if (editingPhoto) {
+      setFilesToUpload([arr[0]]);
+      setPreviewUrls([URL.createObjectURL(arr[0])]);
+    } else {
+      setFilesToUpload((prev) => [...prev, ...arr]);
+      setPreviewUrls((prev) => [...prev, ...arr.map((f) => URL.createObjectURL(f))]);
+    }
+  };
+
+  const removeSelectedFile = (index: number) => {
+    setFilesToUpload((prev) => prev.filter((_, i) => i !== index));
+    setPreviewUrls((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  // Simpan Foto (Mendukung Upload Tunggal maupun Upload Massal)
   const handleSavePhoto = async (e: React.FormEvent) => {
     e.preventDefault();
     setUploading(true);
+    setUploadProgress('');
 
-    let finalUrl = form.url.trim();
+    const locationVal = form.location.trim() || 'Indonesia';
+    const coordsVal = form.coords.trim() || '-6.3854° S, 106.8682° E';
 
-    if (fileToUpload) {
-      const ext = fileToUpload.name.split('.').pop();
-      const filePath = `${profile.id}/${Date.now()}.${ext}`;
-      const { error: uploadErr } = await supabase.storage
-        .from('gallery-photos')
-        .upload(filePath, fileToUpload);
-
-      if (uploadErr) {
-        showToast('Gagal mengunggah file foto: ' + uploadErr.message);
-        setUploading(false);
-        return;
-      }
-      const { data: pub } = supabase.storage.from('gallery-photos').getPublicUrl(filePath);
-      finalUrl = pub.publicUrl;
-    }
-
-    if (!finalUrl) {
-      showToast('Pilih file foto atau masukkan URL gambar terlebih dahulu.');
-      setUploading(false);
-      return;
-    }
-
-    const payload = {
-      date: form.date,
-      title: form.title.trim(),
-      location: form.location.trim() || 'Indonesia',
-      category: form.category,
-      tone: form.tone,
-      camera: form.camera.trim() || defaultCamera,
-      exif: form.exif.trim() || defaultExif,
-      description: form.description.trim(),
-      url: finalUrl
-    };
-
+    // MODE EDIT 1 FOTO
     if (editingPhoto) {
+      let finalUrl = form.url.trim();
+      if (filesToUpload.length > 0) {
+        const file = filesToUpload[0];
+        const ext = file.name.split('.').pop();
+        const filePath = `${profile.id}/${Date.now()}.${ext}`;
+        const { error: uploadErr } = await supabase.storage.from('gallery-photos').upload(filePath, file);
+        if (uploadErr) {
+          showToast('Gagal mengunggah file foto: ' + uploadErr.message);
+          setUploading(false);
+          return;
+        }
+        const { data: pub } = supabase.storage.from('gallery-photos').getPublicUrl(filePath);
+        finalUrl = pub.publicUrl;
+      }
+
+      const payload = {
+        date: form.date,
+        title: form.title.trim() || editingPhoto.title,
+        location: locationVal,
+        coords: coordsVal,
+        category: form.category,
+        tone: form.tone,
+        camera: form.camera.trim() || defaultCamera,
+        exif: form.exif.trim() || defaultExif,
+        description: form.description.trim(),
+        url: finalUrl
+      };
+
       const { error } = await supabase.from('photos').update(payload).eq('id', editingPhoto.id);
       if (error) showToast('Gagal menyimpan perubahan: ' + error.message);
       else {
@@ -410,14 +704,94 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         setShowModal(false);
         fetchPhotos();
       }
-    } else {
-      const { error } = await supabase.from('photos').insert([{ ...payload, uploaded_by: profile.id }]);
-      if (error) showToast('Gagal menambahkan foto: ' + error.message);
-      else {
-        showToast('Momen baru berhasil diabadikan!');
-        setShowModal(false);
-        fetchPhotos();
+      setUploading(false);
+      return;
+    }
+
+    // MODE TAMBAH BARU (TUNGGAL ATAU MASSAL)
+    if (filesToUpload.length > 0) {
+      const recordsToInsert = [];
+      for (let i = 0; i < filesToUpload.length; i++) {
+        const file = filesToUpload[i];
+        setUploadProgress(`Mengunggah ${i + 1} dari ${filesToUpload.length} foto...`);
+        const ext = file.name.split('.').pop() || 'jpg';
+        const filePath = `${profile.id}/${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+
+        const { error: uploadErr } = await supabase.storage.from('gallery-photos').upload(filePath, file);
+        if (uploadErr) {
+          showToast(`Gagal mengunggah ${file.name}: ${uploadErr.message}`);
+          continue;
+        }
+        const { data: pub } = supabase.storage.from('gallery-photos').getPublicUrl(filePath);
+        const cleanFileName = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ');
+        const finalTitle = form.title.trim()
+          ? filesToUpload.length > 1
+            ? `${form.title.trim()} (${i + 1})`
+            : form.title.trim()
+          : cleanFileName;
+
+        recordsToInsert.push({
+          uploaded_by: profile.id,
+          date: form.date,
+          title: finalTitle,
+          location: locationVal,
+          coords: coordsVal,
+          category: form.category,
+          tone: form.tone,
+          camera: form.camera.trim() || defaultCamera,
+          exif: form.exif.trim() || defaultExif,
+          description: form.description.trim(),
+          url: pub.publicUrl
+        });
       }
+
+      if (recordsToInsert.length > 0) {
+        const { error } = await supabase.from('photos').insert(recordsToInsert);
+        if (error) showToast('Gagal menyimpan ke database: ' + error.message);
+        else {
+          showToast(
+            recordsToInsert.length > 1
+              ? `${recordsToInsert.length} foto berhasil diunggah ke album ${form.category}!`
+              : 'Momen baru berhasil diabadikan!'
+          );
+          setShowModal(false);
+          fetchPhotos();
+        }
+      }
+      setUploadProgress('');
+      setUploading(false);
+      return;
+    }
+
+    // MODE TAMBAH VIA URL
+    const urlVal = form.url.trim();
+    if (!urlVal) {
+      showToast('Pilih minimal 1 file foto atau masukkan URL gambar.');
+      setUploading(false);
+      return;
+    }
+
+    const { error } = await supabase.from('photos').insert([
+      {
+        uploaded_by: profile.id,
+        date: form.date,
+        title: form.title.trim() || 'Momen Pixora',
+        location: locationVal,
+        coords: coordsVal,
+        category: form.category,
+        tone: form.tone,
+        camera: form.camera.trim() || defaultCamera,
+        exif: form.exif.trim() || defaultExif,
+        description: form.description.trim(),
+        url: urlVal
+      }
+    ]);
+
+    if (error) showToast('Gagal menambahkan foto: ' + error.message);
+    else {
+      showToast('Momen baru berhasil diabadikan!');
+      setShowModal(false);
+      fetchPhotos();
     }
     setUploading(false);
   };
@@ -522,7 +896,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     return Object.entries(groups).sort(([a], [b]) => (sortOrder === 'desc' ? b.localeCompare(a) : a.localeCompare(b)));
   }, [filteredPhotos, sortOrder]);
 
-  const hasActiveFilter = quickFilter !== 'all' || selectedCategory !== 'Semua' || selectedLocation !== 'Semua' || searchQuery !== '';
+  const hasActiveFilter = quickFilter !== 'all' || selectedAlbum !== 'Semua' || selectedLocation !== 'Semua' || searchQuery !== '';
 
   return (
     <div className={darkMode ? 'dark' : ''}>
@@ -579,7 +953,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </button>
               )}
 
-              {/* Tombol Mode Gelap / Terang di Header */}
               <button
                 onClick={toggleTheme}
                 title={darkMode ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
@@ -610,9 +983,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         {/* KONTEN UTAMA */}
         <main className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
 
-          {/* SIDEBAR KALENDER (SELALU TAMPIL DEFAULT) */}
+          {/* SIDEBAR KALENDER (DEFAULT SELALU TAMPIL) */}
           <aside className="w-full lg:w-[365px] shrink-0 lg:sticky lg:top-24 space-y-5">
-            {/* Kartu Kalender Utama */}
             <div className="bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 shadow-sm">
               <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-zinc-100/90 dark:bg-[#09090B] border border-zinc-200/70 dark:border-zinc-800 mb-4">
                 {([
@@ -641,7 +1013,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 ))}
               </div>
 
-              {/* Navigasi Bulan & Tahun */}
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-1">
                   <select
@@ -689,13 +1060,11 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </div>
               </div>
 
-              {/* Label Hari */}
               <div className="grid grid-cols-7 gap-1.5 text-center mb-2 text-[10px] font-mono font-semibold uppercase text-zinc-400">
                 <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span>
                 <span className="text-rose-400">Sab</span><span className="text-rose-400">Min</span>
               </div>
 
-              {/* Grid Tanggal */}
               <div className="grid grid-cols-7 gap-1.5">
                 {Array.from({ length: startOffset }).map((_, i) => <div key={`empty-${i}`} className="aspect-square" />)}
                 {Array.from({ length: daysInMonth }).map((_, idx) => {
@@ -753,11 +1122,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 })}
               </div>
 
-              {/* Rentang Tanggal Kustom (Format 12 Desember 2026) */}
               <div className="mt-4 pt-3.5 border-t border-zinc-100 dark:border-zinc-800 space-y-2">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-zinc-500 dark:text-zinc-400">
                   <span className="flex items-center gap-1.5">
-                    <CalendarSearch className={`w-3.5 h-3.5 ${theme.text}`} /> Periode:
+                    <CalendarSearch className={`w-3.5 h-3.5 ${theme.text}`} /> Rentang Kustom
                   </span>
                   {(rangeStart || rangeEnd) && (
                     <button
@@ -793,7 +1161,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               </div>
             </div>
 
-            {/* Heatmap Tahunan & Statistik */}
             <div className="bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 shadow-sm">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
@@ -852,9 +1219,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
           {/* KANVAS GALERI KANAN */}
           <section className="flex-1 w-full min-w-0 space-y-6">
-            {/* Bilah Kontrol Galeri */}
             <div className="bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 space-y-4 shadow-sm">
-              {/* Baris 1: Judul di kiri, Mode Tampilan di kanan (tanpa ikon Kalender) */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2.5 flex-wrap">
@@ -869,8 +1234,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         ? `${rangeStart ? formatTanggalIndo(rangeStart) : 'Awal'} — ${rangeEnd ? formatTanggalIndo(rangeEnd) : 'Sekarang'}`
                         : quickFilter === 'month' && selectedMonth
                         ? `Arsip ${NAMA_BULAN[Number(selectedMonth.split('-')[1]) - 1]} ${selectedMonth.split('-')[0]}`
-                        : selectedCategory === 'Favorit'
+                        : selectedAlbum === 'Favorit'
                         ? 'Koleksi Momen Favorit'
+                        : selectedAlbum !== 'Semua'
+                        ? `Album ${selectedAlbum}`
                         : 'Semua Momen Bersama'}
                     </h2>
                     <span className={`text-xs font-mono font-semibold ${theme.softBg} ${theme.text} px-2.5 py-0.5 rounded-full border ${theme.border}`}>
@@ -905,7 +1272,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </div>
               </div>
 
-              {/* Baris 2: Pencarian, Filter Lokasi, Urutkan */}
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-3 border-t border-zinc-100 dark:border-zinc-800/80">
                 <div className="relative flex-1">
                   <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -913,7 +1279,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari judul, lokasi, kamera, atau cerita..."
+                    placeholder="Cari judul, album, lokasi, kamera..."
                     className="w-full pl-9 pr-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs focus:outline-none focus:border-zinc-400 dark:focus:border-zinc-600 transition"
                   />
                 </div>
@@ -940,20 +1306,20 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </div>
               </div>
 
-              {/* Baris 3: Pill Kategori & Reset */}
+              {/* Pill Filter Album */}
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-                  {KATEGORI_LIST.map((cat) => (
+                  {filterAlbumPills.map((alb) => (
                     <button
-                      key={cat}
-                      onClick={() => setSelectedCategory(cat)}
+                      key={alb}
+                      onClick={() => setSelectedAlbum(alb)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
-                        selectedCategory === cat
+                        selectedAlbum === alb
                           ? `${theme.bg} text-white shadow-sm`
                           : 'bg-zinc-100/90 dark:bg-[#09090B] text-zinc-600 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800'
                       }`}
                     >
-                      {cat}
+                      {alb}
                     </button>
                   ))}
                 </div>
@@ -1175,7 +1541,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               </div>
 
               <div className="p-6 space-y-5">
-                {/* TAB 1: TAMPILAN (Fokus Aksen Warna Studio) */}
                 {settingsTab === 'appearance' && (
                   <div>
                     <label className="block text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-2.5">
@@ -1198,7 +1563,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   </div>
                 )}
 
-                {/* TAB 2: PROFIL & AKUN */}
                 {settingsTab === 'profile' && (
                   <form onSubmit={saveProfileName} className="space-y-4">
                     <div className="p-3.5 rounded-2xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs space-y-1">
@@ -1243,7 +1607,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   </form>
                 )}
 
-                {/* TAB 3: DEFAULT UPLOAD */}
                 {settingsTab === 'upload' && (
                   <form onSubmit={saveUploadDefaults} className="space-y-4">
                     <p className="text-xs text-zinc-500">
@@ -1301,19 +1664,20 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <Heart className="w-3.5 h-3.5 fill-current" /> Favorit
             </button>
 
-            <select
-              defaultValue=""
-              onChange={(e) => {
-                if (e.target.value) bulkUpdate({ category: e.target.value }, `Dipindah ke kategori ${e.target.value}`);
-                e.target.value = '';
-              }}
-              className="px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-white/10 text-zinc-100 cursor-pointer"
-            >
-              <option value="" className="bg-zinc-900">Pindah Kategori...</option>
-              {KATEGORI_LIST.filter((c) => c !== 'Semua' && c !== 'Favorit').map((c) => (
-                <option key={c} value={c} className="bg-zinc-900">{c}</option>
-              ))}
-            </select>
+            <div className="w-36">
+              <AlbumDropdown
+                value=""
+                albums={allAlbums}
+                placeholder="Pindah Album..."
+                direction="up"
+                theme={theme}
+                compact
+                onAddAlbum={handleAddAlbum}
+                onChange={(val) => {
+                  if (val) bulkUpdate({ category: val }, `Dipindah ke album ${val}`);
+                }}
+              />
+            </div>
 
             <IndoDateInput
               value=""
@@ -1337,50 +1701,91 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {/* MODAL UPLOAD / EDIT FOTO */}
+        {/* MODAL UPLOAD MASSAL / EDIT FOTO */}
         {showModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
             <div className="bg-white dark:bg-[#101013] rounded-3xl max-w-xl w-full border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-2xl animate-modal">
               <div className="px-6 py-4 border-b border-zinc-200 dark:border-zinc-800 flex items-center justify-between">
-                <h3 className="font-editorial font-bold text-xl">{editingPhoto ? 'Edit Detail Momen' : 'Abadikan Momen Baru'}</h3>
+                <div>
+                  <h3 className="font-editorial font-bold text-xl">
+                    {editingPhoto ? 'Edit Detail Momen' : 'Abadikan Momen Baru'}
+                  </h3>
+                  {!editingPhoto && (
+                    <p className="text-[11px] text-zinc-500 mt-0.5">
+                      Mendukung upload massal (pilih banyak foto sekaligus) & lokasi otomatis
+                    </p>
+                  )}
+                </div>
                 <button onClick={() => setShowModal(false)} className="p-1.5 rounded-xl hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
               <form onSubmit={handleSavePhoto} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
+                {/* Area Pilih File (Multiple untuk Upload Massal) */}
                 <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl cursor-pointer hover:border-zinc-500 transition">
                   <UploadCloud className={`w-6 h-6 ${theme.text} mb-1`} />
-                  <span className="text-xs font-semibold">
-                    {fileToUpload ? fileToUpload.name : 'Klik untuk pilih file foto dari perangkat'}
+                  <span className="text-xs font-semibold text-center px-4">
+                    {filesToUpload.length > 0
+                      ? `${filesToUpload.length} foto dipilih — klik untuk menambah lagi`
+                      : editingPhoto
+                      ? 'Klik untuk ganti file foto'
+                      : 'Klik untuk pilih satu atau banyak foto sekaligus'}
                   </span>
                   <input
                     type="file"
                     accept="image/*"
+                    multiple={!editingPhoto}
                     className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) {
-                        setFileToUpload(f);
-                        setPreviewUrl(URL.createObjectURL(f));
-                      }
-                    }}
+                    onChange={(e) => handleFilesSelected(e.target.files)}
                   />
                 </label>
 
-                <input
-                  type="url"
-                  placeholder="Atau tempel URL gambar (opsional jika sudah pilih file)"
-                  value={form.url}
-                  onChange={(e) => {
-                    setForm({ ...form, url: e.target.value });
-                    if (!fileToUpload) setPreviewUrl(e.target.value);
-                  }}
-                  className="w-full px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs"
-                />
+                {/* Pratinjau Foto Massal / Tunggal */}
+                {previewUrls.length > 0 && (
+                  <div className="space-y-1.5">
+                    {filesToUpload.length > 1 && (
+                      <div className="flex items-center justify-between text-[11px] text-zinc-500">
+                        <span>Pratinjau Upload Massal ({filesToUpload.length} foto)</span>
+                        <button
+                          type="button"
+                          onClick={() => { setFilesToUpload([]); setPreviewUrls([]); }}
+                          className="text-rose-500 hover:underline cursor-pointer"
+                        >
+                          Hapus semua
+                        </button>
+                      </div>
+                    )}
+                    <div className={`grid gap-2 ${previewUrls.length === 1 ? 'grid-cols-1' : 'grid-cols-3 sm:grid-cols-4'}`}>
+                      {previewUrls.map((src, idx) => (
+                        <div key={idx} className={`relative rounded-xl overflow-hidden border border-zinc-200 dark:border-zinc-800 ${previewUrls.length === 1 ? 'h-36' : 'aspect-square'}`}>
+                          <img src={src} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover" />
+                          {filesToUpload.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => removeSelectedFile(idx)}
+                              className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-rose-600 text-white flex items-center justify-center cursor-pointer"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
 
-                {previewUrl && (
-                  <img src={previewUrl} alt="Preview" className="w-full h-36 object-cover rounded-2xl border border-zinc-200 dark:border-zinc-800" />
+                {filesToUpload.length === 0 && (
+                  <input
+                    type="url"
+                    placeholder="Atau tempel URL gambar (opsional jika sudah pilih file)"
+                    value={form.url}
+                    onChange={(e) => {
+                      setForm({ ...form, url: e.target.value });
+                      setPreviewUrls(e.target.value ? [e.target.value] : []);
+                    }}
+                    className="w-full px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs"
+                  />
                 )}
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -1394,16 +1799,14 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Kategori</label>
-                    <select
+                    <label className="block text-xs font-semibold mb-1">Album</label>
+                    <AlbumDropdown
                       value={form.category}
-                      onChange={(e) => setForm({ ...form, category: e.target.value })}
-                      className="w-full px-3 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs"
-                    >
-                      {KATEGORI_LIST.filter((c) => c !== 'Semua' && c !== 'Favorit').map((c) => (
-                        <option key={c} value={c}>{c}</option>
-                      ))}
-                    </select>
+                      albums={allAlbums}
+                      theme={theme}
+                      onAddAlbum={handleAddAlbum}
+                      onChange={(val) => setForm({ ...form, category: val })}
+                    />
                   </div>
                   <div>
                     <label className="block text-xs font-semibold mb-1">Tone</label>
@@ -1421,21 +1824,54 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <input
-                    type="text"
-                    required
-                    placeholder="Judul Momen *"
-                    value={form.title}
-                    onChange={(e) => setForm({ ...form, title: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs"
-                  />
-                  <input
-                    type="text"
-                    placeholder="Lokasi (misal: Bandung, Jawa Barat)"
-                    value={form.location}
-                    onChange={(e) => setForm({ ...form, location: e.target.value })}
-                    className="w-full px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs"
-                  />
+                  <div>
+                    <label className="block text-xs font-semibold mb-1">
+                      {filesToUpload.length > 1 ? 'Judul Umum (Opsional)' : 'Judul Momen *'}
+                    </label>
+                    <input
+                      type="text"
+                      required={filesToUpload.length <= 1}
+                      placeholder={
+                        filesToUpload.length > 1
+                          ? 'Kosongkan untuk pakai nama file'
+                          : 'Judul Momen *'
+                      }
+                      value={form.title}
+                      onChange={(e) => setForm({ ...form, title: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs"
+                    />
+                  </div>
+
+                  {/* Lokasi Upload Otomatis */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="block text-xs font-semibold">Lokasi Upload</label>
+                      <button
+                        type="button"
+                        onClick={detectUploadLocation}
+                        disabled={detectingLocation}
+                        className={`inline-flex items-center gap-1 text-[10px] font-semibold ${theme.text} hover:underline cursor-pointer disabled:opacity-50`}
+                      >
+                        {detectingLocation ? (
+                          <><Loader2 className="w-3 h-3 animate-spin" /> Mendeteksi...</>
+                        ) : (
+                          <><LocateFixed className="w-3 h-3" /> Deteksi Lokasi</>
+                        )}
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      placeholder={detectingLocation ? 'Mendeteksi lokasi otomatis...' : 'Lokasi otomatis / ketik manual'}
+                      value={form.location}
+                      onChange={(e) => setForm({ ...form, location: e.target.value })}
+                      className="w-full px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs"
+                    />
+                    {form.coords && (
+                      <p className="text-[10px] font-mono text-zinc-400 mt-1">
+                        Koordinat: {form.coords}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <textarea
@@ -1446,17 +1882,24 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   className="w-full px-3.5 py-2 rounded-xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-xs"
                 />
 
-                <div className="flex justify-end gap-2 pt-2">
-                  <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">
-                    Batal
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={uploading}
-                    className={`px-5 py-2.5 rounded-xl text-xs font-semibold ${theme.bg} ${theme.hover} text-white disabled:opacity-50 cursor-pointer`}
-                  >
-                    {uploading ? 'Mengunggah...' : 'Simpan ke Pixora'}
-                  </button>
+                <div className="flex items-center justify-between gap-2 pt-2">
+                  <span className="text-xs font-mono text-zinc-400">{uploadProgress}</span>
+                  <div className="flex items-center gap-2">
+                    <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">
+                      Batal
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={uploading}
+                      className={`px-5 py-2.5 rounded-xl text-xs font-semibold ${theme.bg} ${theme.hover} text-white disabled:opacity-50 cursor-pointer`}
+                    >
+                      {uploading
+                        ? 'Mengunggah...'
+                        : filesToUpload.length > 1
+                        ? `Upload ${filesToUpload.length} Foto`
+                        : 'Simpan ke Pixora'}
+                    </button>
+                  </div>
                 </div>
               </form>
             </div>
@@ -1565,14 +2008,15 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       className={`px-3 py-1 rounded-full ${theme.softBg} ${theme.text} text-xs font-semibold`}
                     />
                     <span className="px-2.5 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-800 text-[10px] font-mono font-semibold uppercase">
-                      {activeLightboxPhoto.category}
+                      Album: {activeLightboxPhoto.category}
                     </span>
                   </div>
 
                   <div>
                     <h3 className="font-editorial font-bold text-2xl leading-snug">{activeLightboxPhoto.title}</h3>
                     <p className="text-xs text-zinc-500 flex items-center gap-1.5 mt-1">
-                      <MapPin className="w-3.5 h-3.5 text-rose-500" /> {activeLightboxPhoto.location}
+                      <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                      <span>{activeLightboxPhoto.location}</span>
                     </p>
                   </div>
 
@@ -1600,6 +2044,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   <div className="p-3.5 rounded-2xl bg-zinc-50 dark:bg-[#09090B] border border-zinc-200/80 dark:border-zinc-800 text-xs font-mono space-y-1.5">
                     <div className="flex justify-between"><span className="text-zinc-400">Kamera</span><span>{activeLightboxPhoto.camera}</span></div>
                     <div className="flex justify-between"><span className="text-zinc-400">EXIF</span><span>{activeLightboxPhoto.exif}</span></div>
+                    {activeLightboxPhoto.coords && (
+                      <div className="flex justify-between"><span className="text-zinc-400">Koordinat</span><span>{activeLightboxPhoto.coords}</span></div>
+                    )}
                   </div>
                 </div>
 
