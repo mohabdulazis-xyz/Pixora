@@ -24,3 +24,15 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* Filter Tone Non-Destruktif Pixora */
+.tone-original { filter: none; }
+.tone-bw { filter: grayscale(100%) contrast(1.18) brightness(1.02); }
+.tone-vintage { filter: sepia(0.32) contrast(1.06) brightness(1.03) saturate(1.15); }
+.tone-cinematic { filter: contrast(1.22) saturate(1.18) brightness(0.96); }
+
+/* Layout Masonry */
+.masonry-grid { column-count: 1; column-gap: 1.25rem; }
+@media (min-width: 640px) { .masonry-grid { column-count: 2; } }
+@media (min-width: 1280px) { .masonry-grid { column-count: 3; } }
+.masonry-item { break-inside: avoid; margin-bottom: 1.25rem; }
