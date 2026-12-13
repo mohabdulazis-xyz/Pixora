@@ -23,6 +23,7 @@ export interface Photo {
   category: string;
   tone: 'original' | 'bw' | 'vintage' | 'cinematic';
   favorite: boolean;
+  is_public?: boolean;
   description: string;
   camera: string;
   exif: string;
