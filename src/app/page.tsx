@@ -99,6 +99,9 @@ export default function Home() {
 
   // 1. HALAMAN LOGIN / DAFTAR
   if (!profile) {
+    if (!showAuth) {
+      return <LandingPage onOpenAuth={handleOpenAuth} />;
+    }  
     return (
       <div className="relative min-h-screen bg-[#09090B] text-zinc-100 flex items-center justify-center p-4 overflow-hidden">
         {/* Aksen Cahaya Latar */}
