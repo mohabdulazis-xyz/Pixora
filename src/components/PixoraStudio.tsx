@@ -497,7 +497,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   const theme = ACCENTS[accent];
 
-  // Cek apakah ada popup terbuka -> bekukan background page
   const isAnyPopupOpen = showModal || showSettings || showAlbumManager || lightboxIndex !== null;
 
   useEffect(() => {
@@ -1714,9 +1713,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   ))}
                 </div>
               ) : viewMode === 'masonry' ? (
-                <div className="masonry-grid animate-card">
+                /* MODE MASONRY: Responsif penuh hingga 4 kolom, rasio asli per foto */
+                <div className="columns-1 sm:columns-2 xl:columns-3 2xl:columns-4 gap-5 animate-card">
                   {filteredPhotos.map((photo, idx) => (
-                    <div key={photo.id} className="masonry-item">
+                    <div key={photo.id} className="break-inside-avoid mb-5">
                       <PhotoCard
                         photo={photo}
                         theme={theme}
@@ -1734,8 +1734,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   ))}
                 </div>
               ) : (
-                /* MODE CERITA YANG SUDAH DIRAPIKAN (PROPORSIONAL, FOTO UTUH + BLUR BACKDROP) */
-                <div className="space-y-5 animate-card">
+                /* MODE CERITA: Ukuran & tinggi otomatis mengikuti rasio asli foto (tanpa potong/blur) */
+                <div className="space-y-6 animate-card">
                   {filteredPhotos.map((photo, idx) => {
                     const isSelected = selectedIds.has(photo.id);
                     const editable = canModify(photo);
@@ -1743,26 +1743,19 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       <article
                         key={photo.id}
                         onClick={() => (selectionMode ? toggleSelect(photo.id) : setLightboxIndex(idx))}
-                        className={`group bg-white dark:bg-[#101013] rounded-3xl border overflow-hidden flex flex-col md:flex-row md:h-[340px] xl:h-[360px] cursor-pointer shadow-sm hover:shadow-xl transition-all duration-300 ${
+                        className={`group bg-white dark:bg-[#101013] rounded-3xl border overflow-hidden flex flex-col md:flex-row md:items-stretch cursor-pointer shadow-sm hover:shadow-xl transition-all duration-300 ${
                           isSelected ? `ring-2 ${theme.ring} border-transparent` : 'border-zinc-200/90 dark:border-zinc-800'
                         }`}
                       >
-                        {/* Area Foto Kiri: Utuh (object-contain) di atas latar blur lembut */}
-                        <div className="relative md:w-[46%] xl:w-[44%] h-72 md:h-full overflow-hidden bg-zinc-950 shrink-0 flex items-center justify-center">
-                          <img
-                            src={photo.url}
-                            alt=""
-                            aria-hidden="true"
-                            className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-35"
-                          />
+                        {/* Area Foto Kiri: Mengikuti rasio asli foto secara natural */}
+                        <div className="relative md:w-[44%] xl:w-[40%] shrink-0 bg-zinc-100 dark:bg-zinc-950 overflow-hidden flex items-center justify-center">
                           <img
                             src={photo.url}
                             alt={photo.title}
                             loading="lazy"
-                            className={`relative z-10 w-full h-full object-contain p-2 tone-${photo.tone} group-hover:scale-[1.03] transition duration-500`}
+                            className={`w-full h-auto max-h-[580px] object-contain block tone-${photo.tone} group-hover:scale-[1.02] transition duration-500`}
                           />
 
-                          {/* Checkbox Seleksi Massal */}
                           <button
                             onClick={(e) => { e.stopPropagation(); toggleSelect(photo.id); }}
                             className={`absolute top-3 left-3 z-20 w-7 h-7 rounded-xl flex items-center justify-center transition cursor-pointer ${
@@ -1775,7 +1768,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
                         {/* Panel Detail Kanan */}
                         <div className="flex-1 p-5 sm:p-7 flex flex-col justify-between min-w-0">
-                          <div className="space-y-3 overflow-hidden">
+                          <div className="space-y-3">
                             <div className="flex items-center justify-between gap-2 flex-wrap">
                               <span className={`text-xs font-mono ${theme.text} font-semibold`}>
                                 {formatTanggalLengkap(photo.date)}
@@ -1786,7 +1779,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                             </div>
 
                             <div>
-                              <h3 className="font-editorial font-bold text-2xl sm:text-[26px] leading-snug text-zinc-900 dark:text-white line-clamp-2">
+                              <h3 className="font-editorial font-bold text-2xl sm:text-[26px] leading-snug text-zinc-900 dark:text-white">
                                 {photo.title}
                               </h3>
                               <p className="text-xs text-zinc-500 flex items-center gap-1.5 mt-1">
@@ -1796,7 +1789,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                             </div>
 
                             {photo.description ? (
-                              <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed line-clamp-4">
+                              <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed whitespace-pre-line">
                                 {photo.description}
                               </p>
                             ) : (
@@ -1806,7 +1799,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                             )}
                           </div>
 
-                          <div className="pt-4 mt-4 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-3">
+                          <div className="pt-4 mt-6 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-3">
                             <div className="text-[11px] font-mono text-zinc-400 truncate">
                               {photo.camera} • {photo.exif}
                             </div>
@@ -2598,7 +2591,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   );
 }
 
-// Komponen Kartu Foto
+// Komponen Kartu Foto (Rasio 5:4 & framing atas untuk Grup/Grid, rasio asli untuk Masonry)
 function PhotoCard({
   photo,
   theme,
@@ -2633,12 +2626,14 @@ function PhotoCard({
         isSelected ? `ring-2 ${theme.ring} border-transparent` : 'border-zinc-200/90 dark:border-zinc-800'
       }`}
     >
-      <div className={`relative ${isMasonry ? 'h-auto' : 'aspect-[4/3]'} w-full overflow-hidden bg-zinc-100 dark:bg-zinc-950`}>
+      <div className={`relative ${isMasonry ? 'w-full' : 'aspect-[5/4]'} w-full overflow-hidden bg-zinc-100 dark:bg-zinc-950`}>
         <img
           src={photo.url}
           alt={photo.title}
           loading="lazy"
-          className={`w-full h-full object-cover tone-${photo.tone} group-hover:scale-105 transition duration-500`}
+          className={`w-full ${
+            isMasonry ? 'h-auto block' : 'h-full object-cover object-[center_20%]'
+          } tone-${photo.tone} group-hover:scale-105 transition duration-500`}
         />
 
         <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
@@ -2683,10 +2678,12 @@ function PhotoCard({
         </div>
       </div>
 
-      <div className="p-4 flex-1 flex flex-col justify-between">
+      <div className="p-3.5 sm:p-4 flex-1 flex flex-col justify-between">
         <div>
           <h4 className="font-bold text-sm sm:text-base text-zinc-900 dark:text-white line-clamp-1">{photo.title}</h4>
-          <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 line-clamp-2 leading-relaxed">{photo.description}</p>
+          {photo.description && (
+            <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 line-clamp-2 leading-relaxed">{photo.description}</p>
+          )}
         </div>
         <div className="mt-3 pt-2.5 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between text-[11px] text-zinc-400">
           <span className="flex items-center gap-1 truncate max-w-[65%]">
