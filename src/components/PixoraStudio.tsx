@@ -539,7 +539,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     localStorage.setItem('pixora_albums_v2', JSON.stringify(next));
   };
 
-  // Gabungan daftar album tersimpan + album yang sudah dipakai di database
   const allAlbums = useMemo(() => {
     const fromPhotos = photos.map((p) => p.category).filter(Boolean);
     const merged = [...albumList, ...fromPhotos];
@@ -554,7 +553,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   const filterAlbumPills = useMemo(() => ['Semua', 'Favorit', ...allAlbums], [allAlbums]);
 
-  // Hitung jumlah foto per album
   const albumPhotoCounts = useMemo(() => {
     const counts: Record<string, number> = {};
     photos.forEach((p) => {
@@ -563,7 +561,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     return counts;
   }, [photos]);
 
-  // CREATE Album
   const handleAddAlbum = (name: string) => {
     const clean = name.trim();
     if (!clean) return;
@@ -576,7 +573,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     showToast(`Album "${clean}" berhasil dibuat!`);
   };
 
-  // UPDATE (Rename) Album + Sinkron ke Supabase
   const handleRenameAlbum = async (oldName: string, rawNewName: string) => {
     const newName = rawNewName.trim();
     if (!newName || newName === oldName) {
@@ -613,7 +609,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     showToast(`Album "${oldName}" diubah menjadi "${newName}".`);
   };
 
-  // DELETE Album + Pindahkan foto (jika ada) ke album lain agar tidak hilang
   const handleDeleteAlbum = async (albumName: string) => {
     const count = albumPhotoCounts[albumName] || 0;
     const fallbackAlbum = allAlbums.find((a) => a !== albumName) || 'Umum';
@@ -872,7 +867,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setPreviewUrls((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Simpan Foto: Asli -> Google Drive, WebP Full HD -> Supabase Storage
   const handleSavePhoto = async (e: React.FormEvent) => {
     e.preventDefault();
     setUploading(true);
@@ -894,7 +888,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       }
     }
 
-    // MODE EDIT 1 FOTO
     if (editingPhoto) {
       let finalUrl = form.url.trim();
       let finalDriveUrl = editingPhoto.drive_url || null;
@@ -950,7 +943,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       return;
     }
 
-    // MODE TAMBAH BARU (TUNGGAL ATAU MASSAL)
     if (filesToUpload.length > 0) {
       const recordsToInsert = [];
       let driveSuccessCount = 0;
@@ -1016,7 +1008,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       return;
     }
 
-    // MODE TAMBAH VIA URL
     const urlVal = form.url.trim();
     if (!urlVal) {
       showToast('Pilih minimal 1 file foto atau masukkan URL gambar.');
@@ -1153,7 +1144,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   return (
     <div className={darkMode ? 'dark' : ''}>
-      {/* FULL PAGE CONTAINER: Desktop terkunci setinggi layar (lg:h-screen) agar Kalender & Header Freeze */}
       <div
         className={`min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#FAF9F6] text-zinc-800 dark:bg-[#09090B] dark:text-zinc-100 transition-colors duration-300 ${
           isAnyPopupOpen ? 'overflow-hidden h-screen' : ''
@@ -1488,9 +1478,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
             </div>
           </aside>
 
-          {/* KANVAS GALERI KANAN: Header Kontrol BEKU di atas, hanya area foto yang scroll */}
+          {/* KANVAS GALERI KANAN */}
           <section className="flex-1 w-full min-w-0 flex flex-col lg:h-full lg:overflow-hidden gap-5">
-            {/* BILAH KONTROL GALERI (BEKU / FREEZE DI SEMUA MODE TERMASUK CERITA) */}
+            {/* BILAH KONTROL GALERI (BEKU / FREEZE) */}
             <div className="shrink-0 sticky top-16 lg:static z-20 bg-white dark:bg-[#101013] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 space-y-3.5 shadow-sm">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -1578,7 +1568,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </div>
               </div>
 
-              {/* Pill Filter Album + Tombol Kelola Album (CRUD) */}
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                   {filterAlbumPills.map((alb) => (
@@ -1745,45 +1734,117 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   ))}
                 </div>
               ) : (
-                <div className="space-y-6 animate-card">
-                  {filteredPhotos.map((photo, idx) => (
-                    <article
-                      key={photo.id}
-                      onClick={() => (selectionMode ? toggleSelect(photo.id) : setLightboxIndex(idx))}
-                      className={`group bg-white dark:bg-[#101013] rounded-3xl border overflow-hidden flex flex-col md:flex-row cursor-pointer shadow-sm hover:shadow-xl transition ${
-                        selectedIds.has(photo.id) ? `ring-2 ${theme.ring} border-transparent` : 'border-zinc-200/90 dark:border-zinc-800'
-                      }`}
-                    >
-                      <div className="md:w-[54%] aspect-[16/10] md:aspect-auto md:min-h-[300px] overflow-hidden bg-zinc-100 dark:bg-zinc-950 shrink-0">
-                        <img src={photo.url} alt={photo.title} className={`w-full h-full object-cover tone-${photo.tone} group-hover:scale-105 transition duration-700`} />
-                      </div>
-                      <div className="flex-1 p-6 sm:p-8 flex flex-col justify-between">
-                        <div className="space-y-2.5">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className={`text-xs font-mono ${theme.text} font-semibold`}>{formatTanggalLengkap(photo.date)}</span>
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
-                              {photo.category}
-                            </span>
+                /* MODE CERITA YANG SUDAH DIRAPIKAN (PROPORSIONAL, FOTO UTUH + BLUR BACKDROP) */
+                <div className="space-y-5 animate-card">
+                  {filteredPhotos.map((photo, idx) => {
+                    const isSelected = selectedIds.has(photo.id);
+                    const editable = canModify(photo);
+                    return (
+                      <article
+                        key={photo.id}
+                        onClick={() => (selectionMode ? toggleSelect(photo.id) : setLightboxIndex(idx))}
+                        className={`group bg-white dark:bg-[#101013] rounded-3xl border overflow-hidden flex flex-col md:flex-row md:h-[340px] xl:h-[360px] cursor-pointer shadow-sm hover:shadow-xl transition-all duration-300 ${
+                          isSelected ? `ring-2 ${theme.ring} border-transparent` : 'border-zinc-200/90 dark:border-zinc-800'
+                        }`}
+                      >
+                        {/* Area Foto Kiri: Utuh (object-contain) di atas latar blur lembut */}
+                        <div className="relative md:w-[46%] xl:w-[44%] h-72 md:h-full overflow-hidden bg-zinc-950 shrink-0 flex items-center justify-center">
+                          <img
+                            src={photo.url}
+                            alt=""
+                            aria-hidden="true"
+                            className="absolute inset-0 w-full h-full object-cover scale-110 blur-2xl opacity-35"
+                          />
+                          <img
+                            src={photo.url}
+                            alt={photo.title}
+                            loading="lazy"
+                            className={`relative z-10 w-full h-full object-contain p-2 tone-${photo.tone} group-hover:scale-[1.03] transition duration-500`}
+                          />
+
+                          {/* Checkbox Seleksi Massal */}
+                          <button
+                            onClick={(e) => { e.stopPropagation(); toggleSelect(photo.id); }}
+                            className={`absolute top-3 left-3 z-20 w-7 h-7 rounded-xl flex items-center justify-center transition cursor-pointer ${
+                              selectionMode || isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                            } ${isSelected ? `${theme.bg} text-white shadow-md` : 'bg-black/55 hover:bg-black/80 text-white backdrop-blur-md'}`}
+                          >
+                            {isSelected ? <Check className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+                          </button>
+                        </div>
+
+                        {/* Panel Detail Kanan */}
+                        <div className="flex-1 p-5 sm:p-7 flex flex-col justify-between min-w-0">
+                          <div className="space-y-3 overflow-hidden">
+                            <div className="flex items-center justify-between gap-2 flex-wrap">
+                              <span className={`text-xs font-mono ${theme.text} font-semibold`}>
+                                {formatTanggalLengkap(photo.date)}
+                              </span>
+                              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                                {photo.category}
+                              </span>
+                            </div>
+
+                            <div>
+                              <h3 className="font-editorial font-bold text-2xl sm:text-[26px] leading-snug text-zinc-900 dark:text-white line-clamp-2">
+                                {photo.title}
+                              </h3>
+                              <p className="text-xs text-zinc-500 flex items-center gap-1.5 mt-1">
+                                <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                                <span className="truncate">{photo.location}</span>
+                              </p>
+                            </div>
+
+                            {photo.description ? (
+                              <p className="text-sm text-zinc-600 dark:text-zinc-300 leading-relaxed line-clamp-4">
+                                {photo.description}
+                              </p>
+                            ) : (
+                              <p className="text-xs italic text-zinc-400 dark:text-zinc-500 pt-1">
+                                Belum ada cerita untuk momen ini. Klik foto untuk menambahkan catatan.
+                              </p>
+                            )}
                           </div>
-                          <h3 className="font-editorial font-bold text-2xl sm:text-3xl leading-snug">{photo.title}</h3>
-                          <p className="text-xs text-zinc-500 flex items-center gap-1.5">
-                            <MapPin className="w-3.5 h-3.5 text-rose-500" /> {photo.location}
-                          </p>
-                          <p className="text-sm text-zinc-600 dark:text-zinc-300 pt-2 leading-relaxed">{photo.description}</p>
+
+                          <div className="pt-4 mt-4 border-t border-zinc-100 dark:border-zinc-800/80 flex items-center justify-between gap-3">
+                            <div className="text-[11px] font-mono text-zinc-400 truncate">
+                              {photo.camera} • {photo.exif}
+                            </div>
+
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                onClick={(e) => { e.stopPropagation(); updatePhotoField(photo, 'favorite', !photo.favorite); }}
+                                title="Favorit"
+                                className={`p-2 rounded-xl border transition cursor-pointer ${
+                                  photo.favorite
+                                    ? 'bg-rose-500 border-rose-500 text-white'
+                                    : 'border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:text-rose-500 hover:bg-zinc-100 dark:hover:bg-zinc-800'
+                                }`}
+                              >
+                                <Heart className={`w-3.5 h-3.5 ${photo.favorite ? 'fill-current' : ''}`} />
+                              </button>
+                              {editable && (
+                                <button
+                                  onClick={(e) => { e.stopPropagation(); openModal(photo); }}
+                                  title="Edit Momen"
+                                  className="p-2 rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-500 hover:text-zinc-900 dark:hover:text-white hover:bg-zinc-100 dark:hover:bg-zinc-800 transition cursor-pointer"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
                         </div>
-                        <div className="pt-4 mt-6 border-t border-zinc-100 dark:border-zinc-800 text-xs font-mono text-zinc-400">
-                          {photo.camera} • {photo.exif}
-                        </div>
-                      </div>
-                    </article>
-                  ))}
+                      </article>
+                    );
+                  })}
                 </div>
               )}
             </div>
           </section>
         </main>
 
-        {/* MODAL KELOLA ALBUM (CRUD: CREATE, READ, UPDATE, DELETE) */}
+        {/* MODAL KELOLA ALBUM (CRUD) */}
         {showAlbumManager && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-4">
             <div className="bg-white dark:bg-[#101013] rounded-3xl max-w-lg w-full border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-2xl animate-modal">
@@ -1804,7 +1865,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               </div>
 
               <div className="p-6 space-y-5">
-                {/* Form Tambah Album Baru (CREATE) */}
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
@@ -1830,7 +1890,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   </button>
                 </form>
 
-                {/* Daftar Album (READ, UPDATE, DELETE) */}
                 <div className="max-h-72 overflow-y-auto space-y-2 pr-1">
                   {allAlbums.map((alb) => {
                     const count = albumPhotoCounts[alb] || 0;
@@ -2321,12 +2380,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {/* LIGHTBOX STUDIO PRO (POSISI TOMBOL X RAPI & TIDAK MENUMPUK) */}
+        {/* LIGHTBOX STUDIO PRO */}
         {activeLightboxPhoto && lightboxIndex !== null && (
           <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/95 backdrop-blur-xl p-2 sm:p-5">
             <div className="relative w-full max-w-6xl bg-white dark:bg-[#101013] rounded-3xl overflow-hidden border border-zinc-800 flex flex-col lg:flex-row max-h-[95vh] animate-modal shadow-2xl">
-
-              {/* KIRI: AREA FOTO + KONTROL SLIDESHOW & ZOOM */}
               <div className="relative flex-1 bg-[#060608] flex flex-col justify-between min-h-[300px] lg:min-h-[600px] overflow-hidden select-none">
                 <div className="absolute top-3.5 left-3.5 right-3.5 z-20 flex items-center justify-between pointer-events-none">
                   <div className="flex items-center gap-2 pointer-events-auto">
@@ -2345,7 +2402,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     </button>
                   </div>
 
-                  {/* Tombol X khusus tampilan Mobile (tidak menumpuk panel kanan) */}
                   <button
                     onClick={() => { setLightboxIndex(null); setSlideshow(false); setLightboxZoom(false); }}
                     title="Tutup (Esc)"
@@ -2415,10 +2471,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 )}
               </div>
 
-              {/* KANAN: DETAIL PANEL DENGAN HEADER TERSENDIRI UNTUK TOMBOL X */}
               <div className="w-full lg:w-[395px] flex flex-col justify-between border-t lg:border-t-0 lg:border-l border-zinc-200 dark:border-zinc-800 overflow-y-auto">
                 <div>
-                  {/* Baris Header Panel Kanan (Desktop) — Tombol X rapi di pojok kanan */}
                   <div className="hidden lg:flex items-center justify-between px-6 py-3.5 border-b border-zinc-200/80 dark:border-zinc-800">
                     <span className="text-[11px] font-mono uppercase tracking-wider text-zinc-400">
                       Detail Momen
