@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { supabase, Profile } from '@/lib/supabase';
 import AdminPanel from '@/components/AdminPanel';
 import PixoraStudio from '@/components/PixoraStudio';
+import LandingPage from '@/components/LandingPage';
 import { Aperture, Clock, Lock, Mail, User, ArrowRight } from 'lucide-react';
 
 export default function Home() {
@@ -90,6 +91,10 @@ export default function Home() {
         </div>
       </div>
     );
+  }
+
+  if (!showAuth) {
+    return <LandingPage onOpenAuth={handleOpenAuth} />;
   }
 
   // 1. HALAMAN LOGIN / DAFTAR
