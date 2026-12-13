@@ -5,13 +5,15 @@ import { supabase, Profile } from '@/lib/supabase';
 import AdminPanel from '@/components/AdminPanel';
 import PixoraStudio from '@/components/PixoraStudio';
 import LandingPage from '@/components/LandingPage';
-import { Aperture, Clock, Lock, Mail, User, ArrowRight } from 'lucide-react';
+import { Aperture, Clock, Lock, Mail, User, ArrowRight, ArrowLeft } from 'lucide-react';
 
 export default function Home() {
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [showAdmin, setShowAdmin] = useState(false);
 
+  // Tampilkan Landing Page dulu; pindah ke Auth saat user klik Masuk / Ajukan Akses
+  const [showAuth, setShowAuth] = useState(false);
   const [isRegister, setIsRegister] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -47,6 +49,12 @@ export default function Home() {
     return () => subscription.unsubscribe();
   }, []);
 
+  const handleOpenAuth = (mode: 'login' | 'register') => {
+    setIsRegister(mode === 'register');
+    setAuthMsg(null);
+    setShowAuth(true);
+  };
+
   const handleAuth = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
@@ -78,6 +86,7 @@ export default function Home() {
   const handleLogout = async () => {
     await supabase.auth.signOut();
     setProfile(null);
+    setShowAuth(false);
   };
 
   if (loading) {
@@ -93,21 +102,24 @@ export default function Home() {
     );
   }
 
-  if (!showAuth) {
-    return <LandingPage onOpenAuth={handleOpenAuth} />;
-  }
-
-  // 1. HALAMAN LOGIN / DAFTAR
+  // 1. BELUM LOGIN -> TAMPILKAN LANDING PAGE ATAU HALAMAN LOGIN/DAFTAR
   if (!profile) {
     if (!showAuth) {
       return <LandingPage onOpenAuth={handleOpenAuth} />;
-    }  
+    }
+
     return (
       <div className="relative min-h-screen bg-[#09090B] text-zinc-100 flex items-center justify-center p-4 overflow-hidden">
-        {/* Aksen Cahaya Latar */}
         <div className="pointer-events-none absolute -top-40 left-1/2 -translate-x-1/2 w-[560px] h-[560px] rounded-full bg-indigo-600/15 blur-[120px]" />
 
         <div className="relative w-full max-w-[420px] rounded-3xl bg-[#101013]/90 backdrop-blur-xl border border-zinc-800/90 p-8 shadow-2xl animate-modal">
+          <button
+            onClick={() => setShowAuth(false)}
+            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 hover:text-white mb-5 transition cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" /> Kembali ke Beranda
+          </button>
+
           <div className="flex flex-col items-center text-center mb-7">
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 to-indigo-700 flex items-center justify-center text-white shadow-lg shadow-indigo-600/25 mb-3.5">
               <Aperture className="w-6 h-6" />
