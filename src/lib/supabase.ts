@@ -28,5 +28,6 @@ export interface Photo {
   exif: string;
   coords: string;
   url: string;
+  drive_url?: string | null;
   created_at?: string;
 }

@@ -8,7 +8,7 @@ import {
   CalendarRange, Heart, MapPin, Pencil, Trash2, X, ChevronLeft,
   ChevronRight, Play, Pause, ZoomIn, UploadCloud, Flame, RotateCcw,
   CheckSquare, Check, Download, CalendarSearch, CameraOff, Settings,
-  Palette, User, Camera, ChevronDown, FolderPlus, LocateFixed, Loader2
+  Palette, User, Camera, ChevronDown, FolderPlus, LocateFixed, Loader2, HardDrive
 } from 'lucide-react';
 
 interface PixoraStudioProps {
@@ -68,7 +68,122 @@ const formatTanggalLengkap = (dateStr: string) => {
   return `${NAMA_HARI[dt.getDay()]}, ${d} ${NAMA_BULAN[m - 1]} ${y}`;
 };
 
-// Komponen Input Tanggal format "12 Desember 2026"
+// Kompresi WebP Full HD (1920px, kualitas 82%) — ukuran kecil tapi tetap tajam & jernih
+function compressImageForSupabase(
+  file: File,
+  maxDimension = 1920,
+  quality = 0.82
+): Promise<{ blob: Blob; ext: string; mime: string }> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const objectUrl = URL.createObjectURL(file);
+
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      let { width, height } = img;
+
+      if (width > maxDimension || height > maxDimension) {
+        if (width > height) {
+          height = Math.round((height * maxDimension) / width);
+          width = maxDimension;
+        } else {
+          width = Math.round((width * maxDimension) / height);
+          height = maxDimension;
+        }
+      }
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve({ blob: file, ext: 'jpg', mime: file.type || 'image/jpeg' });
+        return;
+      }
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, width, height);
+
+      canvas.toBlob(
+        (blob) => {
+          if (blob && blob.type === 'image/webp') {
+            resolve({ blob, ext: 'webp', mime: 'image/webp' });
+          } else {
+            canvas.toBlob(
+              (jpegBlob) =>
+                resolve({
+                  blob: jpegBlob || file,
+                  ext: 'jpg',
+                  mime: 'image/jpeg',
+                }),
+              'image/jpeg',
+              quality
+            );
+          }
+        },
+        'image/webp',
+        quality
+      );
+    };
+
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      resolve({ blob: file, ext: 'jpg', mime: file.type || 'image/jpeg' });
+    };
+
+    img.src = objectUrl;
+  });
+}
+
+// Unggah file ASLI (ukuran penuh) langsung ke Google Drive
+async function uploadOriginalToGoogleDrive(
+  file: File,
+  accessToken: string,
+  folderId: string
+): Promise<string | null> {
+  try {
+    const metadata = {
+      name: `${Date.now()}_${file.name}`,
+      parents: [folderId],
+    };
+
+    const formData = new FormData();
+    formData.append(
+      'metadata',
+      new Blob([JSON.stringify(metadata)], { type: 'application/json' })
+    );
+    formData.append('file', file);
+
+    const uploadRes = await fetch(
+      'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,webViewLink,webContentLink',
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${accessToken}` },
+        body: formData,
+      }
+    );
+
+    if (!uploadRes.ok) return null;
+    const uploaded = await uploadRes.json();
+
+    if (uploaded.id) {
+      await fetch(`https://www.googleapis.com/drive/v3/files/${uploaded.id}/permissions`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ role: 'reader', type: 'anyone' }),
+      });
+    }
+
+    return uploaded.webViewLink || uploaded.webContentLink || null;
+  } catch {
+    return null;
+  }
+}
+
+// Input Tanggal format "12 Desember 2026"
 function IndoDateInput({
   value,
   onChange,
@@ -117,7 +232,7 @@ function IndoDateInput({
   );
 }
 
-// Komponen Dropdown Album dengan Pencarian + Tambah Album Baru
+// Dropdown Album dengan Pencarian + Tambah Album Baru
 function AlbumDropdown({
   value,
   albums,
@@ -159,15 +274,11 @@ function AlbumDropdown({
   }, []);
 
   useEffect(() => {
-    if (open) {
-      setTimeout(() => searchInputRef.current?.focus(), 40);
-    }
+    if (open) setTimeout(() => searchInputRef.current?.focus(), 40);
   }, [open]);
 
   useEffect(() => {
-    if (addingInline) {
-      setTimeout(() => addInputRef.current?.focus(), 40);
-    }
+    if (addingInline) setTimeout(() => addInputRef.current?.focus(), 40);
   }, [addingInline]);
 
   const trimmedQuery = query.trim();
@@ -206,7 +317,6 @@ function AlbumDropdown({
             direction === 'up' ? 'bottom-full mb-2' : 'top-full mt-1.5'
           }`}
         >
-          {/* Kolom Pencarian Album */}
           <div className="p-2 border-b border-zinc-100 dark:border-zinc-800">
             <div className="relative">
               <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
@@ -227,7 +337,6 @@ function AlbumDropdown({
             </div>
           </div>
 
-          {/* Daftar Album */}
           <div className="max-h-44 overflow-y-auto p-1.5 space-y-0.5">
             {filtered.map((alb) => (
               <button
@@ -249,7 +358,6 @@ function AlbumDropdown({
               </button>
             ))}
 
-            {/* Jika pencarian tidak ditemukan -> otomatis muncul tombol + Tambah */}
             {trimmedQuery && !exactExists && (
               <button
                 type="button"
@@ -262,7 +370,6 @@ function AlbumDropdown({
             )}
           </div>
 
-          {/* Bagian Bawah Dropdown: Selalu ada tombol + Tambah */}
           <div className="p-2 border-t border-zinc-100 dark:border-zinc-800 bg-zinc-50/70 dark:bg-[#09090B]/60">
             {addingInline ? (
               <div className="flex items-center gap-1.5">
@@ -294,11 +401,8 @@ function AlbumDropdown({
               <button
                 type="button"
                 onClick={() => {
-                  if (trimmedQuery && !exactExists) {
-                    handleCreate(trimmedQuery);
-                  } else {
-                    setAddingInline(true);
-                  }
+                  if (trimmedQuery && !exactExists) handleCreate(trimmedQuery);
+                  else setAddingInline(true);
                 }}
                 className={`w-full flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-xs font-semibold ${theme.text} hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition cursor-pointer`}
               >
@@ -380,7 +484,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const [toast, setToast] = useState<string | null>(null);
   const showToast = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 3200);
+    setTimeout(() => setToast(null), 3600);
   };
 
   const theme = ACCENTS[accent];
@@ -406,7 +510,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     }
   }, []);
 
-  // Gabungan Album default + Album dari database + Album kustom baru
   const allAlbums = useMemo(() => {
     const fromPhotos = photos.map((p) => p.category).filter(Boolean);
     const merged = [...DEFAULT_ALBUMS, ...customAlbums, ...fromPhotos];
@@ -463,7 +566,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setSavingProfile(false);
   };
 
-  // Deteksi lokasi upload otomatis (GPS + Reverse Geocoding)
   const detectUploadLocation = () => {
     if (typeof window === 'undefined' || !('geolocation' in navigator)) return;
     setDetectingLocation(true);
@@ -658,7 +760,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setPreviewUrls((prev) => prev.filter((_, i) => i !== index));
   };
 
-  // Simpan Foto (Mendukung Upload Tunggal maupun Upload Massal)
+  // Simpan Foto: Asli -> Google Drive, WebP Full HD -> Supabase Storage
   const handleSavePhoto = async (e: React.FormEvent) => {
     e.preventDefault();
     setUploading(true);
@@ -667,17 +769,43 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     const locationVal = form.location.trim() || 'Indonesia';
     const coordsVal = form.coords.trim() || '-6.3854° S, 106.8682° E';
 
+    let driveConfig: { accessToken: string; folderId: string } | null = null;
+    if (filesToUpload.length > 0) {
+      try {
+        const tokenRes = await fetch('/api/drive-token');
+        const tokenData = await tokenRes.json();
+        if (tokenData.configured && tokenData.accessToken && tokenData.folderId) {
+          driveConfig = { accessToken: tokenData.accessToken, folderId: tokenData.folderId };
+        }
+      } catch {
+        // Lanjutkan upload ke Supabase meskipun Drive belum aktif
+      }
+    }
+
     // MODE EDIT 1 FOTO
     if (editingPhoto) {
       let finalUrl = form.url.trim();
+      let finalDriveUrl = editingPhoto.drive_url || null;
+
       if (filesToUpload.length > 0) {
         const file = filesToUpload[0];
-        const ext = file.name.split('.').pop();
+        if (driveConfig) {
+          setUploadProgress('Menyimpan foto asli ke Google Drive...');
+          const driveLink = await uploadOriginalToGoogleDrive(file, driveConfig.accessToken, driveConfig.folderId);
+          if (driveLink) finalDriveUrl = driveLink;
+        }
+
+        setUploadProgress('Mengompres ke WebP Full HD & unggah ke Supabase...');
+        const { blob, ext, mime } = await compressImageForSupabase(file);
         const filePath = `${profile.id}/${Date.now()}.${ext}`;
-        const { error: uploadErr } = await supabase.storage.from('gallery-photos').upload(filePath, file);
+        const { error: uploadErr } = await supabase.storage
+          .from('gallery-photos')
+          .upload(filePath, blob, { contentType: mime });
+
         if (uploadErr) {
           showToast('Gagal mengunggah file foto: ' + uploadErr.message);
           setUploading(false);
+          setUploadProgress('');
           return;
         }
         const { data: pub } = supabase.storage.from('gallery-photos').getPublicUrl(filePath);
@@ -694,7 +822,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         camera: form.camera.trim() || defaultCamera,
         exif: form.exif.trim() || defaultExif,
         description: form.description.trim(),
-        url: finalUrl
+        url: finalUrl,
+        drive_url: finalDriveUrl
       };
 
       const { error } = await supabase.from('photos').update(payload).eq('id', editingPhoto.id);
@@ -705,19 +834,35 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         fetchPhotos();
       }
       setUploading(false);
+      setUploadProgress('');
       return;
     }
 
     // MODE TAMBAH BARU (TUNGGAL ATAU MASSAL)
     if (filesToUpload.length > 0) {
       const recordsToInsert = [];
+      let driveSuccessCount = 0;
+
       for (let i = 0; i < filesToUpload.length; i++) {
         const file = filesToUpload[i];
-        setUploadProgress(`Mengunggah ${i + 1} dari ${filesToUpload.length} foto...`);
-        const ext = file.name.split('.').pop() || 'jpg';
+        let driveLink: string | null = null;
+
+        // 1. Unggah file ASLI ke Google Drive
+        if (driveConfig) {
+          setUploadProgress(`[${i + 1}/${filesToUpload.length}] Backup foto asli ke Google Drive...`);
+          driveLink = await uploadOriginalToGoogleDrive(file, driveConfig.accessToken, driveConfig.folderId);
+          if (driveLink) driveSuccessCount++;
+        }
+
+        // 2. Kompres ke WebP Full HD & unggah ke Supabase Storage
+        setUploadProgress(`[${i + 1}/${filesToUpload.length}] Kompres WebP HD & unggah ke Supabase...`);
+        const { blob, ext, mime } = await compressImageForSupabase(file);
         const filePath = `${profile.id}/${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
 
-        const { error: uploadErr } = await supabase.storage.from('gallery-photos').upload(filePath, file);
+        const { error: uploadErr } = await supabase.storage
+          .from('gallery-photos')
+          .upload(filePath, blob, { contentType: mime });
+
         if (uploadErr) {
           showToast(`Gagal mengunggah ${file.name}: ${uploadErr.message}`);
           continue;
@@ -741,7 +886,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           camera: form.camera.trim() || defaultCamera,
           exif: form.exif.trim() || defaultExif,
           description: form.description.trim(),
-          url: pub.publicUrl
+          url: pub.publicUrl,
+          drive_url: driveLink
         });
       }
 
@@ -749,11 +895,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         const { error } = await supabase.from('photos').insert(recordsToInsert);
         if (error) showToast('Gagal menyimpan ke database: ' + error.message);
         else {
-          showToast(
-            recordsToInsert.length > 1
-              ? `${recordsToInsert.length} foto berhasil diunggah ke album ${form.category}!`
-              : 'Momen baru berhasil diabadikan!'
-          );
+          const driveNote = driveSuccessCount > 0 ? ` (${driveSuccessCount} asli tersimpan di Google Drive)` : '';
+          showToast(`${recordsToInsert.length} foto HD berhasil diunggah${driveNote}!`);
           setShowModal(false);
           fetchPhotos();
         }
@@ -983,7 +1126,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         {/* KONTEN UTAMA */}
         <main className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
 
-          {/* SIDEBAR KALENDER (DEFAULT SELALU TAMPIL) */}
+          {/* SIDEBAR KALENDER */}
           <aside className="w-full lg:w-[365px] shrink-0 lg:sticky lg:top-24 space-y-5">
             <div className="bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 shadow-sm">
               <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-zinc-100/90 dark:bg-[#09090B] border border-zinc-200/70 dark:border-zinc-800 mb-4">
@@ -1306,7 +1449,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </div>
               </div>
 
-              {/* Pill Filter Album */}
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
                   {filterAlbumPills.map((alb) => (
@@ -1712,7 +1854,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   </h3>
                   {!editingPhoto && (
                     <p className="text-[11px] text-zinc-500 mt-0.5">
-                      Mendukung upload massal (pilih banyak foto sekaligus) & lokasi otomatis
+                      Asli HD ke Google Drive • Versi WebP Full HD (ringan) ke Supabase
                     </p>
                   )}
                 </div>
@@ -1722,7 +1864,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               </div>
 
               <form onSubmit={handleSavePhoto} className="p-6 space-y-4 max-h-[82vh] overflow-y-auto">
-                {/* Area Pilih File (Multiple untuk Upload Massal) */}
                 <label className="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl cursor-pointer hover:border-zinc-500 transition">
                   <UploadCloud className={`w-6 h-6 ${theme.text} mb-1`} />
                   <span className="text-xs font-semibold text-center px-4">
@@ -1741,7 +1882,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   />
                 </label>
 
-                {/* Pratinjau Foto Massal / Tunggal */}
                 {previewUrls.length > 0 && (
                   <div className="space-y-1.5">
                     {filesToUpload.length > 1 && (
@@ -1842,7 +1982,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     />
                   </div>
 
-                  {/* Lokasi Upload Otomatis */}
                   <div>
                     <div className="flex items-center justify-between mb-1">
                       <label className="block text-xs font-semibold">Lokasi Upload</label>
@@ -1883,8 +2022,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 />
 
                 <div className="flex items-center justify-between gap-2 pt-2">
-                  <span className="text-xs font-mono text-zinc-400">{uploadProgress}</span>
-                  <div className="flex items-center gap-2">
+                  <span className="text-xs font-mono text-zinc-400 truncate">{uploadProgress}</span>
+                  <div className="flex items-center gap-2 shrink-0">
                     <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded-xl text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800 cursor-pointer">
                       Batal
                     </button>
@@ -2047,6 +2186,14 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     {activeLightboxPhoto.coords && (
                       <div className="flex justify-between"><span className="text-zinc-400">Koordinat</span><span>{activeLightboxPhoto.coords}</span></div>
                     )}
+                    {activeLightboxPhoto.drive_url && (
+                      <div className="flex justify-between items-center pt-1 border-t border-zinc-200/60 dark:border-zinc-800">
+                        <span className="text-zinc-400 flex items-center gap-1"><HardDrive className="w-3 h-3 text-emerald-500" /> Backup Asli</span>
+                        <a href={activeLightboxPhoto.drive_url} target="_blank" rel="noreferrer" className="text-emerald-500 hover:underline font-semibold">
+                          Google Drive ↗
+                        </a>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -2064,11 +2211,11 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       <Heart className={`w-4 h-4 ${activeLightboxPhoto.favorite ? 'fill-current' : ''}`} />
                     </button>
                     <a
-                      href={activeLightboxPhoto.url}
+                      href={activeLightboxPhoto.drive_url || activeLightboxPhoto.url}
                       download={`${activeLightboxPhoto.title}.jpg`}
                       target="_blank"
                       rel="noreferrer"
-                      title="Unduh Foto"
+                      title={activeLightboxPhoto.drive_url ? 'Unduh Foto Asli HD (Google Drive)' : 'Unduh Foto'}
                       className="p-2 rounded-xl border border-zinc-200 dark:border-zinc-700 hover:bg-zinc-100 dark:hover:bg-zinc-800"
                     >
                       <Download className="w-4 h-4" />
