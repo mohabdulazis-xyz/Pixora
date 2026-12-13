@@ -847,14 +847,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         const file = filesToUpload[i];
         let driveLink: string | null = null;
 
-        // 1. Unggah file ASLI ke Google Drive
         if (driveConfig) {
           setUploadProgress(`[${i + 1}/${filesToUpload.length}] Backup foto asli ke Google Drive...`);
           driveLink = await uploadOriginalToGoogleDrive(file, driveConfig.accessToken, driveConfig.folderId);
           if (driveLink) driveSuccessCount++;
         }
 
-        // 2. Kompres ke WebP Full HD & unggah ke Supabase Storage
         setUploadProgress(`[${i + 1}/${filesToUpload.length}] Kompres WebP HD & unggah ke Supabase...`);
         const { blob, ext, mime } = await compressImageForSupabase(file);
         const filePath = `${profile.id}/${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
@@ -1043,7 +1041,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   return (
     <div className={darkMode ? 'dark' : ''}>
-      <div className="min-h-screen bg-[#FAF9F6] text-zinc-800 dark:bg-[#09090B] dark:text-zinc-100 transition-colors duration-300">
+      {/* FULL PAGE CONTAINER: Desktop terkunci setinggi layar (lg:h-screen) agar Sidebar & Kontrol Freeze */}
+      <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-[#FAF9F6] text-zinc-800 dark:bg-[#09090B] dark:text-zinc-100 transition-colors duration-300">
 
         {toast && (
           <div className="fixed bottom-5 right-5 z-[90] px-4 py-3 rounded-2xl bg-zinc-900/95 text-white border border-zinc-700/80 shadow-2xl text-xs font-medium backdrop-blur-xl animate-modal">
@@ -1051,9 +1050,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {/* HEADER PIXORA */}
-        <header className="sticky top-0 z-30 bg-[#FAF9F6]/85 dark:bg-[#09090B]/85 backdrop-blur-xl border-b border-zinc-200/80 dark:border-zinc-800/80 transition-colors">
-          <div className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[70px] flex items-center justify-between gap-3">
+        {/* HEADER PIXORA FULL-WIDTH */}
+        <header className="shrink-0 sticky top-0 z-30 bg-[#FAF9F6]/90 dark:bg-[#09090B]/90 backdrop-blur-xl border-b border-zinc-200/80 dark:border-zinc-800/80 transition-colors">
+          <div className="w-full px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <div className={`w-10 h-10 rounded-2xl ${theme.bg} flex items-center justify-center text-white shadow-lg`}>
                 <Aperture className="w-5 h-5" />
@@ -1117,18 +1116,28 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 className={`flex items-center gap-1.5 ${theme.bg} ${theme.hover} text-white px-3.5 sm:px-4 py-2.5 rounded-xl text-xs font-semibold shadow-md transition cursor-pointer`}
               >
                 <Plus className="w-4 h-4" />
-                <span>Tambah Momen</span>
+                <span className="hidden sm:inline">Tambah Momen</span>
+              </button>
+
+              {/* Tombol Keluar di Navigasi */}
+              <button
+                onClick={onLogout}
+                title="Keluar Akun"
+                className="flex items-center gap-1.5 px-3 py-2.5 rounded-xl border border-zinc-200/90 dark:border-zinc-800 bg-white dark:bg-[#101013] text-zinc-600 dark:text-zinc-300 hover:text-rose-500 hover:border-rose-500/40 hover:bg-rose-500/10 text-xs font-semibold transition cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" />
+                <span className="hidden md:inline">Keluar</span>
               </button>
             </div>
           </div>
         </header>
 
-        {/* KONTEN UTAMA */}
-        <main className="max-w-[1480px] mx-auto px-4 sm:px-6 lg:px-8 py-6 lg:py-8 flex flex-col lg:flex-row gap-6 lg:gap-8 items-start">
+        {/* KONTEN UTAMA FULL-PAGE */}
+        <main className="flex-1 w-full px-4 sm:px-6 py-4 lg:py-5 flex flex-col lg:flex-row gap-5 lg:gap-6 lg:overflow-hidden min-h-0">
 
-          {/* SIDEBAR KALENDER */}
-          <aside className="w-full lg:w-[365px] shrink-0 lg:sticky lg:top-24 space-y-5">
-            <div className="bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 shadow-sm">
+          {/* SIDEBAR KALENDER (TERKUNCI / FREEZE SAAT GALERI DI-SCROLL) */}
+          <aside className="w-full lg:w-[355px] xl:w-[375px] shrink-0 lg:h-full lg:overflow-y-auto no-scrollbar space-y-4 pb-2">
+            <div className="bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 shadow-sm">
               <div className="grid grid-cols-4 gap-1 p-1 rounded-2xl bg-zinc-100/90 dark:bg-[#09090B] border border-zinc-200/70 dark:border-zinc-800 mb-4">
                 {([
                   ['all', 'Semua'],
@@ -1156,7 +1165,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 ))}
               </div>
 
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center justify-between mb-3.5">
                 <div className="flex items-center gap-1">
                   <select
                     value={calMonth}
@@ -1304,7 +1313,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               </div>
             </div>
 
-            <div className="bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-5 shadow-sm">
+            <div className="bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 shadow-sm">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-xs font-bold uppercase tracking-wider text-zinc-500 dark:text-zinc-400 flex items-center gap-1.5">
                   <Flame className={`w-3.5 h-3.5 ${theme.text}`} /> Aktivitas {calYear}
@@ -1313,7 +1322,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   {monthCounts.reduce((a, b) => a + b, 0)} foto
                 </span>
               </div>
-              <div className="grid grid-cols-6 gap-1.5 mb-4">
+              <div className="grid grid-cols-6 gap-1.5 mb-3.5">
                 {BULAN_SINGKAT.map((label, idx) => {
                   const count = monthCounts[idx];
                   const ym = `${calYear}-${padZero(idx + 1)}`;
@@ -1360,9 +1369,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
             </div>
           </aside>
 
-          {/* KANVAS GALERI KANAN */}
-          <section className="flex-1 w-full min-w-0 space-y-6">
-            <div className="bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 space-y-4 shadow-sm">
+          {/* KANVAS GALERI KANAN: Bilah Kontrol FREEZE di atas, hanya area foto yang scroll */}
+          <section className="flex-1 w-full min-w-0 flex flex-col lg:h-full lg:overflow-hidden gap-5">
+            {/* BILAH KONTROL GALERI (FREEZE) */}
+            <div className="shrink-0 bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-4 sm:p-5 space-y-3.5 shadow-sm">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2.5 flex-wrap">
@@ -1477,116 +1487,98 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               </div>
             </div>
 
-            {/* KONTEN GALERI */}
-            {loading ? (
-              <div className="text-center py-24 text-sm text-zinc-400">Memuat galeri dari cloud...</div>
-            ) : filteredPhotos.length === 0 ? (
-              <div className="bg-white/95 dark:bg-[#101013]/95 rounded-3xl border border-zinc-200/80 dark:border-zinc-800 p-12 text-center shadow-sm animate-card">
-                <div className="w-16 h-16 rounded-2xl bg-zinc-100 dark:bg-zinc-900 text-zinc-400 flex items-center justify-center mx-auto mb-4">
-                  <CameraOff className="w-8 h-8" />
-                </div>
-                <h3 className="font-editorial font-bold text-xl text-zinc-900 dark:text-white">Tidak Ada Momen Ditemukan</h3>
-                <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 max-w-md mx-auto mt-2">
-                  Belum ada foto yang cocok dengan filter atau tanggal ini. Kamu bisa reset filter atau langsung mengunggah momen baru.
-                </p>
-                <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-                  {hasActiveFilter && (
+            {/* AREA SCROLL KHUSUS FOTO GALERI */}
+            <div className="flex-1 lg:overflow-y-auto pr-0.5 pb-12 min-h-0">
+              {loading ? (
+                <div className="text-center py-24 text-sm text-zinc-400">Memuat galeri dari cloud...</div>
+              ) : filteredPhotos.length === 0 ? (
+                <div className="bg-white/95 dark:bg-[#101013]/95 rounded-3xl border border-zinc-200/80 dark:border-zinc-800 p-12 text-center shadow-sm animate-card">
+                  <div className="w-16 h-16 rounded-2xl bg-zinc-100 dark:bg-zinc-900 text-zinc-400 flex items-center justify-center mx-auto mb-4">
+                    <CameraOff className="w-8 h-8" />
+                  </div>
+                  <h3 className="font-editorial font-bold text-xl text-zinc-900 dark:text-white">Tidak Ada Momen Ditemukan</h3>
+                  <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 max-w-md mx-auto mt-2">
+                    Belum ada foto yang cocok dengan filter atau tanggal ini. Kamu bisa reset filter atau langsung mengunggah momen baru.
+                  </p>
+                  <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+                    {hasActiveFilter && (
+                      <button
+                        onClick={resetAllFilters}
+                        className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 cursor-pointer"
+                      >
+                        Reset Filter
+                      </button>
+                    )}
                     <button
-                      onClick={resetAllFilters}
-                      className="px-4 py-2.5 rounded-xl text-xs font-semibold bg-zinc-100 dark:bg-zinc-800 hover:bg-zinc-200 dark:hover:bg-zinc-700 cursor-pointer"
+                      onClick={() => openModal(null)}
+                      className={`px-4 py-2.5 rounded-xl ${theme.bg} ${theme.hover} text-white text-xs font-semibold shadow-sm cursor-pointer`}
                     >
-                      Reset Filter
+                      + Tambah Momen
                     </button>
-                  )}
-                  <button
-                    onClick={() => openModal(null)}
-                    className={`px-4 py-2.5 rounded-xl ${theme.bg} ${theme.hover} text-white text-xs font-semibold shadow-sm cursor-pointer`}
-                  >
-                    + Tambah Momen
-                  </button>
+                  </div>
                 </div>
-              </div>
-            ) : viewMode === 'grouped' ? (
-              <div className="space-y-9">
-                {groupedDates.map(([dateStr, items]) => {
-                  const locs = [...new Set(items.map((i) => i.location).filter(Boolean))].join(' • ');
-                  return (
-                    <div key={dateStr} className="space-y-4 animate-card">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-zinc-200/80 dark:border-zinc-800">
-                        <div className="flex items-center gap-3">
-                          <div className={`w-10 h-10 rounded-2xl ${theme.softBg} ${theme.text} flex items-center justify-center shrink-0`}>
-                            <Calendar className="w-5 h-5" />
-                          </div>
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <h3 className="font-editorial font-bold text-lg sm:text-xl text-zinc-900 dark:text-white">
-                                {formatTanggalLengkap(dateStr)}
-                              </h3>
-                              <span className="text-xs font-mono text-zinc-400">({items.length} foto)</span>
+              ) : viewMode === 'grouped' ? (
+                <div className="space-y-9">
+                  {groupedDates.map(([dateStr, items]) => {
+                    const locs = [...new Set(items.map((i) => i.location).filter(Boolean))].join(' • ');
+                    return (
+                      <div key={dateStr} className="space-y-4 animate-card">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-3 border-b border-zinc-200/80 dark:border-zinc-800">
+                          <div className="flex items-center gap-3">
+                            <div className={`w-10 h-10 rounded-2xl ${theme.softBg} ${theme.text} flex items-center justify-center shrink-0`}>
+                              <Calendar className="w-5 h-5" />
                             </div>
-                            <p className="text-[11px] text-zinc-500 flex items-center gap-1 mt-0.5">
-                              <MapPin className="w-3 h-3 text-rose-400" /> {locs}
-                            </p>
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <h3 className="font-editorial font-bold text-lg sm:text-xl text-zinc-900 dark:text-white">
+                                  {formatTanggalLengkap(dateStr)}
+                                </h3>
+                                <span className="text-xs font-mono text-zinc-400">({items.length} foto)</span>
+                              </div>
+                              <p className="text-[11px] text-zinc-500 flex items-center gap-1 mt-0.5">
+                                <MapPin className="w-3 h-3 text-rose-400" /> {locs}
+                              </p>
+                            </div>
                           </div>
+                          <button
+                            onClick={() => openModal(null, dateStr)}
+                            className={`self-start sm:self-center px-3 py-1.5 rounded-xl text-xs font-semibold ${theme.softBg} ${theme.text} cursor-pointer`}
+                          >
+                            + Tambah di Tanggal Ini
+                          </button>
                         </div>
-                        <button
-                          onClick={() => openModal(null, dateStr)}
-                          className={`self-start sm:self-center px-3 py-1.5 rounded-xl text-xs font-semibold ${theme.softBg} ${theme.text} cursor-pointer`}
-                        >
-                          + Tambah di Tanggal Ini
-                        </button>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5">
+                          {items.map((photo) => (
+                            <PhotoCard
+                              key={photo.id}
+                              photo={photo}
+                              theme={theme}
+                              selectionMode={selectionMode}
+                              isSelected={selectedIds.has(photo.id)}
+                              canEdit={canModify(photo)}
+                              onSelect={() => toggleSelect(photo.id)}
+                              onOpen={() =>
+                                selectionMode
+                                  ? toggleSelect(photo.id)
+                                  : setLightboxIndex(filteredPhotos.findIndex((p) => p.id === photo.id))
+                              }
+                              onEdit={() => openModal(photo)}
+                              onToggleFav={() => updatePhotoField(photo, 'favorite', !photo.favorite)}
+                            />
+                          ))}
+                        </div>
                       </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5">
-                        {items.map((photo) => (
-                          <PhotoCard
-                            key={photo.id}
-                            photo={photo}
-                            theme={theme}
-                            selectionMode={selectionMode}
-                            isSelected={selectedIds.has(photo.id)}
-                            canEdit={canModify(photo)}
-                            onSelect={() => toggleSelect(photo.id)}
-                            onOpen={() =>
-                              selectionMode
-                                ? toggleSelect(photo.id)
-                                : setLightboxIndex(filteredPhotos.findIndex((p) => p.id === photo.id))
-                            }
-                            onEdit={() => openModal(photo)}
-                            onToggleFav={() => updatePhotoField(photo, 'favorite', !photo.favorite)}
-                          />
-                        ))}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : viewMode === 'grid' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-5 animate-card">
-                {filteredPhotos.map((photo, idx) => (
-                  <PhotoCard
-                    key={photo.id}
-                    photo={photo}
-                    theme={theme}
-                    showDate
-                    selectionMode={selectionMode}
-                    isSelected={selectedIds.has(photo.id)}
-                    canEdit={canModify(photo)}
-                    onSelect={() => toggleSelect(photo.id)}
-                    onOpen={() => (selectionMode ? toggleSelect(photo.id) : setLightboxIndex(idx))}
-                    onEdit={() => openModal(photo)}
-                    onToggleFav={() => updatePhotoField(photo, 'favorite', !photo.favorite)}
-                  />
-                ))}
-              </div>
-            ) : viewMode === 'masonry' ? (
-              <div className="masonry-grid animate-card">
-                {filteredPhotos.map((photo, idx) => (
-                  <div key={photo.id} className="masonry-item">
+                    );
+                  })}
+                </div>
+              ) : viewMode === 'grid' ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-5 animate-card">
+                  {filteredPhotos.map((photo, idx) => (
                     <PhotoCard
+                      key={photo.id}
                       photo={photo}
                       theme={theme}
                       showDate
-                      isMasonry
                       selectionMode={selectionMode}
                       isSelected={selectedIds.has(photo.id)}
                       canEdit={canModify(photo)}
@@ -1595,44 +1587,64 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       onEdit={() => openModal(photo)}
                       onToggleFav={() => updatePhotoField(photo, 'favorite', !photo.favorite)}
                     />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="space-y-6 animate-card">
-                {filteredPhotos.map((photo, idx) => (
-                  <article
-                    key={photo.id}
-                    onClick={() => (selectionMode ? toggleSelect(photo.id) : setLightboxIndex(idx))}
-                    className={`group bg-white dark:bg-[#101013] rounded-3xl border overflow-hidden flex flex-col md:flex-row cursor-pointer shadow-sm hover:shadow-xl transition ${
-                      selectedIds.has(photo.id) ? `ring-2 ${theme.ring} border-transparent` : 'border-zinc-200/90 dark:border-zinc-800'
-                    }`}
-                  >
-                    <div className="md:w-[54%] aspect-[16/10] md:aspect-auto md:min-h-[300px] overflow-hidden bg-zinc-100 dark:bg-zinc-950 shrink-0">
-                      <img src={photo.url} alt={photo.title} className={`w-full h-full object-cover tone-${photo.tone} group-hover:scale-105 transition duration-700`} />
+                  ))}
+                </div>
+              ) : viewMode === 'masonry' ? (
+                <div className="masonry-grid animate-card">
+                  {filteredPhotos.map((photo, idx) => (
+                    <div key={photo.id} className="masonry-item">
+                      <PhotoCard
+                        photo={photo}
+                        theme={theme}
+                        showDate
+                        isMasonry
+                        selectionMode={selectionMode}
+                        isSelected={selectedIds.has(photo.id)}
+                        canEdit={canModify(photo)}
+                        onSelect={() => toggleSelect(photo.id)}
+                        onOpen={() => (selectionMode ? toggleSelect(photo.id) : setLightboxIndex(idx))}
+                        onEdit={() => openModal(photo)}
+                        onToggleFav={() => updatePhotoField(photo, 'favorite', !photo.favorite)}
+                      />
                     </div>
-                    <div className="flex-1 p-6 sm:p-8 flex flex-col justify-between">
-                      <div className="space-y-2.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className={`text-xs font-mono ${theme.text} font-semibold`}>{formatTanggalLengkap(photo.date)}</span>
-                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
-                            {photo.category}
-                          </span>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-6 animate-card">
+                  {filteredPhotos.map((photo, idx) => (
+                    <article
+                      key={photo.id}
+                      onClick={() => (selectionMode ? toggleSelect(photo.id) : setLightboxIndex(idx))}
+                      className={`group bg-white dark:bg-[#101013] rounded-3xl border overflow-hidden flex flex-col md:flex-row cursor-pointer shadow-sm hover:shadow-xl transition ${
+                        selectedIds.has(photo.id) ? `ring-2 ${theme.ring} border-transparent` : 'border-zinc-200/90 dark:border-zinc-800'
+                      }`}
+                    >
+                      <div className="md:w-[54%] aspect-[16/10] md:aspect-auto md:min-h-[300px] overflow-hidden bg-zinc-100 dark:bg-zinc-950 shrink-0">
+                        <img src={photo.url} alt={photo.title} className={`w-full h-full object-cover tone-${photo.tone} group-hover:scale-105 transition duration-700`} />
+                      </div>
+                      <div className="flex-1 p-6 sm:p-8 flex flex-col justify-between">
+                        <div className="space-y-2.5">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className={`text-xs font-mono ${theme.text} font-semibold`}>{formatTanggalLengkap(photo.date)}</span>
+                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                              {photo.category}
+                            </span>
+                          </div>
+                          <h3 className="font-editorial font-bold text-2xl sm:text-3xl leading-snug">{photo.title}</h3>
+                          <p className="text-xs text-zinc-500 flex items-center gap-1.5">
+                            <MapPin className="w-3.5 h-3.5 text-rose-500" /> {photo.location}
+                          </p>
+                          <p className="text-sm text-zinc-600 dark:text-zinc-300 pt-2 leading-relaxed">{photo.description}</p>
                         </div>
-                        <h3 className="font-editorial font-bold text-2xl sm:text-3xl leading-snug">{photo.title}</h3>
-                        <p className="text-xs text-zinc-500 flex items-center gap-1.5">
-                          <MapPin className="w-3.5 h-3.5 text-rose-500" /> {photo.location}
-                        </p>
-                        <p className="text-sm text-zinc-600 dark:text-zinc-300 pt-2 leading-relaxed">{photo.description}</p>
+                        <div className="pt-4 mt-6 border-t border-zinc-100 dark:border-zinc-800 text-xs font-mono text-zinc-400">
+                          {photo.camera} • {photo.exif}
+                        </div>
                       </div>
-                      <div className="pt-4 mt-6 border-t border-zinc-100 dark:border-zinc-800 text-xs font-mono text-zinc-400">
-                        {photo.camera} • {photo.exif}
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
           </section>
         </main>
 
