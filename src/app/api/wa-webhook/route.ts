@@ -33,7 +33,15 @@ async function replyWa(fonnteToken: string, target: string, message: string) {
 }
 
 export async function GET() {
-  return NextResponse.json({ ok: true, status: 'Pixora WA Webhook aktif' });
+  return NextResponse.json({
+    ok: true,
+    status: 'Pixora WA Webhook aktif',
+    envCheck: {
+      FONNTE_TOKEN: Boolean(process.env.FONNTE_TOKEN),
+      ADMIN_WA_NUMBER: Boolean(process.env.ADMIN_WA_NUMBER),
+      SUPABASE_SERVICE_ROLE_KEY: Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY),
+    },
+  });
 }
 
 export async function POST(req: Request) {
@@ -54,7 +62,6 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: 'Env belum lengkap' }, { status: 500 });
     }
 
-    // Abaikan jika bukan dari nomor Admin
     if (!sender || sender !== adminWa) {
       console.log('Ignored sender:', sender, 'expected:', adminWa);
       return NextResponse.json({ ok: true, ignored: 'sender_mismatch' });
@@ -62,13 +69,11 @@ export async function POST(req: Request) {
 
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    // Perintah diagnostik: ketik "cek" di WA untuk tes koneksi webhook & database
     if (rawMsg === 'cek') {
       const { data: pendingList, error } = await supabaseAdmin
         .from('profiles')
         .select('full_name, email')
         .or('status.eq.pending,status.is.null')
-        .order('created_at', { ascending: false })
         .limit(5);
 
       if (error) {
@@ -84,7 +89,7 @@ export async function POST(req: Request) {
       await replyWa(
         fonnteToken,
         adminWa,
-        `✅ *Koneksi Pixora WA Aktif*\n\nAntrean menunggu persetujuan (${pendingList?.length || 0}):\n${listText}\n\nBalas *1* untuk setujui pendaftar terbaru, atau *2* untuk menolak.`
+        `✅ *Koneksi Pixora WA Aktif*\n\nAntrean menunggu persetujuan (${pendingList?.length || 0}):\n${listText}\n\nBalas *1* untuk setujui pendaftar, atau *2* untuk menolak.`
       );
       return NextResponse.json({ ok: true });
     }
@@ -93,12 +98,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: true, ignored: 'not_command' });
     }
 
-    // Ambil pendaftar terbaru yang masih menunggu persetujuan
     const { data: pendingUsers, error: fetchErr } = await supabaseAdmin
       .from('profiles')
       .select('id, full_name, email, status')
       .or('status.eq.pending,status.is.null')
-      .order('created_at', { ascending: false })
       .limit(1);
 
     if (fetchErr || !pendingUsers || pendingUsers.length === 0) {
