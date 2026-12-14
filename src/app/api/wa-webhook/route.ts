@@ -42,7 +42,7 @@ export async function POST(req: Request) {
     console.log('Fonnte Webhook Payload:', JSON.stringify(body));
 
     const sender = normalizeWaNumber(String(body?.sender || body?.pengirim || ''));
-    const rawMsg = String(body?.message || body?.pesan || body?.text || '').trim();
+    const rawMsg = String(body?.message || body?.pesan || body?.text || '').trim().toLowerCase();
 
     const fonnteToken = process.env.FONNTE_TOKEN;
     const adminWa = normalizeWaNumber(process.env.ADMIN_WA_NUMBER || '');
@@ -56,16 +56,44 @@ export async function POST(req: Request) {
 
     // Abaikan jika bukan dari nomor Admin
     if (!sender || sender !== adminWa) {
+      console.log('Ignored sender:', sender, 'expected:', adminWa);
       return NextResponse.json({ ok: true, ignored: 'sender_mismatch' });
+    }
+
+    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
+
+    // Perintah diagnostik: ketik "cek" di WA untuk tes koneksi webhook & database
+    if (rawMsg === 'cek') {
+      const { data: pendingList, error } = await supabaseAdmin
+        .from('profiles')
+        .select('full_name, email')
+        .or('status.eq.pending,status.is.null')
+        .order('created_at', { ascending: false })
+        .limit(5);
+
+      if (error) {
+        await replyWa(fonnteToken, adminWa, `⚠️ Webhook terhubung, tapi database error: ${error.message}`);
+        return NextResponse.json({ ok: false });
+      }
+
+      const listText =
+        pendingList && pendingList.length > 0
+          ? pendingList.map((u, idx) => `${idx + 1}. ${u.full_name || 'Tanpa Nama'} (${u.email})`).join('\n')
+          : 'Tidak ada antrean.';
+
+      await replyWa(
+        fonnteToken,
+        adminWa,
+        `✅ *Koneksi Pixora WA Aktif*\n\nAntrean menunggu persetujuan (${pendingList?.length || 0}):\n${listText}\n\nBalas *1* untuk setujui pendaftar terbaru, atau *2* untuk menolak.`
+      );
+      return NextResponse.json({ ok: true });
     }
 
     if (rawMsg !== '1' && rawMsg !== '2') {
       return NextResponse.json({ ok: true, ignored: 'not_command' });
     }
 
-    const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
-
-    // Cari pendaftar terbaru yang belum approved/rejected
+    // Ambil pendaftar terbaru yang masih menunggu persetujuan
     const { data: pendingUsers, error: fetchErr } = await supabaseAdmin
       .from('profiles')
       .select('id, full_name, email, status')
