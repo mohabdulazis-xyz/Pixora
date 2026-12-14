@@ -8,7 +8,10 @@ export async function POST(req: Request) {
     const adminWa = process.env.ADMIN_WA_NUMBER;
 
     if (!fonnteToken || !adminWa) {
-      return NextResponse.json({ ok: false, error: 'Konfigurasi WA belum lengkap' }, { status: 200 });
+      return NextResponse.json(
+        { ok: false, error: 'FONNTE_TOKEN atau ADMIN_WA_NUMBER belum diatur di server' },
+        { status: 500 }
+      );
     }
 
     const waktu = new Date().toLocaleString('id-ID', {
@@ -38,16 +41,21 @@ export async function POST(req: Request) {
       body: JSON.stringify({
         target: adminWa,
         message,
+        countryCode: '62',
       }),
     });
 
-    if (!res.ok) {
-      const errText = await res.text();
-      return NextResponse.json({ ok: false, error: errText }, { status: 500 });
+    const data = await res.json().catch(() => ({}));
+
+    if (!res.ok || data?.status === false) {
+      const reason = data?.reason || data?.detail || 'Gagal mengirim pesan via Fonnte';
+      console.error('Fonnte send error:', data);
+      return NextResponse.json({ ok: false, error: reason }, { status: 500 });
     }
 
     return NextResponse.json({ ok: true });
   } catch (err) {
+    console.error('Notify admin exception:', err);
     return NextResponse.json({ ok: false, error: String(err) }, { status: 500 });
   }
 }

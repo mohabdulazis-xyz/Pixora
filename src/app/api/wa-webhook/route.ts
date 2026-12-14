@@ -1,6 +1,26 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
+function normalizeWaNumber(raw: string): string {
+  const digits = String(raw || '').split('@')[0].replace(/\D/g, '');
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  return digits;
+}
+
+async function parseIncomingBody(req: Request): Promise<Record<string, unknown>> {
+  const contentType = req.headers.get('content-type') || '';
+  if (contentType.includes('application/json')) {
+    return await req.json().catch(() => ({}));
+  }
+  const rawText = await req.text().catch(() => '');
+  try {
+    return JSON.parse(rawText);
+  } catch {
+    const params = new URLSearchParams(rawText);
+    return Object.fromEntries(params.entries());
+  }
+}
+
 async function replyWa(fonnteToken: string, target: string, message: string) {
   await fetch('https://api.fonnte.com/send', {
     method: 'POST',
@@ -8,41 +28,48 @@ async function replyWa(fonnteToken: string, target: string, message: string) {
       Authorization: fonnteToken,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({ target, message }),
+    body: JSON.stringify({ target, message, countryCode: '62' }),
   });
+}
+
+export async function GET() {
+  return NextResponse.json({ ok: true, status: 'Pixora WA Webhook aktif' });
 }
 
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
-    const sender = String(body?.sender || '').replace(/\D/g, '');
-    const rawMsg = String(body?.message || body?.text || '').trim();
+    const body = await parseIncomingBody(req);
+    console.log('Fonnte Webhook Payload:', JSON.stringify(body));
+
+    const sender = normalizeWaNumber(String(body?.sender || body?.pengirim || ''));
+    const rawMsg = String(body?.message || body?.pesan || body?.text || '').trim();
 
     const fonnteToken = process.env.FONNTE_TOKEN;
-    const adminWa = String(process.env.ADMIN_WA_NUMBER || '').replace(/\D/g, '');
+    const adminWa = normalizeWaNumber(process.env.ADMIN_WA_NUMBER || '');
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
     if (!fonnteToken || !adminWa || !supabaseUrl || !serviceRoleKey) {
-      return NextResponse.json({ ok: false }, { status: 500 });
+      console.error('Missing env vars in wa-webhook');
+      return NextResponse.json({ ok: false, error: 'Env belum lengkap' }, { status: 500 });
     }
 
-    // Keamanan: abaikan pesan jika bukan dari nomor Admin
+    // Abaikan jika bukan dari nomor Admin
     if (!sender || sender !== adminWa) {
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, ignored: 'sender_mismatch' });
     }
 
     if (rawMsg !== '1' && rawMsg !== '2') {
-      return NextResponse.json({ ok: true });
+      return NextResponse.json({ ok: true, ignored: 'not_command' });
     }
 
     const supabaseAdmin = createClient(supabaseUrl, serviceRoleKey);
 
-    // Ambil pendaftar terbaru yang masih menunggu persetujuan
+    // Cari pendaftar terbaru yang belum approved/rejected
     const { data: pendingUsers, error: fetchErr } = await supabaseAdmin
       .from('profiles')
-      .select('id, full_name, email')
-      .eq('status', 'pending')
+      .select('id, full_name, email, status')
+      .or('status.eq.pending,status.is.null')
       .order('created_at', { ascending: false })
       .limit(1);
 
@@ -72,6 +99,7 @@ export async function POST(req: Request) {
     await replyWa(fonnteToken, adminWa, hasil);
     return NextResponse.json({ ok: true });
   } catch (err) {
+    console.error('WA Webhook error:', err);
     return NextResponse.json({ ok: false, error: String(err) }, { status: 500 });
   }
 }

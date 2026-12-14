@@ -74,7 +74,7 @@ export default function AuthForm({ initialMode = 'login', onBack, onAuthSuccess 
         onAuthSuccess?.();
       }
     } else {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
         options: {
@@ -85,9 +85,32 @@ export default function AuthForm({ initialMode = 'login', onBack, onAuthSuccess 
       if (error) {
         setMessage({ type: 'error', text: error.message });
       } else {
+        try {
+          const notifRes = await fetch('/api/notify-admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userId: data?.user?.id || '',
+              fullName: fullName.trim(),
+              email: email.trim(),
+            }),
+          });
+          const notifData = await notifRes.json().catch(() => ({}));
+          if (!notifRes.ok || notifData?.ok === false) {
+            setMessage({
+              type: 'error',
+              text: `Akun terdaftar, tapi notif WA gagal: ${notifData?.error || 'Cek token Fonnte'}`,
+            });
+            setLoading(false);
+            return;
+          }
+        } catch {
+          // Abaikan jika offline
+        }
+
         setMessage({
           type: 'success',
-          text: 'Pendaftaran berhasil! Akunmu sedang menunggu persetujuan Admin Pixora.'
+          text: 'Pendaftaran berhasil! Notifikasi WhatsApp telah dikirim ke Admin Pixora.'
         });
         onAuthSuccess?.();
       }
@@ -98,7 +121,7 @@ export default function AuthForm({ initialMode = 'login', onBack, onAuthSuccess 
 
   return (
     <div className={darkMode ? 'dark' : ''}>
-      <div className="min-h-screen w-full flex items-center justify-center bg-[#FAF9F6] dark:bg-[#09090B] text-zinc-800 dark:text-zinc-100 p-4 transition-colors duration-300">
+      <div className="min-h-[100dvh] w-full flex items-center justify-center bg-[#FAF9F6] dark:bg-[#09090B] text-zinc-800 dark:text-zinc-100 p-4 transition-colors duration-300">
         <div className="w-full max-w-md bg-white dark:bg-[#101013] rounded-3xl border border-zinc-200/90 dark:border-zinc-800 p-6 sm:p-8 shadow-2xl">
           {onBack && (
             <button
@@ -111,7 +134,6 @@ export default function AuthForm({ initialMode = 'login', onBack, onAuthSuccess 
             </button>
           )}
 
-          {/* Header Seragam dengan Ikon Pixora */}
           <div className="flex flex-col items-center text-center mb-6">
             <div className="w-14 h-14 rounded-2xl overflow-hidden shadow-lg mb-3">
               <img src="/icon.jpg" alt="Pixora" className="w-full h-full object-cover" />
@@ -124,7 +146,6 @@ export default function AuthForm({ initialMode = 'login', onBack, onAuthSuccess 
             </p>
           </div>
 
-          {/* Tab Masuk / Daftar Seragam */}
           <div className="grid grid-cols-2 gap-1 p-1 rounded-2xl bg-zinc-100 dark:bg-[#09090B] border border-zinc-200/80 dark:border-zinc-800 mb-6">
             <button
               type="button"
