@@ -2,11 +2,11 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Pixora — Studio Arsip Visual & Kalender Editorial',
-  description: 'Galeri bersama dengan kalender editorial, album pintar, dan backup otomatis Google Drive.',
+  title: 'Pixora',
+  description: 'Pixora — Galeri visual bersama dan arsip kronologi momen.',
   manifest: '/manifest.json',
   icons: {
-    icon: '/icon.jpg',
+    icon: [{ url: '/icon.jpg', type: 'image/jpeg' }],
     shortcut: '/icon.jpg',
     apple: '/icon.jpg',
   },
