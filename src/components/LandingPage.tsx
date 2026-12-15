@@ -58,7 +58,7 @@ const NAMA_BULAN = [
   'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
 ];
 
-const POLAROID_TILTS = ['-rotate-2', 'rotate-1', '-rotate-1', 'rotate-2'];
+const POLAROID_TILTS = ['-rotate-1', 'rotate-1', '-rotate-1', 'rotate-1'];
 
 const padZero = (n: number) => String(n).padStart(2, '0');
 
@@ -194,7 +194,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
   const theme = ACCENTS[accent];
 
   const neutralBtnClass =
-    'bg-white/90 dark:bg-zinc-900/80 backdrop-blur-md border border-zinc-200/90 dark:border-zinc-800 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-200 cursor-pointer';
+    'bg-white/90 dark:bg-zinc-900/85 backdrop-blur-md border border-zinc-200/90 dark:border-zinc-800 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-200 cursor-pointer';
 
   useEffect(() => {
     const savedAccent = localStorage.getItem('pixora_accent') as AccentKey | null;
@@ -291,7 +291,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
     };
   }, [loadData]);
 
-  // Deteksi album baru saat ada unggahan baru
   useEffect(() => {
     const currentAlbums = new Set(
       photos.map((p) => (p.category || '').trim()).filter((c) => Boolean(c))
@@ -333,7 +332,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         (b.created_at || b.date).localeCompare(a.created_at || a.date)
       );
 
-      // Hitung jumlah foto per album
       const albumCounts: Record<string, number> = {};
       newestSorted.forEach((p) => {
         const alb = (p.category || '').trim();
@@ -346,7 +344,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         .sort((a, b) => b[1] - a[1])
         .map(([name]) => name);
 
-      // 1. Frame Kiri: Album dengan foto terbanyak, menggunakan foto dengan like terbanyak di dalamnya
       const topAlbumName = rankedAlbums[0] || newestSorted[0].category || 'Galeri';
       const topAlbumPhotos = newestSorted.filter((p) => (p.category || 'Galeri') === topAlbumName);
       const topLikedInAlbum = [...topAlbumPhotos].sort(
@@ -360,7 +357,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
           ? topLikedInAlbum
           : globalTopLiked || topAlbumPhotos[0] || newestSorted[0];
 
-      // 2. Frame Kanan: Jika ada album baru dibuat -> tampilkan album baru & foto terakhir diunggah di album baru
       const newAlbumCandidate = newestCreatedAlbumRef.current;
       const hasNewAlbum =
         Boolean(newAlbumCandidate) &&
@@ -483,6 +479,43 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
     return [...favList, ...nonFavList].slice(0, 4);
   }, [photos, favoritePhotos]);
 
+  const renderShowcaseCard = (slot: ShowcaseSlot) => (
+    <div className="relative aspect-[4/3] sm:aspect-auto sm:min-h-[340px] lg:min-h-[380px] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xl border border-zinc-200/70 dark:border-zinc-800 select-none cursor-default">
+      <img
+        key={slot.fitted.photo.id}
+        src={slot.fitted.photo.url}
+        alt={slot.albumName}
+        decoding="async"
+        className={`absolute inset-0 w-full h-full object-cover ${slot.fitted.objectPos} tone-${slot.fitted.photo.tone}`}
+      />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+
+      <div className="absolute bottom-3 left-3 sm:bottom-5 sm:left-5 z-10 max-w-[66%] space-y-1">
+        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-black/65 backdrop-blur-md border border-white/15 text-white text-[11px] font-bold">
+          <Folder className={`w-3 h-3 ${theme.text} shrink-0`} />
+          <span className="truncate">{slot.albumName}</span>
+        </div>
+        <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-200 truncate">
+          <FileImage className={`w-3 h-3 ${theme.text} shrink-0`} />
+          <span className="truncate">{slot.fileName8}</span>
+        </div>
+        {slot.fitted.photo.location && (
+          <div className="flex items-center gap-1 text-[11px] text-zinc-300 truncate">
+            <MapPin className={`w-3 h-3 ${theme.text} shrink-0`} />
+            <span className="truncate">{slot.fitted.photo.location}</span>
+          </div>
+        )}
+      </div>
+
+      <div className="absolute bottom-3 right-3 sm:bottom-5 sm:right-5 z-10 max-w-[34%]">
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-black/65 backdrop-blur-md border border-white/15 text-white text-[11px] font-semibold shadow-sm truncate">
+          <User className={`w-3 h-3 ${theme.text} shrink-0`} />
+          <span className="truncate">{slot.ownerName}</span>
+        </span>
+      </div>
+    </div>
+  );
+
   return (
     <div className={darkMode ? 'dark' : ''}>
       <style>{`
@@ -505,7 +538,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         .animate-delay-3 { animation-delay: 260ms; }
       `}</style>
 
-      <div className="relative min-h-[100dvh] w-full bg-[#FAF9F6] text-zinc-800 dark:bg-[#09090B] dark:text-zinc-100 transition-colors duration-300 overflow-x-clip">
+      <div className="relative min-h-[100dvh] w-full scroll-smooth bg-[#FAF9F6] text-zinc-800 dark:bg-[#09090B] dark:text-zinc-100 transition-colors duration-300 overflow-x-clip">
 
         {/* AMBIENT BACKGROUND SLIDESHOW */}
         {slideshowPhotos.length > 0 ? (
@@ -537,8 +570,8 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
         {/* NAVBAR FIXED + SAFE AREA */}
         <header className="fixed top-0 left-0 right-0 z-50 w-full bg-[#FAF9F6]/85 dark:bg-[#09090B]/85 backdrop-blur-xl border-b border-zinc-200/75 dark:border-zinc-800/80 pt-[env(safe-area-inset-top)]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
-            <a href="#" className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
+            <a href="#home" className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden shadow-md shrink-0 ring-1 ring-black/5 dark:ring-white/10">
                 <img src="/icon.jpg" alt="Pixora" className="w-full h-full object-cover" />
               </div>
@@ -548,8 +581,8 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
             </a>
 
             <nav className="hidden md:flex items-center gap-7 text-xs font-semibold text-zinc-600 dark:text-zinc-300">
+              <a href="#home" className="hover:text-zinc-900 dark:hover:text-white transition">Beranda</a>
               <a href="#sorotan" className="hover:text-zinc-900 dark:hover:text-white transition">Sorotan</a>
-              <a href="#favorit-scrapbook" className="hover:text-zinc-900 dark:hover:text-white transition">Favorit</a>
               <a href="#fitur" className="hover:text-zinc-900 dark:hover:text-white transition">Fitur</a>
               <a href="#cara-kerja" className="hover:text-zinc-900 dark:hover:text-white transition">Cara Kerja</a>
             </nav>
@@ -566,46 +599,30 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   <Moon className={`w-4 h-4 ${theme.text}`} />
                 )}
               </button>
-              <button
-                onClick={() => onOpenAuth('login')}
-                className={`px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold ${neutralBtnClass}`}
-              >
-                Masuk
-              </button>
-              <button
-                onClick={() => onOpenAuth('register')}
-                className={`flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl text-xs font-semibold ${neutralBtnClass}`}
-              >
-                <span className="hidden sm:inline">Ajukan Akses</span>
-                <span className="sm:hidden">Daftar</span>
-                <ArrowRight className={`w-3.5 h-3.5 ${theme.text}`} />
-              </button>
             </div>
           </div>
         </header>
 
         {/* HERO & SHOWCASE SECTION */}
-        <section className="relative z-10 pt-[calc(5.25rem+env(safe-area-inset-top))] pb-14 sm:pt-28 sm:pb-20 px-4 sm:px-8">
+        <section
+          id="home"
+          className="relative z-10 scroll-mt-16 sm:scroll-mt-20 pt-[calc(4.75rem+env(safe-area-inset-top))] pb-12 sm:pt-24 sm:pb-16 lg:pt-28 lg:pb-20 px-4 sm:px-6 lg:px-8"
+        >
           <div className="max-w-7xl mx-auto">
 
             {/* Hero Copy */}
             <div className="max-w-3xl mx-auto text-center">
-              <div className={`animate-fade-up inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/90 dark:bg-zinc-900/85 backdrop-blur-md border border-zinc-200/80 dark:border-zinc-800 text-[11px] font-mono ${theme.text} mb-4 sm:mb-5 shadow-xs`}>
-                <Sparkles className={`w-3.5 h-3.5 shrink-0 ${theme.text}`} />
-                <span>Arsip Visual &amp; Kalender Editorial Bersama</span>
-              </div>
-
-              <h1 className="animate-fade-up animate-delay-1 font-editorial font-bold text-[28px] sm:text-5xl lg:text-[56px] tracking-tight text-zinc-900 dark:text-white leading-[1.14]">
+              <h1 className="animate-fade-up animate-delay-1 font-editorial font-bold text-[28px] sm:text-4xl lg:text-[54px] tracking-tight text-zinc-900 dark:text-white leading-[1.14]">
                 Abadikan Momen.{' '}
                 <span className={`block sm:inline ${theme.text}`}>Susun dalam Kronologi.</span>
               </h1>
 
-              <p className="animate-fade-up animate-delay-2 mt-3.5 sm:mt-4 text-xs sm:text-base text-zinc-600 dark:text-zinc-300 max-w-2xl mx-auto leading-relaxed">
+              <p className="animate-fade-up animate-delay-2 mt-3 sm:mt-4 text-xs sm:text-sm lg:text-base text-zinc-600 dark:text-zinc-300 max-w-2xl mx-auto leading-relaxed">
                 Pixora menyatukan kalender visual interaktif, sinkronisasi album otomatis ke Google Drive,
                 dan kontrol akses privat—agar setiap kenangan tersimpan rapi dan aman.
               </p>
 
-              <div className="animate-fade-up animate-delay-2 mt-6 sm:mt-8 grid grid-cols-2 sm:inline-flex items-center justify-center gap-2.5 sm:gap-3 w-full max-w-sm sm:max-w-none mx-auto">
+              <div className="animate-fade-up animate-delay-2 mt-5 sm:mt-7 grid grid-cols-2 sm:inline-flex items-center justify-center gap-2.5 sm:gap-3 w-full max-w-sm sm:max-w-none mx-auto">
                 <button
                   onClick={() => onOpenAuth('register')}
                   className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 shadow-sm ${neutralBtnClass}`}
@@ -623,16 +640,15 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
             </div>
 
             {/* BENTO SHOWCASE: KALENDER + THUMBNAIL KIRI & KANAN */}
-            <div id="sorotan" className="animate-fade-up animate-delay-3 mt-10 sm:mt-14 scroll-mt-24 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
-
-              <div className="order-2 lg:order-1 lg:col-span-4 rounded-3xl bg-white/90 dark:bg-[#101013]/85 backdrop-blur-xl border border-zinc-200/80 dark:border-zinc-800/90 p-5 sm:p-6 flex flex-col justify-between shadow-xl">
+            <div className="animate-fade-up animate-delay-3 mt-8 sm:mt-12 lg:mt-14 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
+              <div className="order-2 lg:order-1 lg:col-span-4 rounded-2xl sm:rounded-3xl bg-white/90 dark:bg-[#101013]/85 backdrop-blur-xl border border-zinc-200/80 dark:border-zinc-800/90 p-4 sm:p-6 flex flex-col justify-between shadow-xl">
                 <div>
-                  <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center justify-between mb-3.5 sm:mb-4">
                     <div>
                       <span className="block text-[10px] font-mono uppercase tracking-wider text-zinc-400">
                         Kalender Arsip
                       </span>
-                      <span className="font-editorial font-bold text-lg sm:text-xl text-zinc-900 dark:text-white">
+                      <span className="font-editorial font-bold text-base sm:text-xl text-zinc-900 dark:text-white">
                         {NAMA_BULAN[currentMonth]} {currentYear}
                       </span>
                     </div>
@@ -646,7 +662,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                     <span className={theme.text}>Sab</span><span className={theme.text}>Min</span>
                   </div>
 
-                  <div className="grid grid-cols-7 gap-1.5 text-[11px] font-mono">
+                  <div className="grid grid-cols-7 gap-1 sm:gap-1.5 text-[11px] font-mono">
                     {Array.from({ length: daysInMonth }, (_, i) => {
                       const d = i + 1;
                       const hasPhoto = activeDaysInMonth.has(d);
@@ -654,7 +670,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                       return (
                         <div
                           key={d}
-                          className={`aspect-square rounded-xl flex items-center justify-center transition ${
+                          className={`aspect-square rounded-lg sm:rounded-xl flex items-center justify-center transition ${
                             isToday
                               ? `${theme.bg} text-white font-bold ring-2 ${theme.ring} shadow-sm`
                               : hasPhoto
@@ -669,7 +685,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   </div>
                 </div>
 
-                <div className="mt-5 pt-3.5 border-t border-zinc-200/70 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
+                <div className="mt-4 sm:mt-5 pt-3 border-t border-zinc-200/70 dark:border-zinc-800 flex items-center justify-between text-xs text-zinc-500 dark:text-zinc-400">
                   <span>Hari Ini</span>
                   <span className="font-mono font-semibold text-zinc-800 dark:text-zinc-200">
                     {todayDay} {NAMA_BULAN[currentMonth]} {currentYear}
@@ -680,88 +696,15 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               <div className="order-1 lg:order-2 lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
                 {leftThumb && rightThumb ? (
                   <>
-                    {/* Frame Kiri: Album Foto Terbanyak + Thumbnail Foto Like Terbanyak */}
-                    <div className="relative aspect-[4/3] sm:aspect-auto sm:min-h-[360px] lg:min-h-[390px] rounded-3xl overflow-hidden shadow-xl border border-zinc-200/70 dark:border-zinc-800 select-none cursor-default">
-                      <img
-                        key={leftThumb.fitted.photo.id}
-                        src={leftThumb.fitted.photo.url}
-                        alt={leftThumb.albumName}
-                        decoding="async"
-                        className={`absolute inset-0 w-full h-full object-cover ${leftThumb.fitted.objectPos} tone-${leftThumb.fitted.photo.tone}`}
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-
-                      {/* Pojok Kiri Bawah: Nama Album, Nama File, Lokasi */}
-                      <div className="absolute bottom-3.5 left-3.5 sm:bottom-5 sm:left-5 z-10 max-w-[68%] space-y-1">
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-black/60 backdrop-blur-md border border-white/15 text-white text-[11px] font-bold">
-                          <Folder className={`w-3 h-3 ${theme.text} shrink-0`} />
-                          <span className="truncate">{leftThumb.albumName}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-200 truncate">
-                          <FileImage className={`w-3 h-3 ${theme.text} shrink-0`} />
-                          <span className="truncate">{leftThumb.fileName8}</span>
-                        </div>
-                        {leftThumb.fitted.photo.location && (
-                          <div className="flex items-center gap-1 text-[11px] text-zinc-300 truncate">
-                            <MapPin className={`w-3 h-3 ${theme.text} shrink-0`} />
-                            <span className="truncate">{leftThumb.fitted.photo.location}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Pojok Kanan Bawah: Nama Pengguna */}
-                      <div className="absolute bottom-3.5 right-3.5 sm:bottom-5 sm:right-5 z-10 max-w-[35%]">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-black/60 backdrop-blur-md border border-white/15 text-white text-[11px] font-semibold shadow-sm truncate">
-                          <User className={`w-3 h-3 ${theme.text} shrink-0`} />
-                          <span className="truncate">{leftThumb.ownerName}</span>
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Frame Kanan: Album Baru Dibuat (Foto Terakhir Diunggah di Album Baru) */}
-                    <div className="relative aspect-[4/3] sm:aspect-auto sm:min-h-[360px] lg:min-h-[390px] rounded-3xl overflow-hidden shadow-xl border border-zinc-200/70 dark:border-zinc-800 select-none cursor-default">
-                      <img
-                        key={rightThumb.fitted.photo.id}
-                        src={rightThumb.fitted.photo.url}
-                        alt={rightThumb.albumName}
-                        decoding="async"
-                        className={`absolute inset-0 w-full h-full object-cover ${rightThumb.fitted.objectPos} tone-${rightThumb.fitted.photo.tone}`}
-                      />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-
-                      {/* Pojok Kiri Bawah: Nama Album, Nama File, Lokasi */}
-                      <div className="absolute bottom-3.5 left-3.5 sm:bottom-5 sm:left-5 z-10 max-w-[68%] space-y-1">
-                        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-black/60 backdrop-blur-md border border-white/15 text-white text-[11px] font-bold">
-                          <Folder className={`w-3 h-3 ${theme.text} shrink-0`} />
-                          <span className="truncate">{rightThumb.albumName}</span>
-                        </div>
-                        <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-200 truncate">
-                          <FileImage className={`w-3 h-3 ${theme.text} shrink-0`} />
-                          <span className="truncate">{rightThumb.fileName8}</span>
-                        </div>
-                        {rightThumb.fitted.photo.location && (
-                          <div className="flex items-center gap-1 text-[11px] text-zinc-300 truncate">
-                            <MapPin className={`w-3 h-3 ${theme.text} shrink-0`} />
-                            <span className="truncate">{rightThumb.fitted.photo.location}</span>
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Pojok Kanan Bawah: Nama Pengguna */}
-                      <div className="absolute bottom-3.5 right-3.5 sm:bottom-5 sm:right-5 z-10 max-w-[35%]">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-black/60 backdrop-blur-md border border-white/15 text-white text-[11px] font-semibold shadow-sm truncate">
-                          <User className={`w-3 h-3 ${theme.text} shrink-0`} />
-                          <span className="truncate">{rightThumb.ownerName}</span>
-                        </span>
-                      </div>
-                    </div>
+                    {renderShowcaseCard(leftThumb)}
+                    {renderShowcaseCard(rightThumb)}
                   </>
                 ) : (
-                  <div className="sm:col-span-2 rounded-3xl bg-white/90 dark:bg-[#101013]/85 backdrop-blur-xl border border-zinc-200/80 dark:border-zinc-800 p-8 sm:p-12 flex flex-col items-center justify-center text-center shadow-xl">
-                    <div className="w-14 h-14 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center mb-4">
-                      <Camera className={`w-7 h-7 ${theme.text}`} />
+                  <div className="sm:col-span-2 rounded-2xl sm:rounded-3xl bg-white/90 dark:bg-[#101013]/85 backdrop-blur-xl border border-zinc-200/80 dark:border-zinc-800 p-8 sm:p-12 flex flex-col items-center justify-center text-center shadow-xl min-h-[260px] sm:min-h-[360px]">
+                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center mb-3.5">
+                      <Camera className={`w-6 h-6 sm:w-7 sm:h-7 ${theme.text}`} />
                     </div>
-                    <h3 className="font-editorial font-bold text-xl text-zinc-900 dark:text-white">
+                    <h3 className="font-editorial font-bold text-lg sm:text-xl text-zinc-900 dark:text-white">
                       {loadingPhotos ? 'Memuat Koleksi Galeri...' : 'Belum Ada Foto di Galeri'}
                     </h3>
                     <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 max-w-md mt-2">
@@ -772,15 +715,14 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               </div>
             </div>
 
-            {/* POLAROID SCRAPBOOK: 4 FRAME UNTUK FOTO TAG FAVORIT */}
+            {/* POLAROID SCRAPBOOK: 4 FRAME UNTUK FOTO TAG FAVORIT (#sorotan) */}
             {polaroidFourFrames.length > 0 && (
-              <div id="favorit-scrapbook" className="mt-12 sm:mt-20 scroll-mt-24">
-                <div className="flex flex-col items-center text-center mb-6 sm:mb-10">
-                  <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/90 dark:bg-zinc-900/85 backdrop-blur-md border border-zinc-200/80 dark:border-zinc-800 text-[11px] font-mono mb-2.5 shadow-xs">
-                    <Star className={`w-3.5 h-3.5 fill-current ${theme.text}`} />
-                    <span className={theme.text}>Polaroid Favorit</span>
-                  </div>
-                  <h2 className="font-editorial font-bold text-2xl sm:text-4xl text-zinc-900 dark:text-white">
+              <div id="sorotan" className="mt-14 sm:mt-24 lg:mt-28 scroll-mt-20 sm:scroll-mt-24">
+                <div className="mb-5 sm:mb-8">
+                  <span className={`text-xs font-mono uppercase tracking-widest ${theme.text}`}>
+                    Polaroid Favorit
+                  </span>
+                  <h2 className="font-editorial font-bold text-2xl sm:text-3xl lg:text-4xl text-zinc-900 dark:text-white mt-1.5">
                     Sorotan Kenangan Pilihan
                   </h2>
                   <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1.5 max-w-md">
@@ -788,7 +730,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   </p>
                 </div>
 
-                <div className="max-w-7xl mx-auto flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar py-3 px-4 -mx-4 md:px-0 md:mx-0">
+                <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6 overflow-x-auto sm:overflow-visible snap-x snap-mandatory no-scrollbar py-3 px-4 -mx-4 sm:px-0 sm:mx-0">
                   {polaroidFourFrames.map((photo, idx) => {
                     const tiltClass = POLAROID_TILTS[idx % POLAROID_TILTS.length];
                     const labelText = formatLandingLabel(photo);
@@ -799,11 +741,11 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                           setPreviewZoom(1);
                           setPreviewPhoto(photo);
                         }}
-                        className={`group snap-center shrink-0 w-[78vw] max-w-[300px] md:w-auto md:max-w-none relative bg-white dark:bg-[#16161A] p-3.5 pb-6 rounded-2xl shadow-xl border border-zinc-200/90 dark:border-zinc-800 cursor-pointer flex flex-col justify-between ${tiltClass} hover:rotate-0 hover:scale-[1.03] hover:-translate-y-1.5 hover:z-20 transition-all duration-300`}
+                        className={`group snap-center shrink-0 w-[72vw] max-w-[270px] sm:w-auto sm:max-w-none relative bg-white dark:bg-[#16161A] p-3 sm:p-3.5 pb-5 sm:pb-6 rounded-2xl shadow-lg border border-zinc-200/90 dark:border-zinc-800 cursor-pointer flex flex-col justify-between ${tiltClass} hover:rotate-0 hover:scale-[1.02] hover:-translate-y-1 hover:z-20 transition-all duration-300`}
                       >
                         <span
                           aria-hidden="true"
-                          className="pointer-events-none absolute -top-2.5 left-1/2 -translate-x-1/2 w-14 h-4 bg-zinc-200/85 dark:bg-white/15 backdrop-blur-sm border border-white/60 dark:border-white/10 rounded-[2px] shadow-xs -rotate-1"
+                          className="pointer-events-none hidden sm:block absolute -top-2.5 left-1/2 -translate-x-1/2 w-14 h-4 bg-zinc-200/85 dark:bg-white/15 backdrop-blur-sm border border-white/60 dark:border-white/10 rounded-[2px] shadow-xs -rotate-1"
                         />
 
                         <div className="relative aspect-[4/3] w-full overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-900">
@@ -821,8 +763,8 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                           )}
                         </div>
 
-                        <div className="pt-4 text-center space-y-1">
-                          <p className="font-editorial font-bold text-base text-zinc-900 dark:text-zinc-100 line-clamp-1">
+                        <div className="pt-3.5 sm:pt-4 text-center space-y-1">
+                          <p className="font-editorial font-bold text-sm sm:text-base text-zinc-900 dark:text-zinc-100 line-clamp-1">
                             {labelText}
                           </p>
                           <p className="text-[11px] font-mono text-zinc-500 dark:text-zinc-400 flex items-center justify-center gap-1.5 truncate">
@@ -876,13 +818,13 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 </button>
               </div>
 
-              <div className={`relative flex-1 flex items-center justify-center p-4 sm:p-6 min-h-[260px] ${previewZoom > 1 ? 'overflow-auto' : 'overflow-hidden'}`}>
+              <div className={`relative flex-1 flex items-center justify-center p-4 sm:p-6 min-h-[240px] ${previewZoom > 1 ? 'overflow-auto' : 'overflow-hidden'}`}>
                 <img
                   src={previewPhoto.url}
                   alt={formatLandingLabel(previewPhoto)}
                   onClick={() => setPreviewZoom((z) => (z >= 4 ? 1 : z + 1))}
                   style={{ transform: `scale(${previewZoom})`, transformOrigin: 'center center' }}
-                  className={`max-h-[58dvh] sm:max-h-[66dvh] max-w-full w-auto h-auto object-contain object-center mx-auto rounded-2xl shadow-lg transition-transform duration-300 tone-${previewPhoto.tone} ${
+                  className={`max-h-[55dvh] sm:max-h-[65dvh] max-w-full w-auto h-auto object-contain object-center mx-auto rounded-2xl shadow-lg transition-transform duration-300 tone-${previewPhoto.tone} ${
                     previewZoom >= 4 ? 'cursor-zoom-out' : 'cursor-zoom-in'
                   }`}
                 />
@@ -910,16 +852,19 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         )}
 
         {/* FITUR UTAMA */}
-        <section id="fitur" className="relative z-10 scroll-mt-16 py-16 sm:py-24 px-4 sm:px-8 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-[#FAF9F6]/95 dark:bg-[#09090B]/95 backdrop-blur-xl">
+        <section
+          id="fitur"
+          className="relative z-10 scroll-mt-14 sm:scroll-mt-16 py-12 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-[#FAF9F6] dark:bg-[#09090B]"
+        >
           <div className="max-w-7xl mx-auto">
-            <div className="max-w-2xl mb-8 sm:mb-12">
+            <div className="max-w-2xl mb-7 sm:mb-10 lg:mb-12">
               <span className={`text-xs font-mono uppercase tracking-widest ${theme.text}`}>Fitur Utama</span>
-              <h2 className="font-editorial font-bold text-2xl sm:text-4xl text-zinc-900 dark:text-white mt-2 leading-tight">
+              <h2 className="font-editorial font-bold text-2xl sm:text-3xl lg:text-4xl text-zinc-900 dark:text-white mt-1.5 leading-tight">
                 Dirancang khusus untuk merawat setiap cerita visual.
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 lg:gap-6">
               {[
                 {
                   icon: Calendar,
@@ -954,14 +899,14 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               ].map((item) => (
                 <div
                   key={item.title}
-                  className="rounded-3xl bg-white dark:bg-[#101013] border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-6 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between"
+                  className="rounded-2xl sm:rounded-3xl bg-white dark:bg-[#101013] border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-6 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between"
                 >
                   <div>
-                    <div className={`w-11 h-11 rounded-2xl bg-zinc-100 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 ${theme.text} flex items-center justify-center mb-4`}>
+                    <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-zinc-100 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 ${theme.text} flex items-center justify-center mb-3.5 sm:mb-4`}>
                       <item.icon className="w-5 h-5" />
                     </div>
                     <h3 className="font-bold text-base sm:text-lg text-zinc-900 dark:text-white">{item.title}</h3>
-                    <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-2 leading-relaxed">{item.desc}</p>
+                    <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1.5 sm:mt-2 leading-relaxed">{item.desc}</p>
                   </div>
                 </div>
               ))}
@@ -970,16 +915,19 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         </section>
 
         {/* CARA KERJA */}
-        <section id="cara-kerja" className="relative z-10 scroll-mt-16 py-16 sm:py-24 px-4 sm:px-8 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-white/95 dark:bg-[#0D0D10]/95 backdrop-blur-xl">
+        <section
+          id="cara-kerja"
+          className="relative z-10 scroll-mt-14 sm:scroll-mt-16 py-12 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#0D0D10]"
+        >
           <div className="max-w-7xl mx-auto">
-            <div className="text-center max-w-xl mx-auto mb-8 sm:mb-12">
+            <div className="text-center max-w-xl mx-auto mb-7 sm:mb-10 lg:mb-12">
               <span className={`text-xs font-mono uppercase tracking-widest ${theme.text}`}>Alur Akses Privat</span>
-              <h2 className="font-editorial font-bold text-2xl sm:text-4xl text-zinc-900 dark:text-white mt-2">
+              <h2 className="font-editorial font-bold text-2xl sm:text-3xl lg:text-4xl text-zinc-900 dark:text-white mt-1.5">
                 3 Langkah Bergabung ke Pixora
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 lg:gap-6">
               {[
                 {
                   step: '01',
@@ -999,15 +947,15 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               ].map((s) => (
                 <div
                   key={s.step}
-                  className="rounded-3xl bg-[#FAF9F6] dark:bg-[#101013] border border-zinc-200/90 dark:border-zinc-800 p-6 sm:p-7 shadow-xs hover:-translate-y-1 transition-all duration-300"
+                  className="rounded-2xl sm:rounded-3xl bg-[#FAF9F6] dark:bg-[#101013] border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-6 lg:p-7 shadow-xs hover:-translate-y-1 transition-all duration-300"
                 >
-                  <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center justify-between mb-3.5 sm:mb-4">
                     <span className={`font-mono text-xs font-bold px-3 py-1 rounded-xl ${theme.softBg} ${theme.text} border ${theme.border}`}>
                       LANGKAH {s.step}
                     </span>
                   </div>
-                  <h3 className="font-bold text-lg text-zinc-900 dark:text-white">{s.title}</h3>
-                  <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-2 leading-relaxed">{s.desc}</p>
+                  <h3 className="font-bold text-base sm:text-lg text-zinc-900 dark:text-white">{s.title}</h3>
+                  <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 mt-1.5 sm:mt-2 leading-relaxed">{s.desc}</p>
                 </div>
               ))}
             </div>
@@ -1015,28 +963,31 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         </section>
 
         {/* PRIVASI & CTA AKHIR */}
-        <section id="privasi" className="relative z-10 scroll-mt-16 py-16 sm:py-24 px-4 sm:px-8 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-[#FAF9F6]/95 dark:bg-[#09090B]/95 backdrop-blur-xl">
-          <div className="max-w-5xl mx-auto rounded-3xl bg-white dark:bg-[#101013] border border-zinc-200/90 dark:border-zinc-800 p-7 sm:p-14 text-center shadow-xl">
-            <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full ${theme.softBg} ${theme.text} border ${theme.border} text-xs font-semibold mb-4`}>
+        <section
+          id="privasi"
+          className="relative z-10 scroll-mt-14 sm:scroll-mt-16 py-12 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-[#FAF9F6] dark:bg-[#09090B]"
+        >
+          <div className="max-w-5xl mx-auto rounded-2xl sm:rounded-3xl bg-white dark:bg-[#101013] border border-zinc-200/90 dark:border-zinc-800 p-6 sm:p-10 lg:p-14 text-center shadow-xl">
+            <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full ${theme.softBg} ${theme.text} border ${theme.border} text-xs font-semibold mb-3.5 sm:mb-4`}>
               <CheckCircle2 className={`w-3.5 h-3.5 ${theme.text}`} /> Keamanan Tingkat Database (RLS)
             </div>
-            <h2 className="font-editorial font-bold text-2xl sm:text-4xl text-zinc-900 dark:text-white">
+            <h2 className="font-editorial font-bold text-2xl sm:text-3xl lg:text-4xl text-zinc-900 dark:text-white">
               Siap Menyimpan Kenangan Bersama?
             </h2>
-            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 max-w-xl mx-auto mt-3 leading-relaxed">
+            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 max-w-xl mx-auto mt-2.5 sm:mt-3 leading-relaxed">
               Seluruh foto tersimpan aman di cloud dan hanya dapat diakses oleh anggota yang telah disetujui secara resmi oleh Admin Pixora.
             </p>
-            <div className="mt-7 grid grid-cols-2 sm:inline-flex items-center justify-center gap-2.5 sm:gap-3 w-full max-w-sm sm:max-w-none mx-auto">
+            <div className="mt-6 sm:mt-7 grid grid-cols-2 sm:inline-flex items-center justify-center gap-2.5 sm:gap-3 w-full max-w-sm sm:max-w-none mx-auto">
               <button
                 onClick={() => onOpenAuth('register')}
-                className="w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3.5 rounded-2xl bg-zinc-100 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-xs sm:text-sm font-semibold hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
+                className="w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl bg-zinc-100 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-xs sm:text-sm font-semibold hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
               >
                 <span>Ajukan Akses</span>
                 <ArrowRight className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${theme.text}`} />
               </button>
               <button
                 onClick={() => onOpenAuth('login')}
-                className="w-full sm:w-auto px-4 sm:px-6 py-3.5 rounded-2xl bg-zinc-100 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-xs sm:text-sm font-semibold hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
+                className="w-full sm:w-auto px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl bg-zinc-100 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-xs sm:text-sm font-semibold hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
               >
                 Masuk ke Akun
               </button>
@@ -1045,12 +996,12 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         </section>
 
         {/* FOOTER */}
-        <footer className="relative z-10 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-[#FAF9F6] dark:bg-[#09090B] pt-7 pb-[max(1.75rem,env(safe-area-inset-bottom))] sm:py-8 px-4 sm:px-8">
+        <footer className="relative z-10 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-[#FAF9F6] dark:bg-[#09090B] pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:py-8 px-4 sm:px-6 lg:px-8">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
             <div className="flex items-center gap-2.5">
               <img src="/icon.jpg" alt="Pixora" className="w-5 h-5 rounded-md object-cover" />
               <span className="font-editorial font-bold text-zinc-800 dark:text-zinc-300">Pixora</span>
-              <span>• Arsip Visual &amp; Kalender Editorial</span>
+              <span>• Developed by Moh Abdul Azis.</span>
             </div>
             <p className="font-mono text-[11px]">© {currentYear} Pixora. Hak Akses Terbatas.</p>
           </div>
