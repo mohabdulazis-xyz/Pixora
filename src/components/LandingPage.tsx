@@ -119,7 +119,7 @@ function getPhotoLikeCount(photo: Photo): number {
     if (typeof val === 'number' && !Number.isNaN(val)) return val;
     if (Array.isArray(val)) return val.length;
   }
-  return photo.favorite ? 1 : 0;
+  return 0;
 }
 
 function probePhotoFit(photo: Photo): Promise<FittedPhoto> {
@@ -534,21 +534,18 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
     return set;
   }, [photos, currentYear, currentMonth]);
 
+  // Polaroid Scrapbook: 4 frame yang memprioritaskan foto bertanda Favorit
   const polaroidFourFrames = useMemo(() => {
     const mergedMap = new Map<string, Photo>();
-    [...photos, ...favoritePhotos].forEach((p) => {
+    [...favoritePhotos, ...photos].forEach((p) => {
       mergedMap.set(p.id, p);
     });
     const allUnique = Array.from(mergedMap.values());
 
-    const multiLiked = allUnique
-      .filter((p) => getPhotoLikeCount(p) > 1)
-      .sort((a, b) => getPhotoLikeCount(b) - getPhotoLikeCount(a));
+    const favList = allUnique.filter((p) => Boolean(p.favorite));
+    const nonFavList = allUnique.filter((p) => !p.favorite);
 
-    const favOnly = favoritePhotos.filter((p) => getPhotoLikeCount(p) <= 1);
-    const others = allUnique.filter((p) => getPhotoLikeCount(p) <= 1 && !p.favorite);
-
-    return [...multiLiked, ...favOnly, ...others].slice(0, 4);
+    return [...favList, ...nonFavList].slice(0, 4);
   }, [photos, favoritePhotos]);
 
   return (
@@ -690,7 +687,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               </div>
             </div>
 
-            {/* BENTO SHOWCASE: KALENDER + THUMBNAIL KIRI & KANAN (NON-PREVIEW) */}
+            {/* BENTO SHOWCASE: KALENDER + THUMBNAIL KIRI & KANAN */}
             <div id="sorotan" className="animate-fade-up animate-delay-3 mt-10 sm:mt-14 scroll-mt-24 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
 
               <div className="order-2 lg:order-1 lg:col-span-4 rounded-3xl bg-white/90 dark:bg-[#101013]/85 backdrop-blur-xl border border-zinc-200/80 dark:border-zinc-800/90 p-5 sm:p-6 flex flex-col justify-between shadow-xl">
@@ -836,13 +833,13 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               </div>
             </div>
 
-            {/* POLAROID SCRAPBOOK: TAG BINTANG UNTUK FOTO FAVORIT */}
+            {/* POLAROID SCRAPBOOK: 4 FRAME UNTUK FOTO TAG FAVORIT */}
             {polaroidFourFrames.length > 0 && (
               <div id="favorit-scrapbook" className="mt-12 sm:mt-20 scroll-mt-24">
                 <div className="flex flex-col items-center text-center mb-6 sm:mb-10">
                   <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/90 dark:bg-zinc-900/85 backdrop-blur-md border border-zinc-200/80 dark:border-zinc-800 text-[11px] font-mono mb-2.5 shadow-xs">
                     <Star className={`w-3.5 h-3.5 fill-current ${theme.text}`} />
-                    <span className={theme.text}>Polaroid Momen Favorit</span>
+                    <span className={theme.text}>Polaroid Favorit</span>
                   </div>
                   <h2 className="font-editorial font-bold text-2xl sm:text-4xl text-zinc-900 dark:text-white">
                     Sorotan Kenangan Pilihan
@@ -855,7 +852,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 <div className="max-w-7xl mx-auto flex md:grid md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 overflow-x-auto md:overflow-visible snap-x snap-mandatory no-scrollbar py-3 px-4 -mx-4 md:px-0 md:mx-0">
                   {polaroidFourFrames.map((photo, idx) => {
                     const tiltClass = POLAROID_TILTS[idx % POLAROID_TILTS.length];
-                    const likeCount = getPhotoLikeCount(photo);
                     const labelText = formatLandingLabel(photo);
                     return (
                       <div
@@ -879,10 +875,9 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                             decoding="async"
                             className={`w-full h-full object-cover object-[50%_22%] tone-${photo.tone} group-hover:scale-105 transition-transform duration-500`}
                           />
-                          {(photo.favorite || likeCount > 1) && (
-                            <span className="absolute top-2.5 right-2.5 px-2 py-0.5 rounded-full bg-white/90 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-700/80 flex items-center gap-1 shadow-sm text-[10px] font-mono font-semibold text-zinc-800 dark:text-zinc-100">
-                              <Star className={`w-3 h-3 fill-current ${theme.text}`} />
-                              {likeCount > 1 && <span>{likeCount}</span>}
+                          {photo.favorite && (
+                            <span className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-white/90 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-700/80 flex items-center justify-center shadow-sm">
+                              <Star className={`w-3.5 h-3.5 fill-current ${theme.text}`} />
                             </span>
                           )}
                         </div>
