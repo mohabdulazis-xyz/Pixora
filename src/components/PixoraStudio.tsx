@@ -809,7 +809,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   const getReactionKeyForUser = (photoId: string) => `${profile.id}:${photoId}`;
 
-  const getPhotoLikeCount = (photoId: string): number => {
+  const getPhotoLikeCount = (photoOrId: Photo | string): number => {
+    const photoId = typeof photoOrId === 'string' ? photoOrId : photoOrId.id;
     const map = photoEmoteCounts[photoId] || {};
     return Object.values(map).reduce((sum, n) => sum + (n || 0), 0);
   };
