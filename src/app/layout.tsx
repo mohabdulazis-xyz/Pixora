@@ -6,9 +6,11 @@ export const metadata: Metadata = {
   description: 'Pixora — Galeri visual bersama dan arsip kronologi momen.',
   manifest: '/manifest.json',
   icons: {
-    icon: [{ url: '/icon.jpg', type: 'image/jpeg' }],
-    shortcut: '/icon.jpg',
-    apple: '/icon.jpg',
+    icon: [
+      { url: '/icon.jpg?v=2', type: 'image/jpeg' },
+    ],
+    shortcut: '/icon.jpg?v=2',
+    apple: '/icon.jpg?v=2',
   },
   appleWebApp: {
     capable: true,
