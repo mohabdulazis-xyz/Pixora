@@ -722,6 +722,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   const [showMobileCalendar, setShowMobileCalendar] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const uploadInputRef = useRef<HTMLInputElement>(null);
   const touchStartX = useRef<number | null>(null);
   const lastSyncRef = useRef<number>(0);
   const photosRef = useRef<Photo[]>([]);
@@ -763,6 +764,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const [filesToUpload, setFilesToUpload] = useState<File[]>([]);
   const [fileTitles, setFileTitles] = useState<string[]>([]);
   const [fileDates, setFileDates] = useState<string[]>([]);
+  const [allUploadSelected, setAllUploadSelected] = useState(false);
   const [previewUrls, setPreviewUrls] = useState<string[]>([]);
   const [detectingLocation, setDetectingLocation] = useState(false);
   const [form, setForm] = useState({
@@ -1759,6 +1761,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setFilesToUpload([]);
     setFileTitles([]);
     setFileDates([]);
+    setAllUploadSelected(false);
     setUploadProgress('');
     if (photo) {
       setEditingPhoto(photo);
@@ -1808,15 +1811,32 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       setFileTitles(['']);
       setFileDates([form.date || extractFileDateStr(arr[0], todayStr)]);
       setPreviewUrls([URL.createObjectURL(arr[0])]);
+      setAllUploadSelected(true);
     } else {
       const detectedDates = arr.map((f) => extractFileDateStr(f, form.date || todayStr));
       setFilesToUpload((prev) => [...prev, ...arr]);
       setFileTitles((prev) => [...prev, ...arr.map(() => '')]);
       setFileDates((prev) => [...prev, ...detectedDates]);
       setPreviewUrls((prev) => [...prev, ...arr.map((f) => URL.createObjectURL(f))]);
+      setAllUploadSelected(true);
       if (detectedDates[0]) {
         setForm((prev) => ({ ...prev, date: detectedDates[0] }));
       }
+    }
+  };
+
+  const handleSelectAllUploadFiles = () => {
+    if (filesToUpload.length === 0) {
+      uploadInputRef.current?.click();
+      return;
+    }
+    const nextState = !allUploadSelected;
+    setAllUploadSelected(nextState);
+    if (nextState) {
+      setFileDates(filesToUpload.map((f) => extractFileDateStr(f, form.date || todayStr)));
+      showToast(`Semua ${filesToUpload.length} foto terpilih & tanggal filenya siap diunggah.`);
+    } else {
+      showToast('Tanda pilih semua dinonaktifkan.');
     }
   };
 
@@ -1850,7 +1870,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
     const locationVal = form.location.trim() || 'Indonesia';
     const coordsVal = form.coords.trim() || '-6.3854° S, 106.8682° E';
-    // Seluruh foto dalam unggahan tetap masuk ke 1 album yang sama
     const albumVal = form.category.trim() || allAlbums[0] || 'Album';
 
     if (editingPhoto) {
@@ -1978,7 +1997,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
             driveSuccessCount > 0
               ? ` (${driveSuccessCount} asli tersimpan di folder "${albumVal}" Google Drive)`
               : '';
-          showToast(`${recordsToInsert.length} foto masuk ke tanggal filenya masing-masing di album "${albumVal}"${driveNote}!`);
+          showToast(`${recordsToInsert.length} foto masuk sesuai tanggalnya di album "${albumVal}"${driveNote}!`);
           setShowModal(false);
           fetchPhotos(false);
         }
@@ -3496,7 +3515,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {/* MODAL UPLOAD MASSAL (DETEKSI TANGGAL FILE OTOMATIS, TETAP 1 ALBUM) / EDIT FOTO */}
+        {/* MODAL UPLOAD MASSAL (PILIH SEMUA + DETEKSI TANGGAL FILE + TETAP 1 FOLDER ALBUM) / EDIT FOTO */}
         {showModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className="bg-white dark:bg-[#101013] rounded-3xl max-w-xl w-full border border-zinc-200 dark:border-zinc-800 overflow-hidden shadow-2xl animate-modal max-h-[90dvh] flex flex-col">
@@ -3507,7 +3526,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   </h3>
                   {!editingPhoto && (
                     <p className="text-[11px] text-zinc-500 mt-0.5">
-                      Tanggal file otomatis terdeteksi per foto • Seluruh foto masuk ke 1 album pilihan
+                      Otomatis masuk ke tanggal masing-masing foto • Tetap rapi dalam 1 folder album
                     </p>
                   )}
                 </div>
@@ -3546,14 +3565,35 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   </div>
                 ) : (
                   <>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-zinc-700 dark:text-zinc-200">
+                        {filesToUpload.length > 0
+                          ? `${filesToUpload.length} foto siap masuk ke tanggal filenya`
+                          : 'Pilih foto dari galeri / file HP'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleSelectAllUploadFiles}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                          allUploadSelected && filesToUpload.length > 0
+                            ? `${theme.bg} text-white border-transparent shadow-sm`
+                            : 'bg-zinc-100 dark:bg-[#09090B] text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800 border-zinc-200 dark:border-zinc-800'
+                        }`}
+                      >
+                        <CheckSquare className={`w-3.5 h-3.5 ${allUploadSelected && filesToUpload.length > 0 ? 'text-white' : theme.text}`} />
+                        <span>Pilih Semua</span>
+                      </button>
+                    </div>
+
                     <label className="flex flex-col items-center justify-center w-full h-24 sm:h-28 border-2 border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl cursor-pointer hover:border-zinc-500 transition">
                       <UploadCloud className={`w-6 h-6 ${theme.text} mb-1`} />
                       <span className="text-xs font-semibold text-center px-4">
                         {filesToUpload.length > 0
-                          ? `${filesToUpload.length} foto dipilih — klik untuk menambah lagi`
-                          : 'Klik untuk pilih satu atau banyak foto (tanggal file terdeteksi otomatis)'}
+                          ? `${filesToUpload.length} foto dipilih — ketuk untuk menambah foto lainnya`
+                          : 'Ketuk untuk memilih banyak foto sekaligus dari HP'}
                       </span>
                       <input
+                        ref={uploadInputRef}
                         type="file"
                         accept="image/*"
                         multiple
@@ -3565,10 +3605,16 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     {previewUrls.length > 0 && (
                       <div className="space-y-2">
                         <div className="flex items-center justify-between text-[11px] text-zinc-500">
-                          <span>Tanggal terdeteksi otomatis dari file ({filesToUpload.length} foto)</span>
+                          <span>Tanggal otomatis sesuai file ({filesToUpload.length} foto)</span>
                           <button
                             type="button"
-                            onClick={() => { setFilesToUpload([]); setFileTitles([]); setFileDates([]); setPreviewUrls([]); }}
+                            onClick={() => {
+                              setFilesToUpload([]);
+                              setFileTitles([]);
+                              setFileDates([]);
+                              setPreviewUrls([]);
+                              setAllUploadSelected(false);
+                            }}
                             className={`${theme.text} hover:underline cursor-pointer shrink-0`}
                           >
                             Hapus semua
@@ -3631,7 +3677,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Album (1 Album)</label>
+                    <label className="block text-xs font-semibold mb-1">Folder Album</label>
                     <AlbumDropdown
                       value={form.category}
                       albums={allAlbums}
