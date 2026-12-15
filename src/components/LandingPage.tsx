@@ -5,14 +5,15 @@ import { supabase, Photo } from '@/lib/supabase';
 import {
   Calendar, UploadCloud, ShieldCheck, Sparkles,
   MapPin, ArrowRight, Layers, Sliders, CheckCircle2,
-  X, Sun, Moon, ZoomIn, User, Star, Camera, Folder, FileImage
+  X, Sun, Moon, ZoomIn, User, Star, Camera, Folder, FileImage,
+  UserPlus, LogIn
 } from 'lucide-react';
 
 interface LandingPageProps {
   onOpenAuth: (mode: 'login' | 'register') => void;
 }
 
-type AccentKey = 'indigo' | 'emerald' | 'amber' | 'rose';
+type AccentKey = 'amber' | 'emerald' | 'indigo' | 'rose';
 
 interface ProfileMeta {
   name: string;
@@ -490,17 +491,17 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
 
-      <div className="absolute bottom-3 left-3 sm:bottom-5 sm:left-5 z-10 max-w-[66%] space-y-1">
-        <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-black/65 backdrop-blur-md border border-white/15 text-white text-[11px] font-bold">
+      <div className="absolute bottom-3 left-3 sm:bottom-5 sm:left-5 z-10 max-w-[66%] flex flex-col items-start text-left space-y-1">
+        <div className="flex items-center gap-1.5 text-white text-[11px] font-bold truncate w-full">
           <Folder className={`w-3 h-3 ${theme.text} shrink-0`} />
           <span className="truncate">{slot.albumName}</span>
         </div>
-        <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-200 truncate">
+        <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-200 truncate w-full">
           <FileImage className={`w-3 h-3 ${theme.text} shrink-0`} />
           <span className="truncate">{slot.fileName8}</span>
         </div>
         {slot.fitted.photo.location && (
-          <div className="flex items-center gap-1 text-[11px] text-zinc-300 truncate">
+          <div className="flex items-center gap-1.5 text-[11px] text-zinc-300 truncate w-full">
             <MapPin className={`w-3 h-3 ${theme.text} shrink-0`} />
             <span className="truncate">{slot.fitted.photo.location}</span>
           </div>
@@ -508,7 +509,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
       </div>
 
       <div className="absolute bottom-3 right-3 sm:bottom-5 sm:right-5 z-10 max-w-[34%]">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-black/65 backdrop-blur-md border border-white/15 text-white text-[11px] font-semibold shadow-sm truncate">
+        <span className="inline-flex items-center gap-1.5 text-white text-[11px] font-semibold truncate w-full">
           <User className={`w-3 h-3 ${theme.text} shrink-0`} />
           <span className="truncate">{slot.ownerName}</span>
         </span>
@@ -627,13 +628,14 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   onClick={() => onOpenAuth('register')}
                   className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 shadow-sm ${neutralBtnClass}`}
                 >
+                  <UserPlus className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${theme.text}`} />
                   <span>Ajukan Akses</span>
-                  <ArrowRight className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${theme.text}`} />
                 </button>
                 <button
                   onClick={() => onOpenAuth('login')}
-                  className={`w-full sm:w-auto flex items-center justify-center gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 shadow-sm ${neutralBtnClass}`}
+                  className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 shadow-sm ${neutralBtnClass}`}
                 >
+                  <LogIn className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${theme.text}`} />
                   <span>Masuk Akun</span>
                 </button>
               </div>
@@ -757,9 +759,9 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                             className={`w-full h-full object-cover object-[50%_22%] tone-${photo.tone} group-hover:scale-105 transition-transform duration-500`}
                           />
                           {photo.favorite && (
-                            <span className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full bg-white/90 dark:bg-zinc-900/90 border border-zinc-200/80 dark:border-zinc-700/80 flex items-center justify-center shadow-sm">
-                              <Star className={`w-3.5 h-3.5 fill-current ${theme.text}`} />
-                            </span>
+                            <Star
+                              className={`absolute top-2.5 right-2.5 w-4 h-4 fill-current ${theme.text} drop-shadow`}
+                            />
                           )}
                         </div>
 
@@ -892,7 +894,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   desc: 'Tidak semua orang bisa masuk. Pendaftar baru otomatis masuk ruang tunggu sampai disetujui langsung oleh Admin.'
                 },
                 {
-                  icon: Sparkles,
+                  icon: Sun,
                   title: 'Tema Gelap/Terang & Aksen Warna',
                   desc: 'Sesuaikan suasana galeri dengan mode terang atau gelap serta 4 pilihan aksen warna yang sinkron di seluruh halaman.'
                 }
@@ -982,14 +984,15 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 onClick={() => onOpenAuth('register')}
                 className="w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl bg-zinc-100 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-xs sm:text-sm font-semibold hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
               >
+                <UserPlus className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${theme.text}`} />
                 <span>Ajukan Akses</span>
-                <ArrowRight className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${theme.text}`} />
               </button>
               <button
                 onClick={() => onOpenAuth('login')}
-                className="w-full sm:w-auto px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl bg-zinc-100 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-xs sm:text-sm font-semibold hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
+                className="w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl bg-zinc-100 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-xs sm:text-sm font-semibold hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
               >
-                Masuk ke Akun
+                <LogIn className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${theme.text}`} />
+                <span>Masuk ke Akun</span>
               </button>
             </div>
           </div>

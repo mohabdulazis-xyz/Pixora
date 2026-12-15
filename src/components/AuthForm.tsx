@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabase';
-import { ArrowLeft, Mail, Lock, User, Loader2, ArrowRight } from 'lucide-react';
+import { ArrowLeft, Mail, Lock, User, Loader2, LogIn, UserPlus } from 'lucide-react';
 
 interface AuthFormProps {
   initialMode?: 'login' | 'register';
@@ -10,7 +10,7 @@ interface AuthFormProps {
   onAuthSuccess?: () => void;
 }
 
-type AccentKey = 'indigo' | 'emerald' | 'amber' | 'rose';
+type AccentKey = 'amber' | 'emerald' | 'indigo' | 'rose';
 
 const ACCENTS: Record<AccentKey, {
   bg: string; text: string; border: string; softBg: string; interactiveBtn: string;
@@ -246,10 +246,15 @@ export default function AuthForm({ initialMode = 'login', onBack, onAuthSuccess 
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Memproses...</span>
                 </>
+              ) : mode === 'login' ? (
+                <>
+                  <span>Masuk Pixora</span>
+                  <LogIn className={`w-4 h-4 ${theme.text} group-hover:text-white group-active:text-white transition-colors`} />
+                </>
               ) : (
                 <>
-                  <span>{mode === 'login' ? 'Masuk ke Pixora' : 'Daftar Sekarang'}</span>
-                  <ArrowRight className={`w-4 h-4 ${theme.text} group-hover:text-white group-active:text-white transition-colors`} />
+                  <span>Daftar Sekarang</span>
+                  <UserPlus className={`w-4 h-4 ${theme.text} group-hover:text-white group-active:text-white transition-colors`} />
                 </>
               )}
             </button>
