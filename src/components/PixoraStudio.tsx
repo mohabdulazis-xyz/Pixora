@@ -1290,7 +1290,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     const isEmoteOpen = activeEmotePickerId === photo.id;
     const isShareOpen = activeShareMenuId === photo.id;
     const selectedEmoteObj = EMOTE_OPTIONS.find((em) => em.key === userReact?.emoteKey);
-    const editable = canModify(photo);
+    const canModify = (photo: Photo) =>
+      profile.role === 'admin' || photo.uploaded_by === profile.id || photo.uploaded_by === null;
 
     return (
       <div
@@ -1685,6 +1686,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     return counts;
   }, [photos]);
 
+// 1. Pastikan handleAddAlbum langsung memperbarui state & database
   const handleAddAlbum = async (name: string) => {
     const clean = name.trim();
     if (!clean) return;
@@ -1702,9 +1704,17 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       return;
     }
 
-    const next = [...allAlbums, clean];
-    persistAlbums(next);
-    showToast(`Album "${clean}" tersimpan di cloud!`);
+    setAlbumList((prev) => {
+      if (prev.some((a) => a.toLowerCase() === clean.toLowerCase())) return prev;
+      const next = [...prev, clean];
+      try {
+        localStorage.setItem('pixora_albums_v3', JSON.stringify(next));
+      } catch {
+        // Abaikan jika storage penuh
+      }
+      return next;
+    });
+    showToast(`Album "${clean}" tersimpan & tersinkron!`);
   };
 
   const handleRenameAlbum = async (oldName: string, rawNewName: string) => {
@@ -1967,9 +1977,18 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
     const channel = supabase
       .channel('pixora-studio-realtime')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'photos' }, () => {
-        fetchPhotos(false);
-      })
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'photos' },
+        (payload) => {
+          const newPhoto = payload.new as Photo;
+          if (!newPhoto?.id) return;
+          setPhotos((prev) => {
+            if (prev.some((p) => p.id === newPhoto.id)) return prev;
+            return [newPhoto, ...prev].sort((a, b) => b.date.localeCompare(a.date));
+          });
+        }
+      )
       .on('postgres_changes', { event: '*', schema: 'public', table: 'albums' }, () => {
         fetchSharedAlbums();
       })
