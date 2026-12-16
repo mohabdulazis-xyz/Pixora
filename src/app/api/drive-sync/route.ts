@@ -1,80 +1,142 @@
-import { NextResponse } from 'next/server';
-import { google } from 'googleapis';
+import { NextRequest, NextResponse } from 'next/server';
 
-function extractDriveFileId(url: string): string | null {
-  if (!url) return null;
-  const matchD = url.match(/\/d\/([a-zA-Z0-9_-]+)/);
-  if (matchD) return matchD[1];
-  const matchId = url.match(/[?&]id=([a-zA-Z0-9_-]+)/);
-  if (matchId) return matchId[1];
+export const runtime = 'nodejs';
+
+interface DriveSyncItem {
+  id: string;
+  drive_url: string;
+}
+
+function extractDriveFileId(driveUrl: string): string | null {
+  if (!driveUrl) return null;
+  const matchPath = driveUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  if (matchPath?.[1]) return matchPath[1];
+  const matchQuery = driveUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+  if (matchQuery?.[1]) return matchQuery[1];
   return null;
 }
 
-export async function POST(req: Request) {
+async function resolveGoogleDriveAccessToken(req: NextRequest): Promise<string | null> {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   const refreshToken = process.env.GOOGLE_REFRESH_TOKEN;
 
-  if (!clientId || !clientSecret || !refreshToken) {
-    return NextResponse.json({ configured: false, deletedIds: [], fileNames: {} });
+  if (clientId && clientSecret && refreshToken) {
+    try {
+      const res = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: clientId,
+          client_secret: clientSecret,
+          refresh_token: refreshToken,
+          grant_type: 'refresh_token',
+        }),
+        cache: 'no-store',
+      });
+
+      if (res.ok) {
+        const json = (await res.json()) as { access_token?: string };
+        if (json.access_token) return json.access_token;
+      }
+    } catch {
+      // Lanjut ke fallback /api/drive-token
+    }
   }
 
   try {
-    const body = await req.json();
-    const items: Array<{ id: string; drive_url: string }> = Array.isArray(body?.items)
-      ? body.items
-      : [];
+    const tokenRes = await fetch(new URL('/api/drive-token', req.url), {
+      cache: 'no-store',
+    });
+    if (tokenRes.ok) {
+      const data = await tokenRes.json();
+      return data.accessToken || data.access_token || data.token || null;
+    }
+  } catch {
+    // Tidak ada token tersedia
+  }
+
+  return null;
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = (await req.json()) as { items?: DriveSyncItem[] };
+    const items = Array.isArray(body.items) ? body.items : [];
 
     if (items.length === 0) {
-      return NextResponse.json({ configured: true, deletedIds: [], fileNames: {} });
+      return NextResponse.json({
+        configured: true,
+        deletedIds: [],
+        fileNames: {},
+      });
     }
 
-    const oauth2Client = new google.auth.OAuth2(
-      clientId,
-      clientSecret,
-      'https://developers.google.com/oauthplayground'
-    );
-    oauth2Client.setCredentials({ refresh_token: refreshToken });
+    const accessToken = await resolveGoogleDriveAccessToken(req);
+    if (!accessToken) {
+      return NextResponse.json({
+        configured: false,
+        deletedIds: [],
+        fileNames: {},
+        reason: 'Token Google Drive belum aktif atau tidak dikonfigurasi',
+      });
+    }
 
-    const drive = google.drive({ version: 'v3', auth: oauth2Client });
     const deletedIds: string[] = [];
     const fileNames: Record<string, string> = {};
 
     await Promise.all(
       items.map(async (item) => {
-        const fileId = extractDriveFileId(item.drive_url);
+        const fileId = extractDriveFileId(item.drive_url || '');
         if (!fileId) return;
 
         try {
-          const res = await drive.files.get({
-            fileId,
-            fields: 'id, name, trashed',
-          });
-          if (res.data.trashed) {
-            deletedIds.push(item.id);
-          } else if (res.data.name) {
-            // Ambil nama file asli di Google Drive (tanpa lokasi/URL)
-            fileNames[item.id] = res.data.name;
-          }
-        } catch (err: unknown) {
-          const status =
-            (err as { code?: number; status?: number; response?: { status?: number } })?.code ||
-            (err as { status?: number })?.status ||
-            (err as { response?: { status?: number } })?.response?.status;
+          const metaRes = await fetch(
+            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
+              fileId
+            )}?fields=id,name,trashed&supportsAllDrives=true`,
+            {
+              headers: { Authorization: `Bearer ${accessToken}` },
+              cache: 'no-store',
+            }
+          );
 
-          if (status === 404) {
+          if (metaRes.status === 404) {
             deletedIds.push(item.id);
+            return;
           }
+
+          if (!metaRes.ok) {
+            return;
+          }
+
+          const meta = (await metaRes.json()) as {
+            id?: string;
+            name?: string;
+            trashed?: boolean;
+          };
+
+          if (meta.trashed) {
+            deletedIds.push(item.id);
+            return;
+          }
+
+          if (meta.name) {
+            fileNames[item.id] = meta.name;
+          }
+        } catch {
+          // Lewati item jika gangguan jaringan sesaat
         }
       })
     );
 
-    return NextResponse.json({ configured: true, deletedIds, fileNames });
+    return NextResponse.json({
+      configured: true,
+      deletedIds,
+      fileNames,
+    });
   } catch (err) {
-    console.error('Drive Sync Error:', err);
-    return NextResponse.json(
-      { configured: true, deletedIds: [], fileNames: {}, error: 'Gagal sinkronisasi dengan Google Drive.' },
-      { status: 500 }
-    );
+    const message = err instanceof Error ? err.message : 'Gagal menyinkronkan Google Drive';
+    return NextResponse.json({ error: message }, { status: 400 });
   }
 }

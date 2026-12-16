@@ -1280,6 +1280,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setActiveShareMenuId(null);
   };
 
+  const canModify = (photo: Photo) =>
+    profile.role === 'admin' || photo.uploaded_by === profile.id || photo.uploaded_by === null;
+
   const renderPhotoActionDock = (photo: Photo, compact = false) => {
     const emoteMap = photoEmoteCounts[photo.id] || {};
     const likeDisplay = getPhotoLikeCount(photo);
@@ -1290,8 +1293,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     const isEmoteOpen = activeEmotePickerId === photo.id;
     const isShareOpen = activeShareMenuId === photo.id;
     const selectedEmoteObj = EMOTE_OPTIONS.find((em) => em.key === userReact?.emoteKey);
-    const canModify = (photo: Photo) =>
-      profile.role === 'admin' || photo.uploaded_by === profile.id || photo.uploaded_by === null;
+    const editable = canModify(photo);
 
     return (
       <div
@@ -1686,7 +1688,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     return counts;
   }, [photos]);
 
-// 1. Pastikan handleAddAlbum langsung memperbarui state & database
   const handleAddAlbum = async (name: string) => {
     const clean = name.trim();
     if (!clean) return;
@@ -1714,7 +1715,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       }
       return next;
     });
-    showToast(`Album "${clean}" tersimpan & tersinkron!`);
+    showToast(`Album "${clean}" tersimpan & dibagikan!`);
   };
 
   const handleRenameAlbum = async (oldName: string, rawNewName: string) => {
@@ -1976,7 +1977,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     fetchPhotos(true);
 
     const channel = supabase
-      .channel('pixora-studio-realtime')
+      .channel('pixora-studio-realtime-live')
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'photos' },
@@ -1989,9 +1990,99 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           });
         }
       )
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'albums' }, () => {
-        fetchSharedAlbums();
-      })
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'photos' },
+        (payload) => {
+          const updatedPhoto = payload.new as Photo;
+          if (!updatedPhoto?.id) return;
+          setPhotos((prev) =>
+            prev.map((p) => (p.id === updatedPhoto.id ? { ...p, ...updatedPhoto } : p))
+          );
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'photos' },
+        (payload) => {
+          const deletedId = (payload.old as { id?: string })?.id;
+          if (!deletedId) {
+            fetchPhotos(false);
+            return;
+          }
+          setPhotos((prev) => prev.filter((p) => p.id !== deletedId));
+          setSelectedIds((prev) => {
+            if (!prev.has(deletedId)) return prev;
+            const next = new Set(prev);
+            next.delete(deletedId);
+            return next;
+          });
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'albums' },
+        (payload) => {
+          const newName = ((payload.new as { name?: string })?.name || '').trim();
+          if (!newName) return;
+          setAlbumList((prev) => {
+            if (prev.some((a) => a.toLowerCase() === newName.toLowerCase())) return prev;
+            const next = [...prev, newName];
+            try {
+              localStorage.setItem('pixora_albums_v3', JSON.stringify(next));
+            } catch {
+              // Abaikan
+            }
+            return next;
+          });
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'albums' },
+        (payload) => {
+          const oldName = ((payload.old as { name?: string })?.name || '').trim();
+          const newName = ((payload.new as { name?: string })?.name || '').trim();
+          if (!newName) {
+            fetchSharedAlbums();
+            return;
+          }
+          setAlbumList((prev) => {
+            const next = oldName
+              ? prev.map((a) => (a === oldName ? newName : a))
+              : prev.includes(newName)
+              ? prev
+              : [...prev, newName];
+            try {
+              localStorage.setItem('pixora_albums_v3', JSON.stringify(next));
+            } catch {
+              // Abaikan
+            }
+            return next;
+          });
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'albums' },
+        (payload) => {
+          const deletedName = ((payload.old as { name?: string })?.name || '').trim();
+          if (!deletedName) {
+            fetchSharedAlbums();
+            return;
+          }
+          setAlbumList((prev) => {
+            const next = prev.filter((a) => a.toLowerCase() !== deletedName.toLowerCase());
+            try {
+              localStorage.setItem('pixora_albums_v3', JSON.stringify(next));
+            } catch {
+              // Abaikan
+            }
+            return next;
+          });
+          setSelectedAlbum((curr) => (curr === deletedName ? 'Semua' : curr));
+        }
+      )
       .subscribe();
 
     return () => {
@@ -2118,8 +2209,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     }
     touchStartX.current = null;
   };
-
-  const canModify = (photo: Photo) => profile.role === 'admin' || photo.uploaded_by === profile.id;
 
   const resetAllFilters = () => {
     setQuickFilter('all');
@@ -2958,6 +3047,14 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       className={`w-full pl-8 pr-3 py-2 rounded-xl ${palette.bgMain} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
                     />
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => searchInputRef.current?.focus()}
+                    className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 border ${palette.border} transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
+                  >
+                    <Search className={`w-3.5 h-3.5 ${palette.text}`} />
+                    <span>Cari</span>
+                  </button>
                 </div>
 
                 <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2 shrink-0">

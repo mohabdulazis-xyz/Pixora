@@ -63,7 +63,7 @@ async function resolveGoogleDriveAuth(req: NextRequest): Promise<{
       };
     }
   } catch {
-    // Fallback jika /api/drive-token tidak dipanggil
+    // Fallback jika /api/drive-token tidak tersedia dari sisi server
   }
 
   return { accessToken: null, rootFolderId };
@@ -200,6 +200,9 @@ async function resolveImageBuffer(payload: Record<string, unknown>): Promise<{
   const imageUrl = (payload.imageUrl || payload.mediaUrl || payload.url) as string | undefined;
   if (typeof imageUrl === 'string' && imageUrl.trim()) {
     const headers: Record<string, string> = {};
+    if (process.env.WA_BRIDGE_MEDIA_TOKEN) {
+      headers.Authorization = `Bearer ${process.env.WA_BRIDGE_MEDIA_TOKEN}`;
+    }
     const res = await fetch(imageUrl.trim(), { headers });
     if (!res.ok) {
       throw new Error(`Gagal mengunduh media WhatsApp (${res.status})`);
@@ -294,6 +297,13 @@ export async function POST(req: NextRequest) {
       .getPublicUrl(storagePath);
 
     const defaultOwnerId = process.env.WA_BRIDGE_DEFAULT_USER_ID || null;
+
+    if (contactName && contactName.toLowerCase() !== 'umum' && contactName.toLowerCase() !== 'publik') {
+      await supabaseAdmin
+        .from('albums')
+        .upsert({ name: contactName, created_by: defaultOwnerId }, { onConflict: 'name' })
+        .catch(() => {});
+    }
 
     const { data: insertedPhoto, error: dbError } = await supabaseAdmin
       .from('photos')
