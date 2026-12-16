@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useMemo, useRef } from 'react';
+import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { supabase, Photo, Profile } from '@/lib/supabase';
 import {
   Plus, ShieldCheck, LogOut, Sun, Moon,
@@ -1029,9 +1029,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   const palette = THEME_PALETTES[paletteKey];
 
-  const neutralBtnClass = `flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold ${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 border ${palette.border} transition cursor-pointer`;
+  const neutralBtnClass = `flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold ${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 border ${palette.border} transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`;
 
-  const neutralHeaderBtnClass = `rounded-xl border ${palette.border} ${palette.bgCard} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer`;
+  const neutralHeaderBtnClass = `rounded-xl border ${palette.border} ${palette.bgCard} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`;
 
   const isAnyPopupOpen = showModal || showSettings || showAddAlbumModal || carouselIndex !== null;
 
@@ -1633,11 +1633,33 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     }
   }, []);
 
-  const persistAlbums = (next: string[]) => {
+  const persistAlbums = useCallback((next: string[]) => {
     const cleaned = next.filter((a: string) => a.toLowerCase() !== 'umum' && a.toLowerCase() !== 'publik');
     setAlbumList(cleaned);
-    localStorage.setItem('pixora_albums_v3', JSON.stringify(cleaned));
-  };
+    try {
+      localStorage.setItem('pixora_albums_v3', JSON.stringify(cleaned));
+    } catch {
+      // Abaikan jika storage penuh
+    }
+  }, []);
+
+  const fetchSharedAlbums = useCallback(async () => {
+    try {
+      const { data, error } = await supabase
+        .from('albums')
+        .select('name')
+        .order('created_at', { ascending: true });
+
+      if (!error && Array.isArray(data)) {
+        const dbNames = data
+          .map((row: { name?: string | null }) => (row.name || '').trim())
+          .filter((n) => Boolean(n) && n.toLowerCase() !== 'umum' && n.toLowerCase() !== 'publik');
+        persistAlbums(dbNames);
+      }
+    } catch {
+      // Tetap pakai daftar lokal jika tabel albums belum tersedia
+    }
+  }, [persistAlbums]);
 
   const allAlbums = useMemo(() => {
     const fromPhotos = photos
@@ -1663,7 +1685,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     return counts;
   }, [photos]);
 
-  const handleAddAlbum = (name: string) => {
+  const handleAddAlbum = async (name: string) => {
     const clean = name.trim();
     if (!clean) return;
     if (allAlbums.some((a) => a.toLowerCase() === clean.toLowerCase())) {
@@ -1672,7 +1694,16 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     }
     const next = [...allAlbums, clean];
     persistAlbums(next);
-    showToast(`Album "${clean}" berhasil dibuat!`);
+
+    try {
+      await supabase
+        .from('albums')
+        .upsert({ name: clean, created_by: profile.id }, { onConflict: 'name' });
+    } catch {
+      // Tetap tersimpan di state & localStorage
+    }
+
+    showToast(`Album "${clean}" berhasil dibuat dan dibagikan!`);
   };
 
   const handleRenameAlbum = async (oldName: string, rawNewName: string) => {
@@ -1700,6 +1731,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         return;
       }
       setPhotos((prev) => prev.map((p) => (p.category === oldName ? { ...p, category: newName } : p)));
+    }
+
+    try {
+      await supabase.from('albums').update({ name: newName }).eq('name', oldName);
+    } catch {
+      // Abaikan jika tabel albums belum ada
     }
 
     const next = allAlbums.map((a) => (a === oldName ? newName : a));
@@ -1752,6 +1789,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       setPhotos((prev) => prev.filter((p) => p.category !== albumName));
     } else {
       await deleteAlbumFolderFromGoogleDrive(albumName);
+    }
+
+    try {
+      await supabase.from('albums').delete().eq('name', albumName);
+    } catch {
+      // Abaikan jika tabel albums belum ada
     }
 
     const next = allAlbums.filter((a) => a !== albumName);
@@ -1841,7 +1884,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     );
   };
 
-  const syncDeletedDrivePhotos = async (currentPhotos: Photo[], showFeedback = false) => {
+  const syncDeletedDrivePhotos = useCallback(async (currentPhotos: Photo[], showFeedback = false) => {
     const driveItems = currentPhotos
       .filter((p) => Boolean(p.drive_url))
       .map((p) => ({ id: p.id, drive_url: p.drive_url as string }));
@@ -1894,10 +1937,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       if (showFeedback) showToast('Gagal mengecek sinkronisasi Google Drive.');
     }
     setSyncingDrive(false);
-  };
+  }, []);
 
-  const fetchPhotos = async (runDriveSync = false) => {
+  const fetchPhotos = useCallback(async (runDriveSync = false) => {
     setLoading(true);
+    await fetchSharedAlbums();
+
     const { data, error } = await supabase
       .from('photos')
       .select('*')
@@ -1914,11 +1959,25 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       return;
     }
     setLoading(false);
-  };
+  }, [fetchSharedAlbums, syncDeletedDrivePhotos]);
 
   useEffect(() => {
     fetchPhotos(true);
-  }, []);
+
+    const channel = supabase
+      .channel('pixora-studio-realtime')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'photos' }, () => {
+        fetchPhotos(false);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'albums' }, () => {
+        fetchSharedAlbums();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [fetchPhotos, fetchSharedAlbums]);
 
   useEffect(() => {
     const handleVisibility = () => {
@@ -1931,7 +1990,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     };
     document.addEventListener('visibilitychange', handleVisibility);
     return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, []);
+  }, [syncDeletedDrivePhotos]);
 
   const uniqueLocations = useMemo(() => {
     return [...new Set(photos.map((p) => p.location).filter(Boolean))].sort();
@@ -2184,6 +2243,18 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     const locationVal = form.location.trim() || 'Indonesia';
     const coordsVal = form.coords.trim() || '-6.3854° S, 106.8682° E';
     const albumVal = form.category.trim() || allAlbums[0] || 'Album';
+
+    if (albumVal && !allAlbums.some((a) => a.toLowerCase() === albumVal.toLowerCase())) {
+      const next = [...allAlbums, albumVal];
+      persistAlbums(next);
+      try {
+        await supabase
+          .from('albums')
+          .upsert({ name: albumVal, created_by: profile.id }, { onConflict: 'name' });
+      } catch {
+        // Abaikan jika tabel albums belum ada
+      }
+    }
 
     if (editingPhoto) {
       const cleanFileBase = form.camera.trim() || getPhotoFileName(editingPhoto, driveFileNames);
@@ -2481,7 +2552,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   return (
     <div className={darkMode ? 'dark' : ''}>
       <div
-        className={`min-h-[100dvh] lg:h-[100dvh] lg:overflow-hidden flex flex-col ${palette.bgMain} ${palette.textPrimary} ${
+        className={`min-h-[100dvh] lg:h-[100dvh] lg:overflow-hidden flex flex-col ${palette.bgMain} ${palette.textPrimary} [-webkit-text-size-adjust:100%] ${
           isAnyPopupOpen ? 'overflow-hidden h-[100dvh]' : ''
         }`}
       >
@@ -2536,7 +2607,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <button
                 onClick={() => setShowSettings(true)}
                 title="Pengaturan Pixora"
-                className={`hidden lg:flex p-2.5 rounded-xl border transition cursor-pointer ${
+                className={`hidden lg:flex p-2.5 rounded-xl border transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                   showSettings
                     ? `${palette.bg} text-white border-transparent`
                     : `${palette.border} ${palette.bgCard} ${palette.text} hover:opacity-90`
@@ -2586,7 +2657,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       setSelectedMonth(key === 'month' ? currentYM : null);
                       setShowMobileCalendar(false);
                     }}
-                    className={`py-1.5 rounded-xl text-[11px] font-semibold transition cursor-pointer ${
+                    className={`py-1.5 rounded-xl text-[11px] font-semibold transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                       quickFilter === key
                         ? `${palette.bg} text-white shadow-sm`
                         : `${palette.textSecondary} hover:opacity-85`
@@ -2628,7 +2699,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       if (calMonth === 0) { setCalMonth(11); setCalYear(calYear - 1); }
                       else setCalMonth(calMonth - 1);
                     }}
-                    className={`p-1.5 rounded-xl ${palette.text} hover:opacity-80 transition cursor-pointer`}
+                    className={`p-1.5 rounded-xl ${palette.text} hover:opacity-80 transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`}
                   >
                     <ChevronLeft className="w-4 h-4" />
                   </button>
@@ -2637,7 +2708,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       if (calMonth === 11) { setCalMonth(0); setCalYear(calYear + 1); }
                       else setCalMonth(calMonth + 1);
                     }}
-                    className={`p-1.5 rounded-xl ${palette.text} hover:opacity-80 transition cursor-pointer`}
+                    className={`p-1.5 rounded-xl ${palette.text} hover:opacity-80 transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`}
                   >
                     <ChevronRight className="w-4 h-4" />
                   </button>
@@ -2668,7 +2739,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         const pid = e.dataTransfer.getData('text/plain');
                         if (pid) handleDropToDate(pid, dateStr);
                       }}
-                      className={`group relative aspect-square rounded-2xl overflow-hidden flex flex-col items-center justify-center text-xs font-mono transition-transform duration-200 cursor-pointer ${
+                      className={`group relative aspect-square rounded-2xl overflow-hidden flex flex-col items-center justify-center text-xs font-mono transition-transform duration-200 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                         isSelected
                           ? `${dayPhotos.length === 0 ? `${palette.bg} text-white` : ''} ring-2 ${palette.ring} scale-105 shadow-md z-10 font-bold`
                           : isToday
@@ -2760,7 +2831,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         if (isSel) { setQuickFilter('all'); setSelectedMonth(null); }
                         else { setQuickFilter('month'); setSelectedMonth(ym); setSelectedDate(null); setShowMobileCalendar(false); }
                       }}
-                      className={`py-2 rounded-xl text-center border text-[10px] transition cursor-pointer ${
+                      className={`py-2 rounded-xl text-center border text-[10px] transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                         isSel
                           ? `${palette.bg} text-white border-transparent shadow-sm scale-105`
                           : count >= 1
@@ -2840,7 +2911,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       <button
                         key={mode}
                         onClick={() => setViewMode(mode)}
-                        className={`flex-1 sm:flex-initial flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold transition cursor-pointer ${
+                        className={`flex-1 sm:flex-initial flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                           active
                             ? `${palette.bg} text-white shadow-sm`
                             : `${palette.textSecondary} hover:opacity-85`
@@ -2870,7 +2941,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   <button
                     type="button"
                     onClick={() => searchInputRef.current?.focus()}
-                    className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 border ${palette.border} transition cursor-pointer shrink-0`}
+                    className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 border ${palette.border} transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
                   >
                     <Search className={`w-3.5 h-3.5 ${palette.text}`} />
                     <span>Cari</span>
@@ -2892,7 +2963,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   <button
                     type="button"
                     onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
-                    className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold ${palette.bgMain} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0`}
+                    className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold ${palette.bgMain} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
                   >
                     <ArrowDownUp className={`w-3.5 h-3.5 ${palette.text}`} />
                     <span>{sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}</span>
@@ -2902,7 +2973,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     type="button"
                     onClick={() => { setQuickAlbumName(''); setShowAddAlbumModal(true); }}
                     title="Tambah Album Baru"
-                    className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 border ${palette.border} transition cursor-pointer shrink-0`}
+                    className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 border ${palette.border} transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
                   >
                     <FolderPlus className={`w-3.5 h-3.5 ${palette.text}`} />
                     <span>Tambah Album</span>
@@ -2916,7 +2987,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     <button
                       key={alb}
                       onClick={() => setSelectedAlbum(alb)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                         selectedAlbum === alb
                           ? `${palette.bg} text-white shadow-sm`
                           : `${palette.bgSoft} ${palette.textSecondary} hover:opacity-85`
@@ -2931,7 +3002,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   <button
                     onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
                     title="Pilih Foto (1 atau Massal)"
-                    className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                    className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                       selectionMode
                         ? `${palette.bg} text-white border-transparent shadow-sm`
                         : `${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 ${palette.border}`
@@ -2956,7 +3027,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
             {/* AREA SCROLL KHUSUS FOTO GALERI */}
             <div
-              className={`flex-1 pr-0 sm:pr-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-12 min-h-0 overscroll-contain transform-gpu ${
+              className={`flex-1 pr-0 sm:pr-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-12 min-h-0 overscroll-contain transform-gpu [-webkit-overflow-scrolling:touch] ${
                 isAnyPopupOpen ? 'overflow-hidden' : 'lg:overflow-y-auto'
               }`}
             >
@@ -3132,7 +3203,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                                     setCarouselIndex(filteredPhotos.findIndex((p) => p.id === photo.id));
                                   }
                                 }}
-                                className={`group ${palette.bgCard} rounded-2xl sm:rounded-3xl border overflow-hidden flex flex-col md:flex-row cursor-pointer shadow-xs hover:shadow-xl transition-all duration-200 ${
+                                className={`group ${palette.bgCard} rounded-2xl sm:rounded-3xl border overflow-hidden flex flex-col md:flex-row cursor-pointer shadow-xs hover:shadow-xl transition-all duration-200 touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                                   isSelected ? `ring-2 ${palette.ring} border-transparent` : palette.border
                                 }`}
                               >
@@ -3284,7 +3355,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                           <button
                             type="button"
                             onClick={() => toggleAlbumCollapse(albumName)}
-                            className="flex items-center gap-3 min-w-0 text-left flex-1 cursor-pointer"
+                            className="flex items-center gap-3 min-w-0 text-left flex-1 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]"
                           >
                             <ChevronDown
                               className={`w-4 h-4 ${palette.text} shrink-0 transition-transform duration-200 ${
@@ -3365,13 +3436,13 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </section>
         </main>
 
-        {/* BOTTOM NAVIGATION BAR KHUSUS MOBILE (DIPERTAHANKAN SESUAI PERMINTAAN) */}
+        {/* BOTTOM NAVIGATION BAR KHUSUS MOBILE (SERAGAM iOS & ANDROID) */}
         {selectedIds.size === 0 && !isAnyPopupOpen && (
-          <nav className="lg:hidden fixed bottom-3 left-3 right-3 z-30 pb-[env(safe-area-inset-bottom)] pointer-events-none">
-            <div className="pointer-events-auto max-w-md mx-auto px-2 py-1.5 rounded-full bg-zinc-900/75 dark:bg-zinc-900/80 backdrop-blur-2xl border border-white/15 shadow-2xl grid grid-cols-5 items-center text-white">
+          <nav className="lg:hidden fixed bottom-1.5 left-3 right-3 z-30 pb-[max(0.25rem,env(safe-area-inset-bottom))] pointer-events-none">
+            <div className="pointer-events-auto max-w-md mx-auto px-2 py-1.5 rounded-full bg-zinc-900/75 dark:bg-zinc-900/80 backdrop-blur-2xl border border-white/15 shadow-2xl grid grid-cols-5 items-center text-white [-webkit-tap-highlight-color:transparent]">
               <button
                 onClick={() => { setShowMobileCalendar(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
-                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-full text-[10px] font-semibold cursor-pointer transition ${
+                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-full text-[10px] font-semibold cursor-pointer touch-manipulation transition ${
                   !showMobileCalendar ? 'bg-white/15 text-white' : 'text-zinc-300 hover:text-white'
                 }`}
               >
@@ -3384,7 +3455,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   setShowMobileCalendar(!showMobileCalendar);
                   if (!showMobileCalendar) window.scrollTo({ top: 0, behavior: 'smooth' });
                 }}
-                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-full text-[10px] font-semibold cursor-pointer transition ${
+                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-full text-[10px] font-semibold cursor-pointer touch-manipulation transition ${
                   showMobileCalendar ? 'bg-white/15 text-white' : 'text-zinc-300 hover:text-white'
                 }`}
               >
@@ -3395,7 +3466,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <button
                 onClick={() => openModal(null)}
                 aria-label="Upload Momen Baru"
-                className="flex flex-col items-center justify-center cursor-pointer"
+                className="flex flex-col items-center justify-center cursor-pointer touch-manipulation"
               >
                 <span className={`w-11 h-11 rounded-full ${palette.bg} text-white shadow-lg flex items-center justify-center ring-2 ring-white/25 transition active:scale-95`}>
                   <Plus className="w-5 h-5 text-white" />
@@ -3408,7 +3479,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   window.scrollTo({ top: 0, behavior: 'smooth' });
                   setTimeout(() => searchInputRef.current?.focus(), 200);
                 }}
-                className="flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-full text-[10px] font-semibold text-zinc-300 hover:text-white cursor-pointer transition"
+                className="flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-full text-[10px] font-semibold text-zinc-300 hover:text-white cursor-pointer touch-manipulation transition"
               >
                 <Search className={`w-4 h-4 ${palette.text}`} />
                 <span>Cari</span>
@@ -3416,7 +3487,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
               <button
                 onClick={() => setShowSettings(true)}
-                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-full text-[10px] font-semibold cursor-pointer transition ${
+                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-full text-[10px] font-semibold cursor-pointer touch-manipulation transition ${
                   showSettings ? 'bg-white/15 text-white' : 'text-zinc-300 hover:text-white'
                 }`}
               >
@@ -3445,11 +3516,11 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               </div>
 
               <form
-                onSubmit={(e) => {
+                onSubmit={async (e) => {
                   e.preventDefault();
                   const clean = quickAlbumName.trim();
                   if (!clean) return;
-                  handleAddAlbum(clean);
+                  await handleAddAlbum(clean);
                   setSelectedAlbum(clean);
                   setQuickAlbumName('');
                   setShowAddAlbumModal(false);
@@ -3518,7 +3589,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       <button
                         key={tabKey}
                         onClick={() => setSettingsTab(tabKey)}
-                        className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition cursor-pointer ${
+                        className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                           active ? `${palette.bg} text-white shadow-sm` : `${palette.textSecondary} hover:opacity-85`
                         }`}
                       >
@@ -3545,7 +3616,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                             key={key}
                             type="button"
                             onClick={() => changePalette(key)}
-                            className={`flex items-center justify-between gap-3 p-3.5 rounded-2xl border text-left transition cursor-pointer ${
+                            className={`flex items-center justify-between gap-3 p-3.5 rounded-2xl border text-left transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                               active
                                 ? `${spec.bg} text-white border-transparent shadow-sm`
                                 : `${palette.bgMain} ${palette.border} ${palette.textPrimary} hover:opacity-90`
@@ -3612,10 +3683,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 {settingsTab === 'albums' && (
                   <div className="space-y-4">
                     <form
-                      onSubmit={(e) => {
+                      onSubmit={async (e) => {
                         e.preventDefault();
                         if (newAlbumInput.trim()) {
-                          handleAddAlbum(newAlbumInput);
+                          await handleAddAlbum(newAlbumInput);
                           setNewAlbumInput('');
                         }
                       }}
@@ -3869,7 +3940,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       <button
                         type="button"
                         onClick={handleSelectAllUploadFiles}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                           allUploadSelected && filesToUpload.length > 0
                             ? `${palette.bg} text-white border-transparent shadow-sm`
                             : `${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 ${palette.border}`
@@ -4075,7 +4146,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {/* CAROUSEL VIEW + ACTION DOCK (AMAN DARI STATUS BAR & UKURAN PAS DI HP) */}
+        {/* CAROUSEL VIEW + ACTION DOCK */}
         {activeCarouselPhoto && carouselIndex !== null && (
           <div className="fixed inset-0 z-[70] bg-black/95 backdrop-blur-2xl flex flex-col h-[100dvh] w-full overflow-hidden animate-modal select-none">
             <div className="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 border-b border-white/10">
@@ -4212,7 +4283,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                             setCarouselIndex((carouselIndex + 1) % filteredPhotos.length);
                             setCarouselZoom(1);
                           }}
-                          className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/60 hover:bg-black/85 border border-white/15 items-center justify-center transition cursor-pointer z-20"
+                          className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/60 hover:bg-black/85 border border-white/15 flex items-center justify-center transition cursor-pointer z-20"
                         >
                           <ChevronRight className={`w-5 h-5 ${palette.text}`} />
                         </button>
@@ -4387,7 +4458,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               )}
             </div>
 
-            {/* Bottom Carousel Dock: Tone di Tengah Tanpa Border & Aman di HP */}
             <div className="shrink-0 px-3 sm:px-6 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
               <div className="flex items-center justify-center max-w-4xl mx-auto">
                 <div className="inline-flex items-center justify-center gap-2.5 sm:gap-3 py-0.5 flex-wrap">
@@ -4476,7 +4546,7 @@ function PhotoCard({
       draggable
       onDragStart={(e) => e.dataTransfer.setData('text/plain', photo.id)}
       onClick={onOpen}
-      className={`group ${palette.bgCard} rounded-2xl sm:rounded-3xl border overflow-hidden shadow-xs hover:shadow-xl hover:-translate-y-0.5 transition-[transform,box-shadow] duration-200 cursor-pointer flex flex-col ${
+      className={`group ${palette.bgCard} rounded-2xl sm:rounded-3xl border overflow-hidden shadow-xs hover:shadow-xl hover:-translate-y-0.5 transition-[transform,box-shadow] duration-200 cursor-pointer flex flex-col touch-manipulation [-webkit-tap-highlight-color:transparent] ${
         isSelected ? `ring-2 ${palette.ring} border-transparent` : palette.border
       }`}
     >
