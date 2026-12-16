@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-export const runtime = 'nodejs';
-
 interface DriveSyncItem {
   id: string;
   drive_url: string;

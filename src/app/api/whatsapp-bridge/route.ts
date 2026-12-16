@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 
-export const runtime = 'nodejs';
-
 function getSupabaseAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -299,10 +297,13 @@ export async function POST(req: NextRequest) {
     const defaultOwnerId = process.env.WA_BRIDGE_DEFAULT_USER_ID || null;
 
     if (contactName && contactName.toLowerCase() !== 'umum' && contactName.toLowerCase() !== 'publik') {
-      await supabaseAdmin
-        .from('albums')
-        .upsert({ name: contactName, created_by: defaultOwnerId }, { onConflict: 'name' })
-        .catch(() => {});
+      try {
+        await supabaseAdmin
+          .from('albums')
+          .upsert({ name: contactName, created_by: defaultOwnerId }, { onConflict: 'name' });
+      } catch {
+        // Abaikan jika tabel albums belum ada atau gagal upsert
+      }
     }
 
     const { data: insertedPhoto, error: dbError } = await supabaseAdmin
