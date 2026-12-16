@@ -2939,14 +2939,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       className={`w-full pl-8 pr-3 py-2 rounded-xl ${palette.bgMain} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
                     />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => searchInputRef.current?.focus()}
-                    className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 border ${palette.border} transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
-                  >
-                    <Search className={`w-3.5 h-3.5 ${palette.text}`} />
-                    <span>Cari</span>
-                  </button>
                 </div>
 
                 <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2 shrink-0">
