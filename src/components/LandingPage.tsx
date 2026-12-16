@@ -4,7 +4,7 @@ import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { supabase, Photo } from '@/lib/supabase';
 import {
   Calendar, UploadCloud, ShieldCheck, Sparkles,
-  MapPin, ArrowRight, Layers, Sliders, CheckCircle2,
+  MapPin, Layers, Sliders, CheckCircle2,
   X, Sun, Moon, ZoomIn, User, Star, Camera, Folder, FileImage,
   UserPlus, LogIn
 } from 'lucide-react';
@@ -195,7 +195,10 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
   const theme = ACCENTS[accent];
 
   const neutralBtnClass =
-    'bg-white/90 dark:bg-zinc-900/85 backdrop-blur-md border border-zinc-200/90 dark:border-zinc-800 text-zinc-800 dark:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-all duration-200 cursor-pointer';
+    'bg-white/65 dark:bg-zinc-900/45 backdrop-blur-xl border border-black/10 dark:border-white/15 text-zinc-800 dark:text-zinc-100 hover:bg-white/85 dark:hover:bg-zinc-900/65 transition-all duration-200 cursor-pointer';
+
+  const glassCardClass =
+    'bg-white/65 dark:bg-zinc-900/45 backdrop-blur-xl border border-black/10 dark:border-white/15';
 
   useEffect(() => {
     const savedAccent = localStorage.getItem('pixora_accent') as AccentKey | null;
@@ -561,7 +564,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 />
               );
             })}
-            <div className="absolute inset-0 bg-gradient-to-b from-[#FAF9F6]/88 via-[#FAF9F6]/68 to-[#FAF9F6]/96 dark:from-[#09090B]/85 dark:via-[#09090B]/60 dark:to-[#09090B]/96" />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#FAF9F6]/75 via-[#FAF9F6]/62 to-[#FAF9F6]/94 dark:from-[#09090B]/75 dark:via-[#09090B]/58 dark:to-[#09090B]/94" />
           </div>
         ) : (
           <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
@@ -569,8 +572,8 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
           </div>
         )}
 
-        {/* NAVBAR FIXED + SAFE AREA */}
-        <header className="fixed top-0 left-0 right-0 z-50 w-full bg-[#FAF9F6]/85 dark:bg-[#09090B]/85 backdrop-blur-xl border-b border-zinc-200/75 dark:border-zinc-800/80 pt-[env(safe-area-inset-top)]">
+        {/* NAVBAR GLASS TRANSPARAN + SAFE AREA */}
+        <header className="fixed top-0 left-0 right-0 z-50 w-full bg-white/55 dark:bg-zinc-950/45 backdrop-blur-xl border-b border-zinc-200/75 dark:border-zinc-800/80 pt-[env(safe-area-inset-top)]">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
             <a href="#home" className="flex items-center gap-2.5 sm:gap-3 min-w-0">
               <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden shadow-md shrink-0 ring-1 ring-black/5 dark:ring-white/10">
@@ -643,7 +646,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
             {/* BENTO SHOWCASE: KALENDER + THUMBNAIL KIRI & KANAN */}
             <div className="animate-fade-up animate-delay-3 mt-8 sm:mt-12 lg:mt-14 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
-              <div className="order-2 lg:order-1 lg:col-span-4 rounded-2xl sm:rounded-3xl bg-white/90 dark:bg-[#101013]/85 backdrop-blur-xl border border-zinc-200/80 dark:border-zinc-800/90 p-4 sm:p-6 flex flex-col justify-between shadow-xl">
+              <div className={`order-2 lg:order-1 lg:col-span-4 rounded-2xl sm:rounded-3xl ${glassCardClass} p-4 sm:p-6 flex flex-col justify-between shadow-xl`}>
                 <div>
                   <div className="flex items-center justify-between mb-3.5 sm:mb-4">
                     <div>
@@ -702,7 +705,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                     {renderShowcaseCard(rightThumb)}
                   </>
                 ) : (
-                  <div className="sm:col-span-2 rounded-2xl sm:rounded-3xl bg-white/90 dark:bg-[#101013]/85 backdrop-blur-xl border border-zinc-200/80 dark:border-zinc-800 p-8 sm:p-12 flex flex-col items-center justify-center text-center shadow-xl min-h-[260px] sm:min-h-[360px]">
+                  <div className={`sm:col-span-2 rounded-2xl sm:rounded-3xl ${glassCardClass} p-8 sm:p-12 flex flex-col items-center justify-center text-center shadow-xl min-h-[260px] sm:min-h-[360px]`}>
                     <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-zinc-100 dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 flex items-center justify-center mb-3.5">
                       <Camera className={`w-6 h-6 sm:w-7 sm:h-7 ${theme.text}`} />
                     </div>
@@ -717,7 +720,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               </div>
             </div>
 
-            {/* POLAROID SCRAPBOOK: 4 FRAME UNTUK FOTO TAG FAVORIT (#sorotan) */}
+            {/* POLAROID SCRAPBOOK: 4 FRAME UNTUK FOTO TAG FAVORIT (#sorotan) TANPA TANDA TAG */}
             {polaroidFourFrames.length > 0 && (
               <div id="sorotan" className="mt-14 sm:mt-24 lg:mt-28 scroll-mt-20 sm:scroll-mt-24">
                 <div className="mb-5 sm:mb-8">
@@ -743,7 +746,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                           setPreviewZoom(1);
                           setPreviewPhoto(photo);
                         }}
-                        className={`group snap-center shrink-0 w-[72vw] max-w-[270px] sm:w-auto sm:max-w-none relative bg-white dark:bg-[#16161A] p-3 sm:p-3.5 pb-5 sm:pb-6 rounded-2xl shadow-lg border border-zinc-200/90 dark:border-zinc-800 cursor-pointer flex flex-col justify-between ${tiltClass} hover:rotate-0 hover:scale-[1.02] hover:-translate-y-1 hover:z-20 transition-all duration-300`}
+                        className={`group snap-center shrink-0 w-[72vw] max-w-[270px] sm:w-auto sm:max-w-none relative ${glassCardClass} p-3 sm:p-3.5 pb-5 sm:pb-6 rounded-2xl shadow-lg cursor-pointer flex flex-col justify-between ${tiltClass} hover:rotate-0 hover:scale-[1.02] hover:-translate-y-1 hover:z-20 transition-all duration-300`}
                       >
                         <span
                           aria-hidden="true"
@@ -758,11 +761,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                             decoding="async"
                             className={`w-full h-full object-cover object-[50%_22%] tone-${photo.tone} group-hover:scale-105 transition-transform duration-500`}
                           />
-                          {photo.favorite && (
-                            <Star
-                              className={`absolute top-2.5 right-2.5 w-4 h-4 fill-current ${theme.text} drop-shadow`}
-                            />
-                          )}
                         </div>
 
                         <div className="pt-3.5 sm:pt-4 text-center space-y-1">
@@ -796,7 +794,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className="relative max-w-4xl w-full bg-white dark:bg-[#101013] rounded-2xl sm:rounded-3xl border border-zinc-200/80 dark:border-zinc-800 overflow-hidden shadow-2xl max-h-[92dvh] flex flex-col animate-fade-up"
+              className="relative max-w-4xl w-full bg-white/95 dark:bg-[#101013]/95 backdrop-blur-xl rounded-2xl sm:rounded-3xl border border-zinc-200/80 dark:border-zinc-800 overflow-hidden shadow-2xl max-h-[92dvh] flex flex-col animate-fade-up"
             >
               <div className="flex items-center justify-between px-4 sm:px-5 py-3 border-b border-zinc-200 dark:border-zinc-800 shrink-0">
                 <button
@@ -856,7 +854,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         {/* FITUR UTAMA */}
         <section
           id="fitur"
-          className="relative z-10 scroll-mt-14 sm:scroll-mt-16 py-12 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-[#FAF9F6] dark:bg-[#09090B]"
+          className="relative z-10 scroll-mt-14 sm:scroll-mt-16 py-12 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-[#FAF9F6]/85 dark:bg-[#09090B]/85 backdrop-blur-xl"
         >
           <div className="max-w-7xl mx-auto">
             <div className="max-w-2xl mb-7 sm:mb-10 lg:mb-12">
@@ -894,17 +892,17 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   desc: 'Tidak semua orang bisa masuk. Pendaftar baru otomatis masuk ruang tunggu sampai disetujui langsung oleh Admin.'
                 },
                 {
-                  icon: Sun,
+                  icon: Sparkles,
                   title: 'Tema Gelap/Terang & Aksen Warna',
                   desc: 'Sesuaikan suasana galeri dengan mode terang atau gelap serta 4 pilihan aksen warna yang sinkron di seluruh halaman.'
                 }
               ].map((item) => (
                 <div
                   key={item.title}
-                  className="rounded-2xl sm:rounded-3xl bg-white dark:bg-[#101013] border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-6 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between"
+                  className={`rounded-2xl sm:rounded-3xl ${glassCardClass} p-5 sm:p-6 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between`}
                 >
                   <div>
-                    <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-zinc-100 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 ${theme.text} flex items-center justify-center mb-3.5 sm:mb-4`}>
+                    <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl bg-zinc-100/80 dark:bg-zinc-900/80 border border-zinc-200 dark:border-zinc-800 ${theme.text} flex items-center justify-center mb-3.5 sm:mb-4`}>
                       <item.icon className="w-5 h-5" />
                     </div>
                     <h3 className="font-bold text-base sm:text-lg text-zinc-900 dark:text-white">{item.title}</h3>
@@ -919,7 +917,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         {/* CARA KERJA */}
         <section
           id="cara-kerja"
-          className="relative z-10 scroll-mt-14 sm:scroll-mt-16 py-12 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#0D0D10]"
+          className="relative z-10 scroll-mt-14 sm:scroll-mt-16 py-12 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-white/75 dark:bg-[#0D0D10]/75 backdrop-blur-xl"
         >
           <div className="max-w-7xl mx-auto">
             <div className="text-center max-w-xl mx-auto mb-7 sm:mb-10 lg:mb-12">
@@ -949,7 +947,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               ].map((s) => (
                 <div
                   key={s.step}
-                  className="rounded-2xl sm:rounded-3xl bg-[#FAF9F6] dark:bg-[#101013] border border-zinc-200/90 dark:border-zinc-800 p-5 sm:p-6 lg:p-7 shadow-xs hover:-translate-y-1 transition-all duration-300"
+                  className={`rounded-2xl sm:rounded-3xl ${glassCardClass} p-5 sm:p-6 lg:p-7 shadow-xs hover:-translate-y-1 transition-all duration-300`}
                 >
                   <div className="flex items-center justify-between mb-3.5 sm:mb-4">
                     <span className={`font-mono text-xs font-bold px-3 py-1 rounded-xl ${theme.softBg} ${theme.text} border ${theme.border}`}>
@@ -967,9 +965,9 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         {/* PRIVASI & CTA AKHIR */}
         <section
           id="privasi"
-          className="relative z-10 scroll-mt-14 sm:scroll-mt-16 py-12 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-[#FAF9F6] dark:bg-[#09090B]"
+          className="relative z-10 scroll-mt-14 sm:scroll-mt-16 py-12 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-[#FAF9F6]/85 dark:bg-[#09090B]/85 backdrop-blur-xl"
         >
-          <div className="max-w-5xl mx-auto rounded-2xl sm:rounded-3xl bg-white dark:bg-[#101013] border border-zinc-200/90 dark:border-zinc-800 p-6 sm:p-10 lg:p-14 text-center shadow-xl">
+          <div className={`max-w-5xl mx-auto rounded-2xl sm:rounded-3xl ${glassCardClass} p-6 sm:p-10 lg:p-14 text-center shadow-xl`}>
             <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full ${theme.softBg} ${theme.text} border ${theme.border} text-xs font-semibold mb-3.5 sm:mb-4`}>
               <CheckCircle2 className={`w-3.5 h-3.5 ${theme.text}`} /> Keamanan Tingkat Database (RLS)
             </div>
@@ -982,14 +980,14 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
             <div className="mt-6 sm:mt-7 grid grid-cols-2 sm:inline-flex items-center justify-center gap-2.5 sm:gap-3 w-full max-w-sm sm:max-w-none mx-auto">
               <button
                 onClick={() => onOpenAuth('register')}
-                className="w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl bg-zinc-100 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-xs sm:text-sm font-semibold hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
+                className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 shadow-sm ${neutralBtnClass}`}
               >
                 <UserPlus className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${theme.text}`} />
                 <span>Ajukan Akses</span>
               </button>
               <button
                 onClick={() => onOpenAuth('login')}
-                className="w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl bg-zinc-100 dark:bg-[#09090B] border border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-800 text-xs sm:text-sm font-semibold hover:-translate-y-0.5 transition-all duration-200 cursor-pointer"
+                className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 shadow-sm ${neutralBtnClass}`}
               >
                 <LogIn className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${theme.text}`} />
                 <span>Masuk ke Akun</span>
@@ -999,7 +997,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         </section>
 
         {/* FOOTER */}
-        <footer className="relative z-10 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-[#FAF9F6] dark:bg-[#09090B] pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:py-8 px-4 sm:px-6 lg:px-8">
+        <footer className="relative z-10 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-[#FAF9F6]/85 dark:bg-[#09090B]/85 backdrop-blur-xl pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:py-8 px-4 sm:px-6 lg:px-8">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500">
             <div className="flex items-center gap-2.5">
               <img src="/icon.jpg" alt="Pixora" className="w-5 h-5 rounded-md object-cover" />
