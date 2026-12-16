@@ -195,8 +195,8 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
   const theme = ACCENTS[accent];
 
   const neutralBtnClass = darkMode
-    ? 'bg-zinc-900/55 backdrop-blur-xl border border-white/15 text-zinc-100 hover:bg-zinc-900/75 transition-all duration-200 cursor-pointer'
-    : 'bg-white/70 backdrop-blur-xl border border-zinc-200/90 text-zinc-800 hover:bg-white/90 transition-all duration-200 cursor-pointer';
+    ? 'bg-zinc-900/55 backdrop-blur-xl border border-white/15 text-zinc-100 hover:bg-zinc-900/75 transition-all duration-200 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]'
+    : 'bg-white/70 backdrop-blur-xl border border-zinc-200/90 text-zinc-800 hover:bg-white/90 transition-all duration-200 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]';
 
   const glassCardClass = darkMode
     ? 'bg-zinc-900/50 backdrop-blur-xl border border-white/15'
@@ -550,12 +550,12 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
       `}</style>
 
       <div
-        className={`relative min-h-[100dvh] w-full scroll-smooth transition-colors duration-300 overflow-x-clip ${
+        className={`relative min-h-[100dvh] w-full scroll-smooth transition-colors duration-300 overflow-x-clip [-webkit-text-size-adjust:100%] ${
           darkMode ? 'bg-[#09090B] text-zinc-100' : 'bg-[#FAF9F6] text-zinc-800'
         }`}
       >
 
-        {/* AMBIENT BACKGROUND SLIDESHOW (TANPA BLOK PUTIH DI ATAS) */}
+        {/* AMBIENT BACKGROUND SLIDESHOW */}
         {slideshowPhotos.length > 0 ? (
           <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
             {slideshowPhotos.map((photo, idx) => {
@@ -589,7 +589,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
           </div>
         )}
 
-        {/* NAVBAR FIXED + SAFE AREA GLASS */}
+        {/* NAVBAR FIXED + SAFE AREA GLASS (SERAGAM iOS & ANDROID) */}
         <header
           className={`fixed top-0 left-0 right-0 z-50 w-full backdrop-blur-xl border-b pt-[env(safe-area-inset-top)] ${
             darkMode
@@ -598,7 +598,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
           }`}
         >
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
-            <a href="#home" className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <a href="#home" className="flex items-center gap-2.5 sm:gap-3 min-w-0 [-webkit-tap-highlight-color:transparent]">
               <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden shadow-md shrink-0 ring-1 ring-white/15">
                 <img src="/icon.jpg" alt="Pixora" className="w-full h-full object-cover" />
               </div>
@@ -771,7 +771,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                           setPreviewZoom(1);
                           setPreviewPhoto(photo);
                         }}
-                        className={`group snap-center shrink-0 w-[72vw] max-w-[270px] sm:w-auto sm:max-w-none relative ${glassCardClass} p-3 sm:p-3.5 pb-5 sm:pb-6 rounded-2xl shadow-lg cursor-pointer flex flex-col justify-between ${tiltClass} hover:rotate-0 hover:scale-[1.02] hover:-translate-y-1 hover:z-20 transition-all duration-300`}
+                        className={`group snap-center shrink-0 w-[72vw] max-w-[270px] sm:w-auto sm:max-w-none relative ${glassCardClass} p-3 sm:p-3.5 pb-5 sm:pb-6 rounded-2xl shadow-lg cursor-pointer flex flex-col justify-between ${tiltClass} hover:rotate-0 hover:scale-[1.02] hover:-translate-y-1 hover:z-20 transition-all duration-300 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
                       >
                         <span
                           aria-hidden="true"
