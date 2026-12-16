@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-export const runtime = 'nodejs';
-
 function extractDriveFileId(driveUrl: string): string | null {
   if (!driveUrl) return null;
   const matchPath = driveUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
