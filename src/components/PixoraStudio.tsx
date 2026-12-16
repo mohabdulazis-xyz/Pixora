@@ -1692,18 +1692,19 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       showToast(`Album "${clean}" sudah ada.`);
       return;
     }
-    const next = [...allAlbums, clean];
-    persistAlbums(next);
 
-    try {
-      await supabase
-        .from('albums')
-        .upsert({ name: clean, created_by: profile.id }, { onConflict: 'name' });
-    } catch {
-      // Tetap tersimpan di state & localStorage
+    const { error } = await supabase
+      .from('albums')
+      .upsert({ name: clean, created_by: profile.id }, { onConflict: 'name' });
+
+    if (error) {
+      showToast(`Gagal simpan album ke cloud: ${error.message}`);
+      return;
     }
 
-    showToast(`Album "${clean}" berhasil dibuat dan dibagikan!`);
+    const next = [...allAlbums, clean];
+    persistAlbums(next);
+    showToast(`Album "${clean}" tersimpan di cloud!`);
   };
 
   const handleRenameAlbum = async (oldName: string, rawNewName: string) => {
