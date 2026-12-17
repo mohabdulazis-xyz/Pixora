@@ -3,11 +3,11 @@ import { createClient } from '@supabase/supabase-js';
 
 function getSupabaseAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !key) {
-    throw new Error('Konfigurasi Supabase di environment belum lengkap');
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !serviceKey) {
+    throw new Error('NEXT_PUBLIC_SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diatur');
   }
-  return createClient(url, key, { auth: { persistSession: false } });
+  return createClient(url, serviceKey, { auth: { persistSession: false } });
 }
 
 async function getAccessTokenFromRefreshToken(): Promise<string | null> {
