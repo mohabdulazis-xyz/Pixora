@@ -195,12 +195,12 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
   const theme = ACCENTS[accent];
 
   const neutralBtnClass = darkMode
-    ? 'bg-zinc-900/55 backdrop-blur-xl border border-white/15 text-zinc-100 hover:bg-zinc-900/75 transition-all duration-200 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]'
-    : 'bg-white/70 backdrop-blur-xl border border-zinc-200/90 text-zinc-800 hover:bg-white/90 transition-all duration-200 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]';
+    ? 'bg-zinc-900/45 backdrop-blur-2xl border border-white/15 text-zinc-100 hover:bg-zinc-800/65 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-all duration-200 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]'
+    : 'bg-white/65 backdrop-blur-2xl border border-white/80 text-zinc-800 hover:bg-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition-all duration-200 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]';
 
   const glassCardClass = darkMode
-    ? 'bg-zinc-900/50 backdrop-blur-xl border border-white/15'
-    : 'bg-white/70 backdrop-blur-xl border border-zinc-200/80';
+    ? 'bg-zinc-900/45 backdrop-blur-2xl border border-white/15 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]'
+    : 'bg-white/65 backdrop-blur-2xl border border-white/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]';
 
   useEffect(() => {
     const savedAccent = localStorage.getItem('pixora_accent') as AccentKey | null;
@@ -488,9 +488,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
   const renderShowcaseCard = (slot: ShowcaseSlot) => (
     <div
-      className={`relative aspect-[4/3] sm:aspect-auto sm:min-h-[340px] lg:min-h-[380px] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xl border ${
-        darkMode ? 'border-white/15' : 'border-zinc-200/70'
-      } select-none cursor-default`}
+      className={`relative aspect-[4/3] min-h-[215px] sm:aspect-auto sm:min-h-[340px] lg:min-h-[380px] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xl ${glassCardClass} select-none cursor-default`}
     >
       <img
         key={slot.fitted.photo.id}
@@ -499,7 +497,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         decoding="async"
         className={`absolute inset-0 w-full h-full object-cover ${slot.fitted.objectPos} tone-${slot.fitted.photo.tone}`}
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent" />
 
       <div className="absolute bottom-3 left-3 sm:bottom-5 sm:left-5 z-10 max-w-[66%] flex flex-col items-start text-left space-y-1">
         <div className="flex items-center gap-1.5 text-white text-[11px] font-bold truncate w-full">
@@ -555,7 +553,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         }`}
       >
 
-        {/* AMBIENT BACKGROUND SLIDESHOW */}
+        {/* AMBIENT BACKGROUND SLIDESHOW + GLASS LAYER */}
         {slideshowPhotos.length > 0 ? (
           <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
             {slideshowPhotos.map((photo, idx) => {
@@ -576,10 +574,10 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               );
             })}
             <div
-              className={`absolute inset-0 ${
+              className={`absolute inset-0 backdrop-blur-[2px] ${
                 darkMode
-                  ? 'bg-gradient-to-b from-[#09090B]/65 via-[#09090B]/55 to-[#09090B]/92'
-                  : 'bg-gradient-to-b from-[#FAF9F6]/70 via-[#FAF9F6]/62 to-[#FAF9F6]/94'
+                  ? 'bg-gradient-to-b from-[#09090B]/60 via-[#09090B]/50 to-[#09090B]/90'
+                  : 'bg-gradient-to-b from-[#FAF9F6]/65 via-[#FAF9F6]/55 to-[#FAF9F6]/90'
               }`}
             />
           </div>
@@ -589,25 +587,25 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
           </div>
         )}
 
-        {/* NAVBAR FIXED + SAFE AREA GLASS (SERAGAM iOS & ANDROID) */}
+        {/* NAVBAR FIXED + SAFE AREA GLASS */}
         <header
-          className={`fixed top-0 left-0 right-0 z-50 w-full backdrop-blur-xl border-b pt-[env(safe-area-inset-top)] ${
+          className={`fixed top-0 left-0 right-0 z-50 w-full backdrop-blur-2xl border-b pt-[env(safe-area-inset-top)] ${
             darkMode
-              ? 'bg-[#09090B]/55 border-white/10'
-              : 'bg-white/60 border-zinc-200/75'
+              ? 'bg-zinc-950/50 border-white/10'
+              : 'bg-white/60 border-white/75'
           }`}
         >
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-3">
-            <a href="#home" className="flex items-center gap-2.5 sm:gap-3 min-w-0 [-webkit-tap-highlight-color:transparent]">
-              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden shadow-md shrink-0 ring-1 ring-white/15">
+          <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-13 sm:h-16 flex items-center justify-between gap-2.5">
+            <a href="#home" className="flex items-center gap-2 sm:gap-3 min-w-0 [-webkit-tap-highlight-color:transparent]">
+              <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl overflow-hidden shadow-md shrink-0 ring-1 ring-white/20">
                 <img src="/icon.jpg" alt="Pixora" className="w-full h-full object-cover" />
               </div>
-              <span className={`font-editorial font-bold text-lg sm:text-2xl tracking-tight truncate ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
+              <span className={`font-editorial font-bold text-base sm:text-2xl tracking-tight truncate ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
                 Pixora
               </span>
             </a>
 
-            <nav className={`hidden md:flex items-center gap-7 text-xs font-semibold ${darkMode ? 'text-zinc-200' : 'text-zinc-600'}`}>
+            <nav className={`hidden md:flex items-center gap-7 text-xs font-semibold ${darkMode ? 'text-zinc-200' : 'text-zinc-700'}`}>
               <a href="#home" className="hover:opacity-80 transition">Beranda</a>
               <a href="#sorotan" className="hover:opacity-80 transition">Sorotan</a>
               <a href="#fitur" className="hover:opacity-80 transition">Fitur</a>
@@ -633,33 +631,33 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         {/* HERO & SHOWCASE SECTION */}
         <section
           id="home"
-          className="relative z-10 scroll-mt-16 sm:scroll-mt-20 pt-[calc(4.75rem+env(safe-area-inset-top))] pb-12 sm:pt-24 sm:pb-16 lg:pt-28 lg:pb-20 px-4 sm:px-6 lg:px-8"
+          className="relative z-10 scroll-mt-14 sm:scroll-mt-20 pt-[calc(4.15rem+env(safe-area-inset-top))] pb-10 sm:pt-24 sm:pb-16 lg:pt-28 lg:pb-20 px-3.5 sm:px-6 lg:px-8"
         >
           <div className="max-w-7xl mx-auto">
 
             {/* Hero Copy */}
             <div className="max-w-3xl mx-auto text-center">
-              <h1 className={`animate-fade-up animate-delay-1 font-editorial font-bold text-[28px] sm:text-4xl lg:text-[54px] tracking-tight leading-[1.14] ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
+              <h1 className={`animate-fade-up animate-delay-1 font-editorial font-bold text-[26px] sm:text-4xl lg:text-[54px] tracking-tight leading-[1.15] ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
                 Abadikan Momen.{' '}
                 <span className={`block sm:inline ${theme.text}`}>Susun dalam Kronologi.</span>
               </h1>
 
-              <p className={`animate-fade-up animate-delay-2 mt-3 sm:mt-4 text-xs sm:text-sm lg:text-base max-w-2xl mx-auto leading-relaxed ${darkMode ? 'text-zinc-200' : 'text-zinc-600'}`}>
+              <p className={`animate-fade-up animate-delay-2 mt-2.5 sm:mt-4 text-xs sm:text-sm lg:text-base max-w-xl mx-auto leading-relaxed ${darkMode ? 'text-zinc-200' : 'text-zinc-700'}`}>
                 Pixora menyatukan kalender visual interaktif, sinkronisasi album otomatis ke Google Drive,
                 dan kontrol akses privat—agar setiap kenangan tersimpan rapi dan aman.
               </p>
 
-              <div className="animate-fade-up animate-delay-2 mt-5 sm:mt-7 grid grid-cols-2 sm:inline-flex items-center justify-center gap-2.5 sm:gap-3 w-full max-w-sm sm:max-w-none mx-auto">
+              <div className="animate-fade-up animate-delay-2 mt-4 sm:mt-7 grid grid-cols-2 sm:inline-flex items-center justify-center gap-2 sm:gap-3 w-full max-w-[330px] sm:max-w-none mx-auto">
                 <button
                   onClick={() => onOpenAuth('register')}
-                  className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 shadow-sm ${neutralBtnClass}`}
+                  className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-6 py-2.5 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 ${neutralBtnClass}`}
                 >
                   <UserPlus className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${theme.text}`} />
                   <span>Ajukan Akses</span>
                 </button>
                 <button
                   onClick={() => onOpenAuth('login')}
-                  className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 shadow-sm ${neutralBtnClass}`}
+                  className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-6 py-2.5 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 ${neutralBtnClass}`}
                 >
                   <LogIn className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${theme.text}`} />
                   <span>Masuk Akun</span>
@@ -668,10 +666,10 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
             </div>
 
             {/* BENTO SHOWCASE: KALENDER + THUMBNAIL KIRI & KANAN */}
-            <div className="animate-fade-up animate-delay-3 mt-8 sm:mt-12 lg:mt-14 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
-              <div className={`order-2 lg:order-1 lg:col-span-4 rounded-2xl sm:rounded-3xl ${glassCardClass} p-4 sm:p-6 flex flex-col justify-between shadow-xl`}>
+            <div className="animate-fade-up animate-delay-3 mt-6 sm:mt-12 lg:mt-14 grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-6 items-stretch">
+              <div className={`order-2 lg:order-1 lg:col-span-4 rounded-2xl sm:rounded-3xl ${glassCardClass} p-3.5 sm:p-6 flex flex-col justify-between shadow-xl`}>
                 <div>
-                  <div className="flex items-center justify-between mb-3.5 sm:mb-4">
+                  <div className="flex items-center justify-between mb-3 sm:mb-4">
                     <div>
                       <span className={`block text-[10px] font-mono uppercase tracking-wider ${darkMode ? 'text-zinc-400' : 'text-zinc-500'}`}>
                         Kalender Arsip
@@ -685,7 +683,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                     </span>
                   </div>
 
-                  <div className={`grid grid-cols-7 gap-1 text-center text-[10px] font-mono font-semibold mb-2 ${darkMode ? 'text-zinc-400' : 'text-zinc-500'}`}>
+                  <div className={`grid grid-cols-7 gap-1 text-center text-[10px] font-mono font-semibold mb-1.5 ${darkMode ? 'text-zinc-400' : 'text-zinc-500'}`}>
                     <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span>
                     <span className={theme.text}>Sab</span><span className={theme.text}>Min</span>
                   </div>
@@ -715,7 +713,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   </div>
                 </div>
 
-                <div className={`mt-4 sm:mt-5 pt-3 border-t flex items-center justify-between text-xs ${darkMode ? 'border-white/10 text-zinc-300' : 'border-zinc-200/80 text-zinc-600'}`}>
+                <div className={`mt-3.5 sm:mt-5 pt-2.5 border-t flex items-center justify-between text-[11px] sm:text-xs ${darkMode ? 'border-white/10 text-zinc-300' : 'border-zinc-200/80 text-zinc-600'}`}>
                   <span>Hari Ini</span>
                   <span className={`font-mono font-semibold ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
                     {todayDay} {NAMA_BULAN[currentMonth]} {currentYear}
@@ -723,21 +721,21 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 </div>
               </div>
 
-              <div className="order-1 lg:order-2 lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+              <div className="order-1 lg:order-2 lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-6">
                 {leftThumb && rightThumb ? (
                   <>
                     {renderShowcaseCard(leftThumb)}
                     {renderShowcaseCard(rightThumb)}
                   </>
                 ) : (
-                  <div className={`sm:col-span-2 rounded-2xl sm:rounded-3xl ${glassCardClass} p-8 sm:p-12 flex flex-col items-center justify-center text-center shadow-xl min-h-[260px] sm:min-h-[360px]`}>
-                    <div className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl border flex items-center justify-center mb-3.5 ${darkMode ? 'bg-white/5 border-white/15' : 'bg-white/70 border-zinc-200'}`}>
-                      <Camera className={`w-6 h-6 sm:w-7 sm:h-7 ${theme.text}`} />
+                  <div className={`sm:col-span-2 rounded-2xl sm:rounded-3xl ${glassCardClass} p-6 sm:p-12 flex flex-col items-center justify-center text-center shadow-xl min-h-[220px] sm:min-h-[360px]`}>
+                    <div className={`w-11 h-11 sm:w-14 sm:h-14 rounded-2xl border flex items-center justify-center mb-3 ${darkMode ? 'bg-white/5 border-white/15' : 'bg-white/70 border-white/80'}`}>
+                      <Camera className={`w-5 h-5 sm:w-7 sm:h-7 ${theme.text}`} />
                     </div>
-                    <h3 className={`font-editorial font-bold text-lg sm:text-xl ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
+                    <h3 className={`font-editorial font-bold text-base sm:text-xl ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
                       {loadingPhotos ? 'Memuat Koleksi Galeri...' : 'Belum Ada Foto di Galeri'}
                     </h3>
-                    <p className={`text-xs sm:text-sm max-w-md mt-2 ${darkMode ? 'text-zinc-300' : 'text-zinc-600'}`}>
+                    <p className={`text-xs sm:text-sm max-w-md mt-1.5 ${darkMode ? 'text-zinc-300' : 'text-zinc-600'}`}>
                       Masuk ke akun Pixora untuk mulai mengunggah foto dan menyusun album bersama.
                     </p>
                   </div>
@@ -747,20 +745,20 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
             {/* POLAROID SCRAPBOOK: 4 FRAME (#sorotan) TANPA TANDA TAG */}
             {polaroidFourFrames.length > 0 && (
-              <div id="sorotan" className="mt-14 sm:mt-24 lg:mt-28 scroll-mt-20 sm:scroll-mt-24">
-                <div className="mb-5 sm:mb-8">
-                  <span className={`text-xs font-mono uppercase tracking-widest ${theme.text}`}>
+              <div id="sorotan" className="mt-11 sm:mt-24 lg:mt-28 scroll-mt-20 sm:scroll-mt-24">
+                <div className="mb-4 sm:mb-8">
+                  <span className={`text-[11px] sm:text-xs font-mono uppercase tracking-widest ${theme.text}`}>
                     Polaroid Favorit
                   </span>
-                  <h2 className={`font-editorial font-bold text-2xl sm:text-3xl lg:text-4xl mt-1.5 ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
+                  <h2 className={`font-editorial font-bold text-xl sm:text-3xl lg:text-4xl mt-1 ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
                     Sorotan Kenangan Pilihan
                   </h2>
-                  <p className={`text-xs sm:text-sm mt-1.5 max-w-md ${darkMode ? 'text-zinc-300' : 'text-zinc-600'}`}>
+                  <p className={`text-xs sm:text-sm mt-1 max-w-md ${darkMode ? 'text-zinc-300' : 'text-zinc-600'}`}>
                     Klik bingkai polaroid untuk melihat foto dalam ukuran penuh.
                   </p>
                 </div>
 
-                <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5 lg:gap-6 overflow-x-auto sm:overflow-visible snap-x snap-mandatory no-scrollbar py-3 px-4 -mx-4 sm:px-0 sm:mx-0">
+                <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5 lg:gap-6 overflow-x-auto sm:overflow-visible snap-x snap-mandatory no-scrollbar py-2.5 px-3.5 -mx-3.5 sm:px-0 sm:mx-0">
                   {polaroidFourFrames.map((photo, idx) => {
                     const tiltClass = POLAROID_TILTS[idx % POLAROID_TILTS.length];
                     const labelText = formatLandingLabel(photo);
@@ -771,14 +769,14 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                           setPreviewZoom(1);
                           setPreviewPhoto(photo);
                         }}
-                        className={`group snap-center shrink-0 w-[72vw] max-w-[270px] sm:w-auto sm:max-w-none relative ${glassCardClass} p-3 sm:p-3.5 pb-5 sm:pb-6 rounded-2xl shadow-lg cursor-pointer flex flex-col justify-between ${tiltClass} hover:rotate-0 hover:scale-[1.02] hover:-translate-y-1 hover:z-20 transition-all duration-300 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
+                        className={`group snap-center shrink-0 w-[68vw] max-w-[250px] sm:w-auto sm:max-w-none relative ${glassCardClass} p-2.5 sm:p-3.5 pb-4 sm:pb-6 rounded-2xl shadow-lg cursor-pointer flex flex-col justify-between ${tiltClass} hover:rotate-0 hover:scale-[1.02] hover:-translate-y-1 hover:z-20 transition-all duration-300 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
                       >
                         <span
                           aria-hidden="true"
                           className="pointer-events-none hidden sm:block absolute -top-2.5 left-1/2 -translate-x-1/2 w-14 h-4 bg-white/20 backdrop-blur-md border border-white/20 rounded-[2px] shadow-xs -rotate-1"
                         />
 
-                        <div className={`relative aspect-[4/3] w-full overflow-hidden rounded-xl ${darkMode ? 'bg-white/5' : 'bg-zinc-100'}`}>
+                        <div className={`relative aspect-[4/3] w-full overflow-hidden rounded-xl ${darkMode ? 'bg-white/5' : 'bg-white/50'}`}>
                           <img
                             src={photo.url}
                             alt={labelText}
@@ -788,11 +786,11 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                           />
                         </div>
 
-                        <div className="pt-3.5 sm:pt-4 text-center space-y-1">
-                          <p className={`font-editorial font-bold text-sm sm:text-base line-clamp-1 ${darkMode ? 'text-zinc-100' : 'text-zinc-900'}`}>
+                        <div className="pt-3 sm:pt-4 text-center space-y-1">
+                          <p className={`font-editorial font-bold text-xs sm:text-base line-clamp-1 ${darkMode ? 'text-zinc-100' : 'text-zinc-900'}`}>
                             {labelText}
                           </p>
-                          <p className={`text-[11px] font-mono flex items-center justify-center gap-1.5 truncate ${darkMode ? 'text-zinc-300' : 'text-zinc-600'}`}>
+                          <p className={`text-[10px] sm:text-[11px] font-mono flex items-center justify-center gap-1 truncate ${darkMode ? 'text-zinc-300' : 'text-zinc-600'}`}>
                             <MapPin className={`w-3 h-3 ${theme.text} shrink-0`} />
                             <span className="truncate">{photo.location}</span>
                             <span>•</span>
@@ -815,13 +813,13 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               setPreviewPhoto(null);
               setPreviewZoom(1);
             }}
-            className="fixed inset-0 z-[60] bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-xl flex items-center justify-center p-3 sm:p-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className={`relative max-w-4xl w-full ${glassCardClass} rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl max-h-[92dvh] flex flex-col animate-fade-up`}
+              className={`relative max-w-4xl w-full ${glassCardClass} rounded-2xl sm:rounded-3xl overflow-hidden shadow-2xl max-h-[90dvh] flex flex-col animate-fade-up`}
             >
-              <div className={`flex items-center justify-between px-4 sm:px-5 py-3 border-b shrink-0 ${darkMode ? 'border-white/10' : 'border-zinc-200/80'}`}>
+              <div className={`flex items-center justify-between px-4 sm:px-5 py-3 border-b shrink-0 ${darkMode ? 'border-white/10' : 'border-zinc-200/70'}`}>
                 <button
                   onClick={() => setPreviewZoom((z) => (z >= 4 ? 1 : z + 1))}
                   className={`flex items-center gap-1 px-3 py-1 rounded-full text-xs font-mono border transition cursor-pointer ${
@@ -843,21 +841,21 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 </button>
               </div>
 
-              <div className={`relative flex-1 flex items-center justify-center p-4 sm:p-6 min-h-[240px] ${previewZoom > 1 ? 'overflow-auto' : 'overflow-hidden'}`}>
+              <div className={`relative flex-1 flex items-center justify-center p-3 sm:p-6 min-h-[220px] ${previewZoom > 1 ? 'overflow-auto' : 'overflow-hidden'}`}>
                 <img
                   src={previewPhoto.url}
                   alt={formatLandingLabel(previewPhoto)}
                   onClick={() => setPreviewZoom((z) => (z >= 4 ? 1 : z + 1))}
                   style={{ transform: `scale(${previewZoom})`, transformOrigin: 'center center' }}
-                  className={`max-h-[55dvh] sm:max-h-[65dvh] max-w-full w-auto h-auto object-contain object-center mx-auto rounded-2xl shadow-lg transition-transform duration-300 tone-${previewPhoto.tone} ${
+                  className={`max-h-[54dvh] sm:max-h-[65dvh] max-w-full w-auto h-auto object-contain object-center mx-auto rounded-2xl shadow-lg transition-transform duration-300 tone-${previewPhoto.tone} ${
                     previewZoom >= 4 ? 'cursor-zoom-out' : 'cursor-zoom-in'
                   }`}
                 />
               </div>
 
-              <div className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t shrink-0 ${darkMode ? 'border-white/10' : 'border-zinc-200/80'}`}>
+              <div className={`p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t shrink-0 ${darkMode ? 'border-white/10' : 'border-zinc-200/70'}`}>
                 <div>
-                  <h3 className={`font-editorial font-bold text-lg sm:text-xl ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
+                  <h3 className={`font-editorial font-bold text-base sm:text-xl ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
                     {formatLandingLabel(previewPhoto)}
                   </h3>
                   <p className={`text-xs mt-1 flex items-center gap-1.5 ${darkMode ? 'text-zinc-300' : 'text-zinc-600'}`}>
@@ -868,7 +866,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                     <p className={`text-xs mt-2 leading-relaxed ${darkMode ? 'text-zinc-200' : 'text-zinc-700'}`}>{previewPhoto.description}</p>
                   )}
                 </div>
-                <span className={`self-start px-3 py-1 rounded-full text-[10px] font-mono uppercase shrink-0 ${darkMode ? 'bg-white/10 text-zinc-200' : 'bg-black/5 text-zinc-700'}`}>
+                <span className={`self-start px-3 py-1 rounded-full text-[10px] font-mono uppercase shrink-0 ${darkMode ? 'bg-white/10 text-zinc-200' : 'bg-white/70 text-zinc-700'}`}>
                   Oleh: {getUploaderName(previewPhoto)}
                 </span>
               </div>
@@ -879,19 +877,19 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         {/* FITUR UTAMA */}
         <section
           id="fitur"
-          className={`relative z-10 scroll-mt-14 sm:scroll-mt-16 py-12 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-t backdrop-blur-xl ${
-            darkMode ? 'border-white/10 bg-[#09090B]/75' : 'border-zinc-200/80 bg-[#FAF9F6]/80'
+          className={`relative z-10 scroll-mt-14 sm:scroll-mt-16 py-10 sm:py-20 lg:py-24 px-3.5 sm:px-6 lg:px-8 border-t backdrop-blur-2xl ${
+            darkMode ? 'border-white/10 bg-zinc-950/50' : 'border-white/70 bg-white/50'
           }`}
         >
           <div className="max-w-7xl mx-auto">
-            <div className="max-w-2xl mb-7 sm:mb-10 lg:mb-12">
-              <span className={`text-xs font-mono uppercase tracking-widest ${theme.text}`}>Fitur Utama</span>
-              <h2 className={`font-editorial font-bold text-2xl sm:text-3xl lg:text-4xl mt-1.5 leading-tight ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
+            <div className="max-w-2xl mb-6 sm:mb-10 lg:mb-12">
+              <span className={`text-[11px] sm:text-xs font-mono uppercase tracking-widest ${theme.text}`}>Fitur Utama</span>
+              <h2 className={`font-editorial font-bold text-xl sm:text-3xl lg:text-4xl mt-1.5 leading-tight ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
                 Dirancang khusus untuk merawat setiap cerita visual.
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 lg:gap-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5 sm:gap-5 lg:gap-6">
               {[
                 {
                   icon: Calendar,
@@ -926,14 +924,14 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               ].map((item) => (
                 <div
                   key={item.title}
-                  className={`rounded-2xl sm:rounded-3xl ${glassCardClass} p-5 sm:p-6 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between`}
+                  className={`rounded-2xl sm:rounded-3xl ${glassCardClass} p-4 sm:p-6 shadow-xs hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between`}
                 >
                   <div>
-                    <div className={`w-10 h-10 sm:w-11 sm:h-11 rounded-2xl border ${theme.text} flex items-center justify-center mb-3.5 sm:mb-4 ${darkMode ? 'bg-white/5 border-white/15' : 'bg-white/70 border-zinc-200'}`}>
+                    <div className={`w-10 h-10 rounded-2xl border ${theme.text} flex items-center justify-center mb-3 sm:mb-4 ${darkMode ? 'bg-white/5 border-white/15' : 'bg-white/75 border-white/80'}`}>
                       <item.icon className="w-5 h-5" />
                     </div>
-                    <h3 className={`font-bold text-base sm:text-lg ${darkMode ? 'text-white' : 'text-zinc-900'}`}>{item.title}</h3>
-                    <p className={`text-xs sm:text-sm mt-1.5 sm:mt-2 leading-relaxed ${darkMode ? 'text-zinc-300' : 'text-zinc-600'}`}>{item.desc}</p>
+                    <h3 className={`font-bold text-sm sm:text-lg ${darkMode ? 'text-white' : 'text-zinc-900'}`}>{item.title}</h3>
+                    <p className={`text-xs sm:text-sm mt-1.5 leading-relaxed ${darkMode ? 'text-zinc-300' : 'text-zinc-600'}`}>{item.desc}</p>
                   </div>
                 </div>
               ))}
@@ -944,19 +942,19 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         {/* CARA KERJA */}
         <section
           id="cara-kerja"
-          className={`relative z-10 scroll-mt-14 sm:scroll-mt-16 py-12 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-t backdrop-blur-xl ${
-            darkMode ? 'border-white/10 bg-[#0D0D10]/70' : 'border-zinc-200/80 bg-white/70'
+          className={`relative z-10 scroll-mt-14 sm:scroll-mt-16 py-10 sm:py-20 lg:py-24 px-3.5 sm:px-6 lg:px-8 border-t backdrop-blur-2xl ${
+            darkMode ? 'border-white/10 bg-zinc-900/40' : 'border-white/70 bg-white/40'
           }`}
         >
           <div className="max-w-7xl mx-auto">
-            <div className="text-center max-w-xl mx-auto mb-7 sm:mb-10 lg:mb-12">
-              <span className={`text-xs font-mono uppercase tracking-widest ${theme.text}`}>Alur Akses Privat</span>
-              <h2 className={`font-editorial font-bold text-2xl sm:text-3xl lg:text-4xl mt-1.5 ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
+            <div className="text-center max-w-xl mx-auto mb-6 sm:mb-10 lg:mb-12">
+              <span className={`text-[11px] sm:text-xs font-mono uppercase tracking-widest ${theme.text}`}>Alur Akses Privat</span>
+              <h2 className={`font-editorial font-bold text-xl sm:text-3xl lg:text-4xl mt-1.5 ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
                 3 Langkah Bergabung ke Pixora
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 lg:gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5 lg:gap-6">
               {[
                 {
                   step: '01',
@@ -976,15 +974,15 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               ].map((s) => (
                 <div
                   key={s.step}
-                  className={`rounded-2xl sm:rounded-3xl ${glassCardClass} p-5 sm:p-6 lg:p-7 shadow-xs hover:-translate-y-1 transition-all duration-300`}
+                  className={`rounded-2xl sm:rounded-3xl ${glassCardClass} p-4 sm:p-6 lg:p-7 shadow-xs hover:-translate-y-1 transition-all duration-300`}
                 >
-                  <div className="flex items-center justify-between mb-3.5 sm:mb-4">
+                  <div className="flex items-center justify-between mb-3 sm:mb-4">
                     <span className={`font-mono text-xs font-bold px-3 py-1 rounded-xl ${theme.softBg} ${theme.text} border ${theme.border}`}>
                       LANGKAH {s.step}
                     </span>
                   </div>
-                  <h3 className={`font-bold text-base sm:text-lg ${darkMode ? 'text-white' : 'text-zinc-900'}`}>{s.title}</h3>
-                  <p className={`text-xs sm:text-sm mt-1.5 sm:mt-2 leading-relaxed ${darkMode ? 'text-zinc-300' : 'text-zinc-600'}`}>{s.desc}</p>
+                  <h3 className={`font-bold text-sm sm:text-lg ${darkMode ? 'text-white' : 'text-zinc-900'}`}>{s.title}</h3>
+                  <p className={`text-xs sm:text-sm mt-1.5 leading-relaxed ${darkMode ? 'text-zinc-300' : 'text-zinc-600'}`}>{s.desc}</p>
                 </div>
               ))}
             </div>
@@ -994,31 +992,31 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         {/* PRIVASI & CTA AKHIR */}
         <section
           id="privasi"
-          className={`relative z-10 scroll-mt-14 sm:scroll-mt-16 py-12 sm:py-20 lg:py-24 px-4 sm:px-6 lg:px-8 border-t backdrop-blur-xl ${
-            darkMode ? 'border-white/10 bg-[#09090B]/75' : 'border-zinc-200/80 bg-[#FAF9F6]/80'
+          className={`relative z-10 scroll-mt-14 sm:scroll-mt-16 py-10 sm:py-20 lg:py-24 px-3.5 sm:px-6 lg:px-8 border-t backdrop-blur-2xl ${
+            darkMode ? 'border-white/10 bg-zinc-950/50' : 'border-white/70 bg-white/50'
           }`}
         >
-          <div className={`max-w-5xl mx-auto rounded-2xl sm:rounded-3xl ${glassCardClass} p-6 sm:p-10 lg:p-14 text-center shadow-xl`}>
-            <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full ${theme.softBg} ${theme.text} border ${theme.border} text-xs font-semibold mb-3.5 sm:mb-4`}>
+          <div className={`max-w-5xl mx-auto rounded-2xl sm:rounded-3xl ${glassCardClass} p-5 sm:p-10 lg:p-14 text-center shadow-xl`}>
+            <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full ${theme.softBg} ${theme.text} border ${theme.border} text-xs font-semibold mb-3 sm:mb-4`}>
               <CheckCircle2 className={`w-3.5 h-3.5 ${theme.text}`} /> Keamanan Tingkat Database (RLS)
             </div>
-            <h2 className={`font-editorial font-bold text-2xl sm:text-3xl lg:text-4xl ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
+            <h2 className={`font-editorial font-bold text-xl sm:text-3xl lg:text-4xl ${darkMode ? 'text-white' : 'text-zinc-900'}`}>
               Siap Menyimpan Kenangan Bersama?
             </h2>
-            <p className={`text-xs sm:text-sm max-w-xl mx-auto mt-2.5 sm:mt-3 leading-relaxed ${darkMode ? 'text-zinc-300' : 'text-zinc-600'}`}>
+            <p className={`text-xs sm:text-sm max-w-xl mx-auto mt-2 sm:mt-3 leading-relaxed ${darkMode ? 'text-zinc-300' : 'text-zinc-600'}`}>
               Seluruh foto tersimpan aman di cloud dan hanya dapat diakses oleh anggota yang telah disetujui secara resmi oleh Admin Pixora.
             </p>
-            <div className="mt-6 sm:mt-7 grid grid-cols-2 sm:inline-flex items-center justify-center gap-2.5 sm:gap-3 w-full max-w-sm sm:max-w-none mx-auto">
+            <div className="mt-5 sm:mt-7 grid grid-cols-2 sm:inline-flex items-center justify-center gap-2 sm:gap-3 w-full max-w-[330px] sm:max-w-none mx-auto">
               <button
                 onClick={() => onOpenAuth('register')}
-                className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 shadow-sm ${neutralBtnClass}`}
+                className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-6 py-2.5 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 ${neutralBtnClass}`}
               >
                 <UserPlus className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${theme.text}`} />
                 <span>Ajukan Akses</span>
               </button>
               <button
                 onClick={() => onOpenAuth('login')}
-                className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-3 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 shadow-sm ${neutralBtnClass}`}
+                className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-3.5 sm:px-6 py-2.5 sm:py-3.5 rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 ${neutralBtnClass}`}
               >
                 <LogIn className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${theme.text}`} />
                 <span>Masuk ke Akun</span>
@@ -1029,11 +1027,11 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
         {/* FOOTER */}
         <footer
-          className={`relative z-10 border-t backdrop-blur-xl pt-6 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:py-8 px-4 sm:px-6 lg:px-8 ${
-            darkMode ? 'border-white/10 bg-[#09090B]/75 text-zinc-400' : 'border-zinc-200/80 bg-[#FAF9F6]/80 text-zinc-500'
+          className={`relative z-10 border-t backdrop-blur-2xl pt-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:py-8 px-3.5 sm:px-6 lg:px-8 ${
+            darkMode ? 'border-white/10 bg-zinc-950/55 text-zinc-400' : 'border-white/70 bg-white/60 text-zinc-600'
           }`}
         >
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs">
             <div className="flex items-center gap-2.5">
               <img src="/icon.jpg" alt="Pixora" className="w-5 h-5 rounded-md object-cover" />
               <span className={`font-editorial font-bold ${darkMode ? 'text-zinc-200' : 'text-zinc-800'}`}>Pixora</span>

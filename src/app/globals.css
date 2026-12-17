@@ -40,3 +40,38 @@
 @media (min-width: 640px) { .masonry-grid { column-count: 2; } }
 @media (min-width: 1280px) { .masonry-grid { column-count: 3; } }
 .masonry-item { break-inside: avoid; margin-bottom: 1.25rem; }
+
+@layer base {
+  body {
+    /* Latar halus agar efek glassmorphism menonjol */
+    background-image:
+      radial-gradient(at 15% 15%, rgba(56, 189, 248, 0.14) 0px, transparent 50%),
+      radial-gradient(at 85% 20%, rgba(168, 85, 247, 0.12) 0px, transparent 48%),
+      radial-gradient(at 50% 90%, rgba(16, 185, 142, 0.12) 0px, transparent 50%);
+    background-attachment: fixed;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+@layer components {
+  /* Kartu / panel kaca utama */
+  .glass-panel {
+    @apply bg-white/55 dark:bg-slate-900/50 backdrop-blur-xl
+           border border-white/60 dark:border-white/10
+           shadow-[0_8px_32px_rgba(15,23,42,0.08)]
+           dark:shadow-[0_8px_32px_rgba(0,0,0,0.35)];
+  }
+
+  /* Kartu kaca lebih tipis untuk item galeri / input */
+  .glass-soft {
+    @apply bg-white/40 dark:bg-slate-800/40 backdrop-blur-md
+           border border-white/50 dark:border-white/10;
+  }
+
+  /* Tombol kaca interaktif (nyaman untuk sentuhan HP) */
+  .glass-btn {
+    @apply bg-white/60 dark:bg-white/10 hover:bg-white/80 dark:hover:bg-white/20
+           backdrop-blur-md border border-white/70 dark:border-white/15
+           active:scale-95 transition-all duration-150;
+  }
+}

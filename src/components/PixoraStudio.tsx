@@ -83,14 +83,14 @@ const EMOTE_OPTIONS: readonly EmoteOption[] = [
 const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   warm_light: {
     label: 'Editorial Warm Light',
-    subtitle: 'Minimalis & Hangat',
+    subtitle: 'Minimalis & Hangat Glass',
     isDarkDefault: false,
     bgMain: 'bg-[#FAF9F6]',
-    bgCard: 'bg-[#E3F1EC]',
-    bgSoft: 'bg-[#EFECE6]',
-    border: 'border-[#D5CFC6]',
+    bgCard: 'bg-white/60 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]',
+    bgSoft: 'bg-[#EFECE6]/55 backdrop-blur-xl',
+    border: 'border-white/75',
     textPrimary: 'text-[#1C1917]',
-    textSecondary: 'text-[#78716C]',
+    textSecondary: 'text-[#6B635D]',
     accentHex: '#D97706',
     bg: 'bg-[#D97706]',
     hover: 'hover:bg-[#B45309]',
@@ -101,14 +101,14 @@ const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   soft_sage: {
     label: 'Soft Sage & Sand',
-    subtitle: 'Organik & Nostalgia',
+    subtitle: 'Organik & Glass Lembut',
     isDarkDefault: false,
-    bgMain: 'bg-[#F7F8F6]',
-    bgCard: 'bg-[#EDF0EB]',
-    bgSoft: 'bg-[#E4E9E1]',
-    border: 'border-[#CFD7CA]',
+    bgMain: 'bg-[#F4F7F5]',
+    bgCard: 'bg-white/60 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]',
+    bgSoft: 'bg-[#E4E9E1]/55 backdrop-blur-xl',
+    border: 'border-white/75',
     textPrimary: 'text-[#1E2923]',
-    textSecondary: 'text-[#64746B]',
+    textSecondary: 'text-[#5C6C63]',
     accentHex: '#4D7C5D',
     bg: 'bg-[#4D7C5D]',
     hover: 'hover:bg-[#3B6349]',
@@ -119,12 +119,12 @@ const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   obsidian_dark: {
     label: 'True Obsidian Dark',
-    subtitle: 'Mode Gelap Sinematik',
+    subtitle: 'Mode Gelap Glass Sinematik',
     isDarkDefault: true,
     bgMain: 'bg-[#080B0D]',
-    bgCard: 'bg-[#16161A]',
-    bgSoft: 'bg-[#111317]',
-    border: 'border-[#262930]',
+    bgCard: 'bg-zinc-900/45 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]',
+    bgSoft: 'bg-zinc-900/35 backdrop-blur-xl',
+    border: 'border-white/15',
     textPrimary: 'text-[#F4F4F5]',
     textSecondary: 'text-[#A1A1AA]',
     accentHex: '#6366F1',
@@ -140,9 +140,9 @@ const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
     subtitle: 'Mode Galaxy Modern',
     isDarkDefault: true,
     bgMain: 'bg-[#090A14]',
-    bgCard: 'bg-[#181A30]',
-    bgSoft: 'bg-[#121426]',
-    border: 'border-[#2A2E4D]',
+    bgCard: 'bg-[#181A30]/50 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]',
+    bgSoft: 'bg-[#121426]/45 backdrop-blur-xl',
+    border: 'border-white/15',
     textPrimary: 'text-[#F8FAFC]',
     textSecondary: 'text-[#94A3B8]',
     accentHex: '#8B5CF6',
@@ -155,12 +155,12 @@ const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   sepia_vintage: {
     label: 'Sepia & Vintage Film',
-    subtitle: 'Klasik & Analog Retro',
+    subtitle: 'Klasik & Analog Glass',
     isDarkDefault: false,
     bgMain: 'bg-[#F5EFE6]',
-    bgCard: 'bg-[#EBE2D5]',
-    bgSoft: 'bg-[#E2D7C6]',
-    border: 'border-[#D1C4B0]',
+    bgCard: 'bg-[#EBE2D5]/60 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]',
+    bgSoft: 'bg-[#E2D7C6]/50 backdrop-blur-xl',
+    border: 'border-white/65',
     textPrimary: 'text-[#2C221E]',
     textSecondary: 'text-[#7C6D63]',
     accentHex: '#B45309',
@@ -173,12 +173,12 @@ const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   nordic_mist: {
     label: 'Nordic Cool Mist',
-    subtitle: 'Bersih & Minimalis Skandinavia',
+    subtitle: 'Bersih & Skandinavia Glass',
     isDarkDefault: false,
-    bgMain: 'bg-[#F4F6F8]',
-    bgCard: 'bg-[#FFFFFF]',
-    bgSoft: 'bg-[#E8EDF2]',
-    border: 'border-[#D4DCE4]',
+    bgMain: 'bg-[#F2F6FA]',
+    bgCard: 'bg-white/65 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]',
+    bgSoft: 'bg-[#E8EDF2]/55 backdrop-blur-xl',
+    border: 'border-white/80',
     textPrimary: 'text-[#0F172A]',
     textSecondary: 'text-[#64748B]',
     accentHex: '#0284C7',
@@ -191,12 +191,12 @@ const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   monochrome_gallery: {
     label: 'Monochrome Gallery',
-    subtitle: 'High-Fashion Netral',
+    subtitle: 'High-Fashion Netral Glass',
     isDarkDefault: false,
-    bgMain: 'bg-[#FFFFFF]',
-    bgCard: 'bg-[#F4F4F5]',
-    bgSoft: 'bg-[#EAEAEF]',
-    border: 'border-[#D4D4D8]',
+    bgMain: 'bg-[#F8F8FA]',
+    bgCard: 'bg-white/65 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]',
+    bgSoft: 'bg-[#EAEAEF]/55 backdrop-blur-xl',
+    border: 'border-white/80',
     textPrimary: 'text-[#09090B]',
     textSecondary: 'text-[#71717A]',
     accentHex: '#18181B',
@@ -209,12 +209,12 @@ const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   midnight_forest: {
     label: 'Midnight Forest',
-    subtitle: 'Gelap Organik & Gold',
+    subtitle: 'Gelap Organik & Gold Glass',
     isDarkDefault: true,
     bgMain: 'bg-[#0B120E]',
-    bgCard: 'bg-[#131E18]',
-    bgSoft: 'bg-[#0F1813]',
-    border: 'border-[#213329]',
+    bgCard: 'bg-[#131E18]/50 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]',
+    bgSoft: 'bg-[#0F1813]/45 backdrop-blur-xl',
+    border: 'border-white/15',
     textPrimary: 'text-[#ECFDF5]',
     textSecondary: 'text-[#869E91]',
     accentHex: '#D4AF37',
@@ -227,12 +227,12 @@ const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   midnight_neon: {
     label: 'Midnight Neon',
-    subtitle: 'Cyberpunk & Elektrik',
+    subtitle: 'Cyberpunk & Glass Elektrik',
     isDarkDefault: true,
     bgMain: 'bg-[#0A0B10]',
-    bgCard: 'bg-[#121422]',
-    bgSoft: 'bg-[#0E101B]',
-    border: 'border-[#22263E]',
+    bgCard: 'bg-[#121422]/50 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]',
+    bgSoft: 'bg-[#0E101B]/45 backdrop-blur-xl',
+    border: 'border-white/15',
     textPrimary: 'text-[#F0F3FF]',
     textSecondary: 'text-[#8E96B3]',
     accentHex: '#06B6D4',
@@ -245,12 +245,12 @@ const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   crimson_night: {
     label: 'Crimson Night',
-    subtitle: 'Gelap Hangat & Sinematik',
+    subtitle: 'Gelap Hangat Glass',
     isDarkDefault: true,
     bgMain: 'bg-[#0F0A0C]',
-    bgCard: 'bg-[#1A1215]',
-    bgSoft: 'bg-[#150E11]',
-    border: 'border-[#2E2026]',
+    bgCard: 'bg-[#1A1215]/50 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]',
+    bgSoft: 'bg-[#150E11]/45 backdrop-blur-xl',
+    border: 'border-white/15',
     textPrimary: 'text-[#FBF7F8]',
     textSecondary: 'text-[#9F8D93]',
     accentHex: '#E11D48',
@@ -263,12 +263,12 @@ const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   industrial_steel: {
     label: 'Industrial Steel',
-    subtitle: 'Minimalis & Kokoh',
+    subtitle: 'Minimalis & Glass Kokoh',
     isDarkDefault: true,
     bgMain: 'bg-[#111318]',
-    bgCard: 'bg-[#1A1D24]',
-    bgSoft: 'bg-[#15181E]',
-    border: 'border-[#2A2F3A]',
+    bgCard: 'bg-[#1A1D24]/50 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]',
+    bgSoft: 'bg-[#15181E]/45 backdrop-blur-xl',
+    border: 'border-white/15',
     textPrimary: 'text-[#F1F5F9]',
     textSecondary: 'text-[#94A3B8]',
     accentHex: '#F59E0B',
@@ -282,10 +282,10 @@ const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
 };
 
 const PALETTE_KEYS: ThemePaletteKey[] = [
-  'warm_light',
-  'soft_sage',
   'obsidian_dark',
   'nebula_glass',
+  'warm_light',
+  'soft_sage',
   'sepia_vintage',
   'nordic_mist',
   'monochrome_gallery',
@@ -859,7 +859,7 @@ function AlbumDropdown({
             className={`w-full pr-7 text-left transition focus:outline-none ${
               compact
                 ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 text-zinc-100 placeholder:text-zinc-400'
-                : `px-3 py-2 rounded-xl ${palette.bgMain} border ${palette.border} ${palette.textPrimary} text-xs font-medium`
+                : `px-3 py-2 rounded-xl ${palette.bgMain}/60 border ${palette.border} ${palette.textPrimary} text-xs font-medium`
             }`}
           />
           <button
@@ -1315,7 +1315,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           }}
         >
           {isEmoteOpen && (
-            <div className="absolute left-full ml-2 bottom-0 z-40 flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-zinc-900/95 backdrop-blur-xl border border-white/15 shadow-2xl animate-modal">
+            <div className="absolute left-full ml-2 bottom-0 z-40 flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-zinc-900/90 backdrop-blur-2xl border border-white/15 shadow-2xl animate-modal">
               {EMOTE_OPTIONS.map((emo) => {
                 const count = emoteMap[emo.key] || 0;
                 const isCurrentChoice = userReact?.emoteKey === emo.key;
@@ -1402,7 +1402,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
         <div className="relative flex flex-col items-center">
           {isShareOpen && (
-            <div className="absolute left-full ml-2 bottom-0 z-40 w-48 rounded-2xl bg-zinc-900/95 backdrop-blur-xl border border-white/15 p-2 shadow-2xl space-y-1 animate-modal">
+            <div className="absolute left-full ml-2 bottom-0 z-40 w-48 rounded-2xl bg-zinc-900/90 backdrop-blur-2xl border border-white/15 p-2 shadow-2xl space-y-1 animate-modal">
               <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-zinc-400">
                 Bagikan ke
               </div>
@@ -1477,7 +1477,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         {!compact && (
           <div className="relative flex flex-col items-center">
             {showMoreActionsMenu && (
-              <div className="absolute left-full ml-2 bottom-0 z-40 w-44 rounded-2xl bg-zinc-900/95 backdrop-blur-xl border border-white/15 p-1.5 shadow-2xl space-y-1 animate-modal">
+              <div className="absolute left-full ml-2 bottom-0 z-40 w-44 rounded-2xl bg-zinc-900/90 backdrop-blur-2xl border border-white/15 p-1.5 shadow-2xl space-y-1 animate-modal">
                 <button
                   type="button"
                   disabled={downloadingId === photo.id}
@@ -2661,26 +2661,31 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   return (
     <div className={darkMode ? 'dark' : ''}>
       <div
-        className={`min-h-[100dvh] lg:h-[100dvh] lg:overflow-hidden flex flex-col ${palette.bgMain} ${palette.textPrimary} [-webkit-text-size-adjust:100%] ${
+        className={`relative min-h-[100dvh] lg:h-[100dvh] lg:overflow-hidden flex flex-col ${palette.bgMain} ${palette.textPrimary} [-webkit-text-size-adjust:100%] ${
           isAnyPopupOpen ? 'overflow-hidden h-[100dvh]' : ''
         }`}
       >
+        {/* AMBIENT GLASS GLOW */}
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+          <div className={`absolute -top-32 -left-24 w-[360px] h-[360px] sm:w-[520px] sm:h-[520px] rounded-full ${palette.softBg} blur-[110px] opacity-80`} />
+          <div className={`absolute bottom-0 right-0 w-[300px] h-[300px] sm:w-[460px] sm:h-[460px] rounded-full ${palette.softBg} blur-[120px] opacity-60`} />
+        </div>
 
         {toast && (
-          <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-[95] px-4 py-3 rounded-2xl bg-zinc-900/95 backdrop-blur-xl text-white border border-white/15 shadow-2xl text-xs font-medium text-center sm:text-left animate-modal">
+          <div className="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] lg:bottom-5 left-4 right-4 sm:left-auto sm:right-5 z-[95] px-4 py-3 rounded-2xl bg-zinc-900/90 backdrop-blur-2xl text-white border border-white/15 shadow-2xl text-xs font-medium text-center sm:text-left animate-modal">
             {toast}
           </div>
         )}
 
-        {/* HEADER PIXORA */}
-        <header className={`shrink-0 sticky top-0 z-30 ${palette.bgMain}/95 backdrop-blur-xl border-b ${palette.border} pt-[max(0.25rem,env(safe-area-inset-top))]`}>
-          <div className="w-full px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
+        {/* HEADER PIXORA GLASS */}
+        <header className={`relative shrink-0 sticky top-0 z-30 ${palette.bgCard} border-b ${palette.border} pt-[max(0.25rem,env(safe-area-inset-top))]`}>
+          <div className="w-full px-3 sm:px-6 h-13 sm:h-16 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl overflow-hidden shadow-md shrink-0">
+              <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl overflow-hidden shadow-md ring-1 ring-white/20 shrink-0">
                 <img src="/icon.jpg" alt="Pixora" className="w-full h-full object-cover" />
               </div>
               <div className="min-w-0">
-                <h1 className={`font-editorial font-bold text-lg sm:text-2xl leading-none tracking-tight ${palette.textPrimary} truncate`}>
+                <h1 className={`font-editorial font-bold text-base sm:text-2xl leading-none tracking-tight ${palette.textPrimary} truncate`}>
                   Pixora
                 </h1>
                 <p className={`text-[11px] ${palette.textSecondary} hidden sm:block mt-0.5 truncate`}>
@@ -2738,18 +2743,18 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         </header>
 
         {/* KONTEN UTAMA FULL-PAGE */}
-        <main className="flex-1 w-full px-3 sm:px-6 py-3 sm:py-4 lg:py-5 flex flex-col lg:flex-row gap-3.5 sm:gap-5 lg:gap-6 lg:overflow-hidden min-h-0">
+        <main className="relative z-10 flex-1 w-full px-2.5 sm:px-6 py-2.5 sm:py-4 lg:py-5 flex flex-col lg:flex-row gap-3 sm:gap-5 lg:gap-6 lg:overflow-hidden min-h-0">
 
           {/* SIDEBAR KALENDER */}
           <aside
             className={`${
               showMobileCalendar ? 'block' : 'hidden'
-            } lg:block w-full lg:w-[355px] xl:w-[375px] shrink-0 lg:h-full space-y-4 pb-2 overscroll-contain ${
+            } lg:block w-full lg:w-[355px] xl:w-[375px] shrink-0 lg:h-full space-y-3.5 pb-2 overscroll-contain ${
               isAnyPopupOpen ? 'overflow-hidden' : 'lg:overflow-y-auto no-scrollbar'
             }`}
           >
-            <div className={`${palette.bgCard} rounded-3xl border ${palette.border} p-4 sm:p-5 shadow-sm`}>
-              <div className={`grid grid-cols-4 gap-1 p-1 rounded-2xl ${palette.bgSoft} border ${palette.border} mb-4`}>
+            <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl border ${palette.border} p-3.5 sm:p-5 shadow-sm`}>
+              <div className={`grid grid-cols-4 gap-1 p-1 rounded-2xl ${palette.bgSoft} border ${palette.border} mb-3.5`}>
                 {([
                   ['all', 'Semua'],
                   ['today', 'Hari Ini'],
@@ -2777,15 +2782,15 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 ))}
               </div>
 
-              <div className="flex items-center justify-between mb-3.5">
+              <div className="flex items-center justify-between mb-3">
                 <div className="flex items-center gap-1">
                   <select
                     value={calMonth}
                     onChange={(e) => setCalMonth(Number(e.target.value))}
-                    className={`font-editorial font-bold text-lg ${palette.textPrimary} bg-transparent px-2 py-1 rounded-xl cursor-pointer focus:outline-none`}
+                    className={`font-editorial font-bold text-base sm:text-lg ${palette.textPrimary} bg-transparent px-1.5 py-1 rounded-xl cursor-pointer focus:outline-none`}
                   >
                     {NAMA_BULAN.map((nama, i) => (
-                      <option key={nama} value={i} className={`${palette.bgCard} ${palette.textPrimary} text-sm font-sans`}>
+                      <option key={nama} value={i} className="bg-zinc-900 text-zinc-100 text-sm font-sans">
                         {nama}
                       </option>
                     ))}
@@ -2793,10 +2798,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   <select
                     value={calYear}
                     onChange={(e) => setCalYear(Number(e.target.value))}
-                    className={`font-mono font-semibold text-sm ${palette.textSecondary} bg-transparent px-2 py-1 rounded-xl cursor-pointer focus:outline-none`}
+                    className={`font-mono font-semibold text-xs sm:text-sm ${palette.textSecondary} bg-transparent px-1.5 py-1 rounded-xl cursor-pointer focus:outline-none`}
                   >
                     {Array.from({ length: 11 }, (_, i) => 2020 + i).map((y) => (
-                      <option key={y} value={y} className={`${palette.bgCard} ${palette.textPrimary}`}>
+                      <option key={y} value={y} className="bg-zinc-900 text-zinc-100">
                         {y}
                       </option>
                     ))}
@@ -2824,12 +2829,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </div>
               </div>
 
-              <div className={`grid grid-cols-7 gap-1.5 text-center mb-2 text-[10px] font-mono font-semibold uppercase ${palette.textSecondary}`}>
+              <div className={`grid grid-cols-7 gap-1 text-center mb-1.5 text-[10px] font-mono font-semibold uppercase ${palette.textSecondary}`}>
                 <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span>
                 <span className={palette.text}>Sab</span><span className={palette.text}>Min</span>
               </div>
 
-              <div className="grid grid-cols-7 gap-1.5">
+              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
                 {Array.from({ length: startOffset }).map((_, i) => <div key={`empty-${i}`} className="aspect-square" />)}
                 {Array.from({ length: daysInMonth }).map((_, idx) => {
                   const day = idx + 1;
@@ -2848,7 +2853,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         const pid = e.dataTransfer.getData('text/plain');
                         if (pid) handleDropToDate(pid, dateStr);
                       }}
-                      className={`group relative aspect-square rounded-2xl overflow-hidden flex flex-col items-center justify-center text-xs font-mono transition-transform duration-200 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
+                      className={`group relative aspect-square rounded-xl sm:rounded-2xl overflow-hidden flex flex-col items-center justify-center text-xs font-mono transition-transform duration-200 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                         isSelected
                           ? `${dayPhotos.length === 0 ? `${palette.bg} text-white` : ''} ring-2 ${palette.ring} scale-105 shadow-md z-10 font-bold`
                           : isToday
@@ -2879,7 +2884,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 })}
               </div>
 
-              <div className={`mt-4 pt-3.5 border-t ${palette.border} space-y-2`}>
+              <div className={`mt-3.5 pt-3 border-t ${palette.border} space-y-2`}>
                 <div className={`flex items-center justify-between text-[11px] font-semibold ${palette.textSecondary}`}>
                   <span className="flex items-center gap-1.5">
                     <CalendarSearch className={`w-3.5 h-3.5 ${palette.text}`} /> Rentang Kustom
@@ -2901,7 +2906,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       onChange={(val) => { setRangeStart(val); setQuickFilter(val || rangeEnd ? 'range' : 'all'); }}
                       placeholder="Pilih tanggal"
                       showIcon={false}
-                      className={`w-full px-2.5 py-2 rounded-xl ${palette.bgMain} border ${palette.border} text-[11px] font-medium`}
+                      className={`w-full px-2.5 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-[11px] font-medium`}
                     />
                   </div>
                   <div>
@@ -2911,15 +2916,15 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       onChange={(val) => { setRangeEnd(val); setQuickFilter(rangeStart || val ? 'range' : 'all'); }}
                       placeholder="Pilih tanggal"
                       showIcon={false}
-                      className={`w-full px-2.5 py-2 rounded-xl ${palette.bgMain} border ${palette.border} text-[11px] font-medium`}
+                      className={`w-full px-2.5 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-[11px] font-medium`}
                     />
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className={`${palette.bgCard} rounded-3xl border ${palette.border} p-4 sm:p-5 shadow-sm`}>
-              <div className="flex items-center justify-between mb-3">
+            <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl border ${palette.border} p-3.5 sm:p-5 shadow-sm`}>
+              <div className="flex items-center justify-between mb-2.5">
                 <span className={`text-xs font-bold uppercase tracking-wider ${palette.textSecondary} flex items-center gap-1.5`}>
                   <Flame className={`w-3.5 h-3.5 ${palette.text}`} /> Aktivitas {calYear}
                 </span>
@@ -2927,7 +2932,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   {monthCounts.reduce((a, b) => a + b, 0)} foto
                 </span>
               </div>
-              <div className="grid grid-cols-6 gap-1.5 mb-3.5">
+              <div className="grid grid-cols-6 gap-1.5 mb-3">
                 {BULAN_SINGKAT.map((label, idx) => {
                   const count = monthCounts[idx];
                   const ym = `${calYear}-${padZero(idx + 1)}`;
@@ -2940,12 +2945,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         if (isSel) { setQuickFilter('all'); setSelectedMonth(null); }
                         else { setQuickFilter('month'); setSelectedMonth(ym); setSelectedDate(null); setShowMobileCalendar(false); }
                       }}
-                      className={`py-2 rounded-xl text-center border text-[10px] transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
+                      className={`py-1.5 rounded-xl text-center border text-[10px] transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                         isSel
                           ? `${palette.bg} text-white border-transparent shadow-sm scale-105`
                           : count >= 1
-                          ? `${palette.bgMain} ${palette.textPrimary} ${palette.border} hover:opacity-85`
-                          : `${palette.bgMain} ${palette.textSecondary} border-transparent hover:opacity-85`
+                          ? `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-85`
+                          : `${palette.bgSoft} ${palette.textSecondary} border-transparent hover:opacity-85`
                       }`}
                     >
                       <div className="font-bold">{label}</div>
@@ -2957,17 +2962,17 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 })}
               </div>
 
-              <div className={`grid grid-cols-3 gap-2 pt-3 border-t ${palette.border} text-center`}>
-                <div className={`${palette.bgMain} rounded-2xl p-2.5`}>
-                  <p className={`font-mono font-bold text-base ${palette.textPrimary}`}>{stats.total}</p>
+              <div className={`grid grid-cols-3 gap-2 pt-2.5 border-t ${palette.border} text-center`}>
+                <div className={`${palette.bgSoft} rounded-2xl p-2`}>
+                  <p className={`font-mono font-bold text-sm sm:text-base ${palette.textPrimary}`}>{stats.total}</p>
                   <p className={`text-[10px] ${palette.textSecondary}`}>Total Foto</p>
                 </div>
-                <div className={`${palette.bgMain} rounded-2xl p-2.5`}>
-                  <p className={`font-mono font-bold text-base ${palette.textPrimary}`}>{stats.days}</p>
+                <div className={`${palette.bgSoft} rounded-2xl p-2`}>
+                  <p className={`font-mono font-bold text-sm sm:text-base ${palette.textPrimary}`}>{stats.days}</p>
                   <p className={`text-[10px] ${palette.textSecondary}`}>Hari Aktif</p>
                 </div>
-                <div className={`${palette.bgMain} rounded-2xl p-2.5`}>
-                  <p className={`font-mono font-bold text-base ${palette.text}`}>{stats.favs}</p>
+                <div className={`${palette.bgSoft} rounded-2xl p-2`}>
+                  <p className={`font-mono font-bold text-sm sm:text-base ${palette.text}`}>{stats.favs}</p>
                   <p className={`text-[10px] ${palette.textSecondary}`}>Favorit</p>
                 </div>
               </div>
@@ -2975,12 +2980,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </aside>
 
           {/* KANVAS GALERI KANAN */}
-          <section className="flex-1 w-full min-w-0 flex flex-col lg:h-full lg:overflow-hidden gap-3 sm:gap-5">
-            {/* BILAH KONTROL GALERI */}
+          <section className="flex-1 w-full min-w-0 flex flex-col lg:h-full lg:overflow-hidden gap-2.5 sm:gap-4 lg:gap-5">
+            {/* BILAH KONTROL GALERI GLASS */}
             <div className={`shrink-0 ${palette.bgCard} rounded-2xl sm:rounded-3xl border ${palette.border} p-3 sm:p-5 space-y-2.5 sm:space-y-3.5 shadow-sm`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
                 <div>
-                  <h2 className={`font-editorial font-bold text-lg sm:text-[26px] ${palette.textPrimary} leading-tight`}>
+                  <h2 className={`font-editorial font-bold text-base sm:text-[26px] ${palette.textPrimary} leading-tight`}>
                     {quickFilter === 'date' && selectedDate
                       ? formatTanggalLengkap(selectedDate)
                       : quickFilter === 'today'
@@ -3044,7 +3049,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Cari judul, album, lokasi..."
-                      className={`w-full pl-8 pr-3 py-2 rounded-xl ${palette.bgMain} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
+                      className={`w-full pl-8 pr-3 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
                     />
                   </div>
                   <button
@@ -3061,18 +3066,18 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   <select
                     value={selectedLocation}
                     onChange={(e) => setSelectedLocation(e.target.value)}
-                    className={`px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold ${palette.bgMain} border ${palette.border} ${palette.textPrimary} cursor-pointer truncate sm:max-w-[170px]`}
+                    className={`px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} cursor-pointer truncate sm:max-w-[170px]`}
                   >
-                    <option value="Semua">Semua Lokasi ({uniqueLocations.length})</option>
+                    <option value="Semua" className="bg-zinc-900 text-zinc-100">Lokasi ({uniqueLocations.length})</option>
                     {uniqueLocations.map((loc) => (
-                      <option key={loc} value={loc}>{loc}</option>
+                      <option key={loc} value={loc} className="bg-zinc-900 text-zinc-100">{loc}</option>
                     ))}
                   </select>
 
                   <button
                     type="button"
                     onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
-                    className={`flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold ${palette.bgMain} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
+                    className={`flex items-center justify-center gap-1 px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
                   >
                     <ArrowDownUp className={`w-3.5 h-3.5 ${palette.text}`} />
                     <span>{sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}</span>
@@ -3082,10 +3087,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     type="button"
                     onClick={() => { setQuickAlbumName(''); setShowAddAlbumModal(true); }}
                     title="Tambah Album Baru"
-                    className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 border ${palette.border} transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
+                    className={`flex items-center justify-center gap-1 px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold ${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 border ${palette.border} transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
                   >
                     <FolderPlus className={`w-3.5 h-3.5 ${palette.text}`} />
-                    <span>Tambah Album</span>
+                    <span>Album</span>
                   </button>
                 </div>
               </div>
@@ -3096,7 +3101,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     <button
                       key={alb}
                       onClick={() => setSelectedAlbum(alb)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
+                      className={`px-3 py-1 rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                         selectedAlbum === alb
                           ? `${palette.bg} text-white shadow-sm`
                           : `${palette.bgSoft} ${palette.textSecondary} hover:opacity-85`
@@ -3136,24 +3141,24 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
             {/* AREA SCROLL KHUSUS FOTO GALERI */}
             <div
-              className={`flex-1 pr-0 sm:pr-1 pb-[calc(5.5rem+env(safe-area-inset-bottom))] lg:pb-12 min-h-0 overscroll-contain transform-gpu [-webkit-overflow-scrolling:touch] ${
+              className={`flex-1 pr-0 sm:pr-1 pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-12 min-h-0 overscroll-contain transform-gpu [-webkit-overflow-scrolling:touch] ${
                 isAnyPopupOpen ? 'overflow-hidden' : 'lg:overflow-y-auto'
               }`}
             >
               {loading ? (
-                <div className={`text-center py-24 text-sm ${palette.textSecondary}`}>Memuat galeri dari cloud...</div>
+                <div className={`text-center py-20 text-xs sm:text-sm ${palette.textSecondary}`}>Memuat galeri dari cloud...</div>
               ) : filteredPhotos.length === 0 ? (
-                <div className={`${palette.bgCard} rounded-3xl border ${palette.border} p-8 sm:p-12 text-center shadow-sm`}>
-                  <div className={`w-14 h-14 sm:w-16 sm:h-16 rounded-2xl ${palette.bgMain} border ${palette.border} ${palette.text} flex items-center justify-center mx-auto mb-4`}>
-                    <CameraOff className="w-7 h-7 sm:w-8 sm:h-8" />
+                <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl border ${palette.border} p-7 sm:p-12 text-center shadow-sm`}>
+                  <div className={`w-12 h-12 sm:w-16 sm:h-16 rounded-2xl ${palette.bgSoft} border ${palette.border} ${palette.text} flex items-center justify-center mx-auto mb-3.5`}>
+                    <CameraOff className="w-6 h-6 sm:w-8 sm:h-8" />
                   </div>
-                  <h3 className={`font-editorial font-bold text-lg sm:text-xl ${palette.textPrimary}`}>
+                  <h3 className={`font-editorial font-bold text-base sm:text-xl ${palette.textPrimary}`}>
                     Tidak Ada Momen Ditemukan
                   </h3>
-                  <p className={`text-xs sm:text-sm ${palette.textSecondary} max-w-md mx-auto mt-2`}>
+                  <p className={`text-xs sm:text-sm ${palette.textSecondary} max-w-md mx-auto mt-1.5`}>
                     Belum ada foto pada tanggal atau filter ini. Kamu bisa langsung mengunggah momen baru di sini.
                   </p>
-                  <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+                  <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
                     {hasActiveFilter && (
                       <button
                         onClick={resetAllFilters}
@@ -3246,7 +3251,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   ))}
                 </div>
               ) : viewMode === 'timeline' ? (
-                <div className={`relative pl-6 sm:pl-10 space-y-6 sm:space-y-8 before:content-[''] before:absolute before:left-[11px] sm:before:left-[19px] before:top-4 before:bottom-4 before:w-[2px] ${palette.border}`}>
+                <div className={`relative pl-6 sm:pl-10 space-y-5 sm:space-y-8 before:content-[''] before:absolute before:left-[11px] sm:before:left-[19px] before:top-4 before:bottom-4 before:w-[2px] ${palette.border}`}>
                   {groupedDates.map(([dateStr, items]) => {
                     const locs = [...new Set(items.map((i) => i.location).filter(Boolean))].join(' • ');
                     const parts = dateStr.split('-').map(Number);
@@ -3264,7 +3269,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         <div className={`${palette.bgCard} rounded-2xl border ${palette.border} px-3.5 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-xs`}>
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
-                              <h3 className={`font-editorial font-bold text-base sm:text-lg ${palette.textPrimary}`}>
+                              <h3 className={`font-editorial font-bold text-sm sm:text-lg ${palette.textPrimary}`}>
                                 {formatTanggalLengkap(dateStr)}
                               </h3>
                               <span className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold ${palette.softBg} ${palette.text}`}>
@@ -3328,7 +3333,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                                   <button
                                     onClick={(e) => { e.stopPropagation(); toggleSelect(photo.id); }}
                                     title="Pilih Foto"
-                                    className={`absolute top-3 left-3 z-10 p-1 flex items-center justify-center transition-opacity cursor-pointer ${
+                                    className={`absolute top-2.5 left-2.5 z-10 p-1 flex items-center justify-center transition-opacity cursor-pointer ${
                                       selectionMode || isSelected ? 'opacity-100' : 'opacity-80 sm:opacity-0 sm:group-hover:opacity-100'
                                     }`}
                                   >
@@ -3340,8 +3345,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                                   </button>
                                 </div>
 
-                                <div className="flex-1 p-4 sm:p-6 flex flex-col justify-between min-w-0">
-                                  <div className="space-y-2.5">
+                                <div className="flex-1 p-3.5 sm:p-6 flex flex-col justify-between min-w-0">
+                                  <div className="space-y-2">
                                     <div className="flex items-center justify-between gap-2">
                                       <span className={`px-2.5 py-0.5 rounded-xl text-[10px] font-mono uppercase ${palette.bgSoft} ${palette.textSecondary}`}>
                                         {photo.category || 'Album'}
@@ -3367,7 +3372,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                                     </div>
 
                                     {manualTitle && (
-                                      <h4 className={`font-editorial font-bold text-lg sm:text-2xl ${palette.textPrimary} leading-snug`}>
+                                      <h4 className={`font-editorial font-bold text-base sm:text-2xl ${palette.textPrimary} leading-snug`}>
                                         {manualTitle}
                                       </h4>
                                     )}
@@ -3379,7 +3384,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                                     )}
                                   </div>
 
-                                  <div className={`pt-3 mt-4 border-t ${palette.border} flex items-center justify-between gap-2 text-[11px] ${palette.textSecondary}`}>
+                                  <div className={`pt-2.5 mt-3 border-t ${palette.border} flex items-center justify-between gap-2 text-[11px] ${palette.textSecondary}`}>
                                     <span className="flex items-center gap-1 truncate min-w-0">
                                       {photo.location && (
                                         <>
@@ -3452,7 +3457,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   })}
                 </div>
               ) : (
-                <div className="space-y-4 sm:space-y-5">
+                <div className="space-y-3.5 sm:space-y-5">
                   {groupedByAlbum.map(([albumName, items]) => {
                     const isCollapsed = collapsedAlbums.has(albumName);
                     return (
@@ -3460,30 +3465,30 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         key={albumName}
                         className={`${palette.bgCard} rounded-2xl sm:rounded-3xl border ${palette.border} overflow-hidden shadow-xs`}
                       >
-                        <div className={`px-4 sm:px-5 py-3.5 flex items-center justify-between gap-3 ${palette.bgSoft} border-b ${palette.border}`}>
+                        <div className={`px-3.5 sm:px-5 py-3 flex items-center justify-between gap-2.5 ${palette.bgSoft} border-b ${palette.border}`}>
                           <button
                             type="button"
                             onClick={() => toggleAlbumCollapse(albumName)}
-                            className="flex items-center gap-3 min-w-0 text-left flex-1 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]"
+                            className="flex items-center gap-2.5 min-w-0 text-left flex-1 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]"
                           >
                             <ChevronDown
                               className={`w-4 h-4 ${palette.text} shrink-0 transition-transform duration-200 ${
                                 isCollapsed ? '-rotate-90' : ''
                               }`}
                             />
-                            <div className={`w-9 h-9 rounded-xl ${palette.bgMain} border ${palette.border} flex items-center justify-center shrink-0`}>
+                            <div className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl ${palette.bgCard} border ${palette.border} flex items-center justify-center shrink-0`}>
                               <Folder className={`w-4 h-4 ${palette.text}`} />
                             </div>
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <h3 className={`font-editorial font-bold text-base sm:text-lg ${palette.textPrimary} truncate`}>
+                                <h3 className={`font-editorial font-bold text-sm sm:text-lg ${palette.textPrimary} truncate`}>
                                   {albumName}
                                 </h3>
-                                <span className={`px-2 py-0.5 rounded-xl text-[10px] font-mono ${palette.bgMain} ${palette.textSecondary} shrink-0`}>
+                                <span className={`px-2 py-0.5 rounded-xl text-[10px] font-mono ${palette.bgSoft} ${palette.textSecondary} shrink-0`}>
                                   {items.length} foto
                                 </span>
                               </div>
-                              <p className={`text-[11px] ${palette.textSecondary} truncate`}>
+                              <p className={`text-[10px] sm:text-[11px] ${palette.textSecondary} truncate`}>
                                 Pixora / {albumName}
                               </p>
                             </div>
@@ -3500,7 +3505,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         </div>
 
                         {!isCollapsed && (
-                          <div className="p-3 sm:p-5 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5 sm:gap-4">
+                          <div className="p-2.5 sm:p-5 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-2.5 sm:gap-4">
                             {items.map((photo) => (
                               <PhotoCard
                                 key={photo.id}
@@ -3545,10 +3550,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </section>
         </main>
 
-        {/* BOTTOM NAVIGATION BAR KHUSUS MOBILE (SERAGAM iOS & ANDROID) */}
+        {/* BOTTOM NAVIGATION BAR GLASS KHUSUS MOBILE */}
         {selectedIds.size === 0 && !isAnyPopupOpen && (
-          <nav className="lg:hidden fixed bottom-1.5 left-3 right-3 z-30 pb-[max(0.25rem,env(safe-area-inset-bottom))] pointer-events-none">
-            <div className="pointer-events-auto max-w-md mx-auto px-2 py-1.5 rounded-full bg-zinc-900/75 dark:bg-zinc-900/80 backdrop-blur-2xl border border-white/15 shadow-2xl grid grid-cols-5 items-center text-white [-webkit-tap-highlight-color:transparent]">
+          <nav className="lg:hidden fixed bottom-2 left-3 right-3 z-30 pb-[max(0.2rem,env(safe-area-inset-bottom))] pointer-events-none">
+            <div className="pointer-events-auto max-w-md mx-auto px-2 py-1.5 rounded-full bg-zinc-900/65 dark:bg-zinc-900/70 backdrop-blur-2xl border border-white/20 shadow-[0_12px_32px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.18)] grid grid-cols-5 items-center text-white [-webkit-tap-highlight-color:transparent]">
               <button
                 onClick={() => { setShowMobileCalendar(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                 className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-full text-[10px] font-semibold cursor-pointer touch-manipulation transition ${
@@ -3577,7 +3582,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 aria-label="Upload Momen Baru"
                 className="flex flex-col items-center justify-center cursor-pointer touch-manipulation"
               >
-                <span className={`w-11 h-11 rounded-full ${palette.bg} text-white shadow-lg flex items-center justify-center ring-2 ring-white/25 transition active:scale-95`}>
+                <span className={`w-10 h-10 rounded-full ${palette.bg} text-white shadow-lg flex items-center justify-center ring-2 ring-white/30 transition active:scale-95`}>
                   <Plus className="w-5 h-5 text-white" />
                 </span>
               </button>
@@ -3609,12 +3614,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
         {/* MODAL TAMBAH ALBUM CEPAT */}
         {showAddAlbumModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <div className={`${palette.bgCard} rounded-3xl max-w-md w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}>
-              <div className={`px-5 sm:px-6 py-4 border-b ${palette.border} flex items-center justify-between gap-3 shrink-0`}>
-                <div className="flex items-center gap-2.5">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl max-w-md w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}>
+              <div className={`px-4 sm:px-6 py-3.5 sm:py-4 border-b ${palette.border} flex items-center justify-between gap-3 shrink-0`}>
+                <div className="flex items-center gap-2">
                   <FolderPlus className={`w-5 h-5 ${palette.text}`} />
-                  <h3 className="font-editorial font-bold text-lg sm:text-xl">Tambah Album Baru</h3>
+                  <h3 className="font-editorial font-bold text-base sm:text-xl">Tambah Album Baru</h3>
                 </div>
                 <button
                   onClick={() => setShowAddAlbumModal(false)}
@@ -3634,7 +3639,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   setQuickAlbumName('');
                   setShowAddAlbumModal(false);
                 }}
-                className="p-5 sm:p-6 space-y-4 overflow-y-auto"
+                className="p-4 sm:p-6 space-y-4 overflow-y-auto"
               >
                 <div>
                   <label className="block text-xs font-semibold mb-1.5">Nama Album</label>
@@ -3645,7 +3650,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     value={quickAlbumName}
                     onChange={(e) => setQuickAlbumName(e.target.value)}
                     placeholder="Misal: Liburan Bali, Wisuda, Keluarga..."
-                    className={`w-full px-3.5 py-2.5 rounded-xl ${palette.bgMain} border ${palette.border} text-xs focus:outline-none`}
+                    className={`w-full px-3.5 py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs focus:outline-none`}
                   />
                 </div>
                 <div className="flex items-center justify-end gap-2 pt-1">
@@ -3670,12 +3675,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
         {/* MODAL PENGATURAN PIXORA */}
         {showSettings && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <div className={`${palette.bgCard} rounded-3xl max-w-xl w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}>
-              <div className={`px-5 sm:px-6 py-4 border-b ${palette.border} flex items-center justify-between gap-3 shrink-0`}>
-                <div className="flex items-center gap-2.5">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl max-w-xl w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}>
+              <div className={`px-4 sm:px-6 py-3.5 sm:py-4 border-b ${palette.border} flex items-center justify-between gap-3 shrink-0`}>
+                <div className="flex items-center gap-2">
                   <Settings className={`w-5 h-5 ${palette.text}`} />
-                  <h3 className="font-editorial font-bold text-lg sm:text-xl">Pengaturan Pixora</h3>
+                  <h3 className="font-editorial font-bold text-base sm:text-xl">Pengaturan Pixora</h3>
                 </div>
                 <button
                   onClick={() => { setShowSettings(false); setEditingAlbumName(null); }}
@@ -3685,7 +3690,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </button>
               </div>
 
-              <div className="px-5 sm:px-6 pt-4 shrink-0">
+              <div className="px-4 sm:px-6 pt-3.5 shrink-0">
                 <div className={`grid grid-cols-4 gap-1 p-1 rounded-2xl ${palette.bgSoft} border ${palette.border}`}>
                   {([
                     ['appearance', Palette, 'Palet'],
@@ -3710,11 +3715,11 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </div>
               </div>
 
-              <div className="p-5 sm:p-6 space-y-5 overflow-y-auto">
+              <div className="p-4 sm:p-6 space-y-5 overflow-y-auto">
                 {settingsTab === 'appearance' && (
                   <div>
                     <label className={`block text-xs font-semibold ${palette.textSecondary} uppercase tracking-wider mb-2.5`}>
-                      Pilihan Palet Tema Pixora ({PALETTE_KEYS.length} Palet)
+                      Pilihan Palet Tema Glass ({PALETTE_KEYS.length} Palet)
                     </label>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {PALETTE_KEYS.map((key) => {
@@ -3725,10 +3730,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                             key={key}
                             type="button"
                             onClick={() => changePalette(key)}
-                            className={`flex items-center justify-between gap-3 p-3.5 rounded-2xl border text-left transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
+                            className={`flex items-center justify-between gap-3 p-3 rounded-2xl border text-left transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                               active
                                 ? `${spec.bg} text-white border-transparent shadow-sm`
-                                : `${palette.bgMain} ${palette.border} ${palette.textPrimary} hover:opacity-90`
+                                : `${palette.bgSoft} ${palette.border} ${palette.textPrimary} hover:opacity-90`
                             }`}
                           >
                             <div className="min-w-0">
@@ -3747,7 +3752,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
                 {settingsTab === 'profile' && (
                   <form onSubmit={saveProfileName} className="space-y-4">
-                    <div className={`p-3.5 rounded-2xl ${palette.bgMain} border ${palette.border} text-xs space-y-1`}>
+                    <div className={`p-3.5 rounded-2xl ${palette.bgSoft} border ${palette.border} text-xs space-y-1`}>
                       <div className="flex justify-between gap-2">
                         <span className={palette.textSecondary}>Email</span>
                         <span className="font-mono truncate">{profile.email}</span>
@@ -3766,7 +3771,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         value={displayName}
                         onChange={(e) => setDisplayName(e.target.value)}
                         placeholder="Nama lengkap kamu"
-                        className={`w-full px-3.5 py-2.5 rounded-xl ${palette.bgMain} border ${palette.border} text-xs focus:outline-none`}
+                        className={`w-full px-3.5 py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs focus:outline-none`}
                       />
                     </div>
 
@@ -3806,7 +3811,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         value={newAlbumInput}
                         onChange={(e) => setNewAlbumInput(e.target.value)}
                         placeholder="Ketik nama album baru..."
-                        className={`flex-1 px-3.5 py-2.5 rounded-xl ${palette.bgMain} border ${palette.border} text-xs focus:outline-none`}
+                        className={`flex-1 px-3.5 py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs focus:outline-none`}
                       />
                       <button
                         type="submit"
@@ -3827,7 +3832,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                           return (
                             <div
                               key={alb}
-                              className={`flex items-center justify-between gap-2 p-3 rounded-2xl ${palette.bgMain} border ${palette.border}`}
+                              className={`flex items-center justify-between gap-2 p-3 rounded-2xl ${palette.bgSoft} border ${palette.border}`}
                             >
                               {isEditing ? (
                                 <div className="flex-1 flex items-center gap-2">
@@ -3901,7 +3906,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
                 {settingsTab === 'sync' && (
                   <div className="space-y-4">
-                    <div className={`p-4 rounded-2xl ${palette.bgMain} border ${palette.border} space-y-2`}>
+                    <div className={`p-4 rounded-2xl ${palette.bgSoft} border ${palette.border} space-y-2`}>
                       <div className="flex items-center justify-between text-xs">
                         <span className={`${palette.textSecondary} flex items-center gap-1.5`}>
                           <HardDrive className={`w-4 h-4 ${palette.text}`} /> Foto Terhubung Google Drive
@@ -3933,10 +3938,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {/* FLOATING BULK ACTION BAR */}
+        {/* FLOATING BULK ACTION BAR GLASS */}
         {selectedIds.size > 0 && (
-          <div className="fixed bottom-4 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-40 flex flex-wrap items-center justify-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-zinc-900 text-white shadow-2xl border border-zinc-700 sm:max-w-[95vw] pb-[max(0.65rem,env(safe-area-inset-bottom))] animate-modal">
-            <div className="flex items-center gap-2 pr-2 border-r border-zinc-700">
+          <div className="fixed bottom-4 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-40 flex flex-wrap items-center justify-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-zinc-900/80 backdrop-blur-2xl text-white shadow-2xl border border-white/15 sm:max-w-[95vw] pb-[max(0.65rem,env(safe-area-inset-bottom))] animate-modal">
+            <div className="flex items-center gap-2 pr-2 border-r border-white/15">
               <span className={`w-6 h-6 rounded-full ${palette.bg} text-xs font-mono font-bold flex items-center justify-center`}>
                 {selectedIds.size}
               </span>
@@ -3951,7 +3956,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <span>Favorit</span>
             </button>
 
-            <div className="w-36 sm:w-44">
+            <div className="w-32 sm:w-44">
               <AlbumDropdown
                 value=""
                 albums={allAlbums}
@@ -3992,15 +3997,15 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
         {/* MODAL UPLOAD MASSAL & EDIT FOTO */}
         {showModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <div className={`${palette.bgCard} rounded-3xl max-w-xl w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}>
-              <div className={`px-5 sm:px-6 py-4 border-b ${palette.border} flex items-center justify-between gap-3 shrink-0`}>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl max-w-xl w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}>
+              <div className={`px-4 sm:px-6 py-3.5 sm:py-4 border-b ${palette.border} flex items-center justify-between gap-3 shrink-0`}>
                 <div>
-                  <h3 className="font-editorial font-bold text-lg sm:text-xl">
+                  <h3 className="font-editorial font-bold text-base sm:text-xl">
                     {editingPhoto ? 'Edit Detail Momen' : 'Abadikan Momen Baru'}
                   </h3>
                   {!editingPhoto && (
-                    <p className={`text-[11px] ${palette.textSecondary} mt-0.5`}>
+                    <p className={`text-[10px] sm:text-[11px] ${palette.textSecondary} mt-0.5`}>
                       Otomatis masuk ke tanggal masing-masing foto • Tetap rapi dalam 1 folder album
                     </p>
                   )}
@@ -4010,11 +4015,11 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </button>
               </div>
 
-              <form onSubmit={handleSavePhoto} className="p-5 sm:p-6 space-y-4 overflow-y-auto">
+              <form onSubmit={handleSavePhoto} className="p-4 sm:p-6 space-y-3.5 sm:space-y-4 overflow-y-auto">
                 {editingPhoto ? (
                   <div className="space-y-3">
                     {previewUrls[0] && (
-                      <div className={`w-full h-56 sm:h-72 rounded-2xl overflow-hidden border ${palette.border} ${palette.bgMain}`}>
+                      <div className={`w-full h-52 sm:h-72 rounded-2xl overflow-hidden border ${palette.border} ${palette.bgSoft}`}>
                         <img
                           src={previewUrls[0]}
                           alt={form.title || 'Preview Foto'}
@@ -4034,7 +4039,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         placeholder="Masukkan nama file foto..."
                         value={form.camera}
                         onChange={(e) => setForm({ ...form, camera: e.target.value })}
-                        className={`w-full px-3.5 py-2.5 rounded-xl ${palette.bgMain} border ${palette.border} text-xs font-mono focus:outline-none`}
+                        className={`w-full px-3.5 py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs font-mono focus:outline-none`}
                       />
                     </div>
                   </div>
@@ -4097,7 +4102,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         </div>
                         <div className={`grid gap-2.5 ${previewUrls.length === 1 ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3'}`}>
                           {previewUrls.map((src, idx) => (
-                            <div key={idx} className={`rounded-xl overflow-hidden border ${palette.border} ${palette.bgMain} flex flex-col`}>
+                            <div key={idx} className={`rounded-xl overflow-hidden border ${palette.border} ${palette.bgSoft} flex flex-col`}>
                               <div className={`relative ${previewUrls.length === 1 ? 'h-44' : 'aspect-square'}`}>
                                 <img src={src} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover object-[50%_22%]" />
                                 {filesToUpload.length > 0 && (
@@ -4148,7 +4153,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                           setFileDates(filesToUpload.map((f) => extractFileDateStr(f, val)));
                         }
                       }}
-                      className={`w-full px-3 py-2 rounded-xl ${palette.bgMain} border ${palette.border} text-xs font-medium`}
+                      className={`w-full px-3 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs font-medium`}
                     />
                   </div>
                   <div className="sm:col-span-2 sm:col-start-2">
@@ -4166,12 +4171,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     <select
                       value={form.tone}
                       onChange={(e) => setForm({ ...form, tone: e.target.value as Photo['tone'] })}
-                      className={`w-full px-3 py-2 rounded-xl ${palette.bgMain} border ${palette.border} text-xs`}
+                      className={`w-full px-3 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs`}
                     >
-                      <option value="original">Asli</option>
-                      <option value="bw">Hitam Putih</option>
-                      <option value="vintage">Vintage</option>
-                      <option value="cinematic">Sinematik</option>
+                      <option value="original" className="bg-zinc-900 text-zinc-100">Asli</option>
+                      <option value="bw" className="bg-zinc-900 text-zinc-100">Hitam Putih</option>
+                      <option value="vintage" className="bg-zinc-900 text-zinc-100">Vintage</option>
+                      <option value="cinematic" className="bg-zinc-900 text-zinc-100">Sinematik</option>
                     </select>
                   </div>
                 </div>
@@ -4186,7 +4191,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       placeholder="Kosongkan jika tanpa judul"
                       value={form.title}
                       onChange={(e) => setForm({ ...form, title: e.target.value })}
-                      className={`w-full px-3.5 py-2 rounded-xl ${palette.bgMain} border ${palette.border} text-xs`}
+                      className={`w-full px-3.5 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs`}
                     />
                   </div>
 
@@ -4211,7 +4216,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       placeholder={detectingLocation ? 'Mendeteksi lokasi otomatis...' : 'Lokasi otomatis / ketik manual'}
                       value={form.location}
                       onChange={(e) => setForm({ ...form, location: e.target.value })}
-                      className={`w-full px-3.5 py-2 rounded-xl ${palette.bgMain} border ${palette.border} text-xs`}
+                      className={`w-full px-3.5 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs`}
                     />
                     {form.coords && (
                       <p className={`text-[10px] font-mono ${palette.textSecondary} mt-1`}>
@@ -4226,7 +4231,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   placeholder="Cerita di balik foto ini..."
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className={`w-full px-3.5 py-2 rounded-xl ${palette.bgMain} border ${palette.border} text-xs`}
+                  className={`w-full px-3.5 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs`}
                 />
 
                 <div className="flex items-center justify-between gap-2 pt-2">
@@ -4255,9 +4260,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {/* CAROUSEL VIEW + ACTION DOCK */}
+        {/* CAROUSEL VIEW + ACTION DOCK GLASS */}
         {activeCarouselPhoto && carouselIndex !== null && (
-          <div className="fixed inset-0 z-[70] bg-black/95 backdrop-blur-2xl flex flex-col h-[100dvh] w-full overflow-hidden animate-modal select-none">
+          <div className="fixed inset-0 z-[70] bg-black/92 backdrop-blur-2xl flex flex-col h-[100dvh] w-full overflow-hidden animate-modal select-none">
             <div className="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 border-b border-white/10">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="px-2.5 py-1 rounded-xl bg-white/10 border border-white/15 text-white text-xs font-mono shrink-0">
@@ -4383,7 +4388,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                             setCarouselIndex((carouselIndex - 1 + filteredPhotos.length) % filteredPhotos.length);
                             setCarouselZoom(1);
                           }}
-                          className="absolute left-1.5 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/60 hover:bg-black/85 border border-white/15 flex items-center justify-center transition cursor-pointer z-20"
+                          className="absolute left-1.5 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/55 backdrop-blur-md hover:bg-black/80 border border-white/15 flex items-center justify-center transition cursor-pointer z-20"
                         >
                           <ChevronLeft className={`w-4 h-4 sm:w-5 sm:h-5 ${palette.text}`} />
                         </button>
@@ -4392,7 +4397,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                             setCarouselIndex((carouselIndex + 1) % filteredPhotos.length);
                             setCarouselZoom(1);
                           }}
-                          className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/60 hover:bg-black/85 border border-white/15 flex items-center justify-center transition cursor-pointer z-20"
+                          className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/55 backdrop-blur-md hover:bg-black/80 border border-white/15 flex items-center justify-center transition cursor-pointer z-20"
                         >
                           <ChevronRight className={`w-5 h-5 ${palette.text}`} />
                         </button>
@@ -4422,7 +4427,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               </div>
 
               {activeCommentPhoto && carouselIndex !== null && (
-                <aside className="w-full lg:w-[370px] shrink-0 bg-[#101013] text-zinc-100 border-t lg:border-t-0 lg:border-l border-white/10 flex flex-col max-h-[42dvh] lg:max-h-full">
+                <aside className="w-full lg:w-[370px] shrink-0 bg-zinc-950/80 backdrop-blur-2xl text-zinc-100 border-t lg:border-t-0 lg:border-l border-white/10 flex flex-col max-h-[42dvh] lg:max-h-full">
                   <div className="px-4 sm:px-5 py-3 border-b border-white/10 flex items-center justify-between shrink-0">
                     <div className="flex items-center gap-2">
                       <MessageCircle className={`w-4 h-4 ${palette.text}`} />
@@ -4448,13 +4453,13 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       activeCommentList.map((c) => (
                         <div
                           key={c.id}
-                          className="p-3 rounded-2xl bg-[#09090B] border border-zinc-800 space-y-1"
+                          className="p-3 rounded-2xl bg-white/5 border border-white/10 space-y-1"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-bold text-white truncate">{c.author}</span>
-                            <span className="text-[10px] font-mono text-zinc-500 shrink-0">{c.createdAt}</span>
+                            <span className="text-[10px] font-mono text-zinc-400 shrink-0">{c.createdAt}</span>
                           </div>
-                          <p className="text-xs text-zinc-300 leading-relaxed break-words">{c.text}</p>
+                          <p className="text-xs text-zinc-200 leading-relaxed break-words">{c.text}</p>
                         </div>
                       ))
                     )}
@@ -4462,14 +4467,14 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
                   <form
                     onSubmit={(e) => handleAddComment(activeCommentPhoto, e)}
-                    className="p-3 sm:p-4 border-t border-white/10 bg-[#0D0D10] flex items-center gap-2 shrink-0"
+                    className="p-3 sm:p-4 border-t border-white/10 bg-black/30 flex items-center gap-2 shrink-0"
                   >
                     <input
                       type="text"
                       value={commentInput}
                       onChange={(e) => setCommentInput(e.target.value)}
                       placeholder="Tulis komentar..."
-                      className="flex-1 px-3.5 py-2 rounded-xl bg-[#09090B] border border-zinc-800 text-xs text-white placeholder:text-zinc-500 focus:outline-none"
+                      className="flex-1 px-3.5 py-2 rounded-xl bg-white/5 border border-white/15 text-xs text-white placeholder:text-zinc-400 focus:outline-none"
                     />
                     <button
                       type="submit"
@@ -4487,7 +4492,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               )}
 
               {showCarouselInfo && !activeCommentPhoto && (
-                <aside className="w-full lg:w-[360px] shrink-0 bg-[#101013] text-zinc-100 border-t lg:border-t-0 lg:border-l border-white/10 p-4 sm:p-6 overflow-y-auto max-h-[42dvh] lg:max-h-full space-y-4">
+                <aside className="w-full lg:w-[360px] shrink-0 bg-zinc-950/80 backdrop-blur-2xl text-zinc-100 border-t lg:border-t-0 lg:border-l border-white/10 p-4 sm:p-6 overflow-y-auto max-h-[42dvh] lg:max-h-full space-y-4">
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <IndoDateInput
                       disabled={!canModify(activeCarouselPhoto)}
@@ -4496,9 +4501,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       onChange={(val) => {
                         if (val) updatePhotoField(activeCarouselPhoto, 'date', val);
                       }}
-                      className="px-3 py-1 rounded-xl bg-[#09090B] border border-zinc-800 text-zinc-200 text-xs font-semibold"
+                      className="px-3 py-1 rounded-xl bg-white/5 border border-white/15 text-zinc-200 text-xs font-semibold"
                     />
-                    <span className="px-2.5 py-0.5 rounded-xl bg-zinc-800 text-[10px] font-mono font-semibold uppercase text-zinc-300">
+                    <span className="px-2.5 py-0.5 rounded-xl bg-white/10 text-[10px] font-mono font-semibold uppercase text-zinc-200">
                       Album: {activeCarouselPhoto.category || 'Album'}
                     </span>
                   </div>
@@ -4551,12 +4556,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                           updatePhotoField(activeCarouselPhoto, 'description', e.target.value);
                         }
                       }}
-                      className="w-full p-2.5 rounded-xl bg-[#09090B] border border-zinc-800 text-xs text-zinc-200 leading-relaxed resize-none focus:outline-none"
+                      className="w-full p-2.5 rounded-xl bg-white/5 border border-white/15 text-xs text-zinc-200 leading-relaxed resize-none focus:outline-none"
                     />
                   </div>
 
                   {activeCarouselPhoto.coords && (
-                    <div className="p-3 rounded-2xl bg-[#09090B] border border-zinc-800 text-xs font-mono">
+                    <div className="p-3 rounded-2xl bg-white/5 border border-white/10 text-xs font-mono">
                       <div className="flex justify-between gap-3">
                         <span className="text-zinc-400 shrink-0">Koordinat</span>
                         <span className="truncate text-zinc-300">{activeCarouselPhoto.coords}</span>
@@ -4681,7 +4686,7 @@ function PhotoCard({
         <button
           onClick={(e) => { e.stopPropagation(); onSelect(); }}
           title="Pilih Foto"
-          className={`absolute top-2.5 left-2.5 sm:top-3 sm:left-3 z-10 p-1 flex items-center justify-center transition-opacity cursor-pointer ${
+          className={`absolute top-2 left-2 sm:top-3 sm:left-3 z-10 p-1 flex items-center justify-center transition-opacity cursor-pointer ${
             selectionMode || isSelected ? 'opacity-100' : 'opacity-80 sm:opacity-0 sm:group-hover:opacity-100'
           }`}
         >
@@ -4693,7 +4698,7 @@ function PhotoCard({
         </button>
 
         {canEdit && (
-          <div className="absolute top-2.5 right-2.5 sm:top-3 sm:right-3 z-10 flex items-center gap-2">
+          <div className="absolute top-2 right-2 sm:top-3 sm:right-3 z-10 flex items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); onEdit(); }}
@@ -4714,11 +4719,11 @@ function PhotoCard({
         )}
 
         <div className="absolute bottom-2 left-2 right-2 sm:bottom-3 sm:left-3 sm:right-3 flex items-center justify-between gap-1 pointer-events-none">
-          <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-xl bg-black/70 text-white text-[9px] sm:text-[10px] font-semibold truncate">
+          <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-xl bg-black/55 backdrop-blur-md border border-white/10 text-white text-[9px] sm:text-[10px] font-semibold truncate">
             {photo.category || 'Album'}
           </span>
           {showDate && !photoFirstMobile && (
-            <span className="px-2.5 py-1 rounded-xl bg-white/95 dark:bg-[#101013]/95 text-zinc-800 dark:text-zinc-100 text-[10px] font-semibold shadow-sm shrink-0">
+            <span className="px-2.5 py-1 rounded-xl bg-white/85 dark:bg-zinc-900/75 backdrop-blur-md text-zinc-800 dark:text-zinc-100 text-[10px] font-semibold shadow-sm shrink-0">
               {formatTanggalIndo(photo.date)}
             </span>
           )}
