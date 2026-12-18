@@ -412,7 +412,19 @@ async function fetchDriveTokenSafe(): Promise<{
   reason?: string;
 }> {
   try {
-    const res = await fetch('/api/drive-token', { cache: 'no-store' });
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    const headers: HeadersInit = {};
+    if (session?.access_token) {
+      headers['Authorization'] = `Bearer ${session.access_token}`;
+    }
+
+    const res = await fetch('/api/drive-token', {
+      cache: 'no-store',
+      headers,
+    });
     const data = await res.json();
     const accessToken = data.accessToken || data.access_token || data.token || null;
     const folderId = data.folderId || data.folder_id || data.rootFolderId || null;
@@ -767,7 +779,7 @@ function IndoDateInput({
         onClick={(e) => {
           if (!disabled) {
             try {
-              e.currentTarget.showPicker();
+              (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
             } catch {
               // Fallback browser
             }
@@ -1909,9 +1921,18 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     lastSyncRef.current = Date.now();
     setSyncingDrive(true);
     try {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      const headers: HeadersInit = { 'Content-Type': 'application/json' };
+      if (session?.access_token) {
+        headers['Authorization'] = `Bearer ${session.access_token}`;
+      }
+
       const res = await fetch('/api/drive-sync', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({ items: driveItems }),
       });
       const data = await res.json();
@@ -2665,7 +2686,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           isAnyPopupOpen ? 'overflow-hidden h-[100dvh]' : ''
         }`}
       >
-        {/* AMBIENT GLASS GLOW */}
         <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
           <div className={`absolute -top-32 -left-24 w-[360px] h-[360px] sm:w-[520px] sm:h-[520px] rounded-full ${palette.softBg} blur-[110px] opacity-80`} />
           <div className={`absolute bottom-0 right-0 w-[300px] h-[300px] sm:w-[460px] sm:h-[460px] rounded-full ${palette.softBg} blur-[120px] opacity-60`} />
@@ -2677,7 +2697,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {/* HEADER PIXORA GLASS */}
         <header className={`relative shrink-0 sticky top-0 z-30 ${palette.bgCard} border-b ${palette.border} pt-[max(0.25rem,env(safe-area-inset-top))]`}>
           <div className="w-full px-3 sm:px-6 h-13 sm:h-16 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
@@ -2742,10 +2761,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         </header>
 
-        {/* KONTEN UTAMA FULL-PAGE */}
         <main className="relative z-10 flex-1 w-full px-2.5 sm:px-6 py-2.5 sm:py-4 lg:py-5 flex flex-col lg:flex-row gap-3 sm:gap-5 lg:gap-6 lg:overflow-hidden min-h-0">
-
-          {/* SIDEBAR KALENDER */}
           <aside
             className={`${
               showMobileCalendar ? 'block' : 'hidden'
@@ -2979,9 +2995,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
             </div>
           </aside>
 
-          {/* KANVAS GALERI KANAN */}
           <section className="flex-1 w-full min-w-0 flex flex-col lg:h-full lg:overflow-hidden gap-2.5 sm:gap-4 lg:gap-5">
-            {/* BILAH KONTROL GALERI GLASS */}
             <div className={`shrink-0 ${palette.bgCard} rounded-2xl sm:rounded-3xl border ${palette.border} p-3 sm:p-5 space-y-2.5 sm:space-y-3.5 shadow-sm`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
                 <div>
@@ -3139,7 +3153,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               </div>
             </div>
 
-            {/* AREA SCROLL KHUSUS FOTO GALERI */}
             <div
               className={`flex-1 pr-0 sm:pr-1 pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-12 min-h-0 overscroll-contain transform-gpu [-webkit-overflow-scrolling:touch] ${
                 isAnyPopupOpen ? 'overflow-hidden' : 'lg:overflow-y-auto'
@@ -3550,7 +3563,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </section>
         </main>
 
-        {/* BOTTOM NAVIGATION BAR GLASS KHUSUS MOBILE */}
         {selectedIds.size === 0 && !isAnyPopupOpen && (
           <nav className="lg:hidden fixed bottom-2 left-3 right-3 z-30 pb-[max(0.2rem,env(safe-area-inset-bottom))] pointer-events-none">
             <div className="pointer-events-auto max-w-md mx-auto px-2 py-1.5 rounded-full bg-zinc-900/65 dark:bg-zinc-900/70 backdrop-blur-2xl border border-white/20 shadow-[0_12px_32px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.18)] grid grid-cols-5 items-center text-white [-webkit-tap-highlight-color:transparent]">
@@ -3612,7 +3624,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </nav>
         )}
 
-        {/* MODAL TAMBAH ALBUM CEPAT */}
         {showAddAlbumModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl max-w-md w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}>
@@ -3673,7 +3684,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {/* MODAL PENGATURAN PIXORA */}
         {showSettings && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl max-w-xl w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}>
@@ -3938,7 +3948,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {/* FLOATING BULK ACTION BAR GLASS */}
         {selectedIds.size > 0 && (
           <div className="fixed bottom-4 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-40 flex flex-wrap items-center justify-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-zinc-900/80 backdrop-blur-2xl text-white shadow-2xl border border-white/15 sm:max-w-[95vw] pb-[max(0.65rem,env(safe-area-inset-bottom))] animate-modal">
             <div className="flex items-center gap-2 pr-2 border-r border-white/15">
@@ -3995,7 +4004,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {/* MODAL UPLOAD MASSAL & EDIT FOTO */}
         {showModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl max-w-xl w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}>
@@ -4260,7 +4268,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {/* CAROUSEL VIEW + ACTION DOCK GLASS */}
         {activeCarouselPhoto && carouselIndex !== null && (
           <div className="fixed inset-0 z-[70] bg-black/92 backdrop-blur-2xl flex flex-col h-[100dvh] w-full overflow-hidden animate-modal select-none">
             <div className="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 border-b border-white/10">

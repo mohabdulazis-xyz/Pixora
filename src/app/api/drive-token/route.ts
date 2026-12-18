@@ -1,27 +1,57 @@
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse, connection } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 
-export async function GET() {
+export async function GET(req: NextRequest) {
+  await connection();
+
   try {
-    const clientId = process.env.GOOGLE_CLIENT_ID;
-    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-    const refreshToken = process.env.GOOGLE_REFRESH_TOKEN;
-    const folderId =
-      process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID ||
-      process.env.GOOGLE_DRIVE_FOLDER_ID ||
-      null;
+    // 1. Cek autentikasi user dari Supabase (via Authorization Bearer token)
+    const authHeader = req.headers.get('authorization');
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-    if (!clientId || !clientSecret || !refreshToken) {
+    if (!supabaseUrl || !supabaseAnonKey) {
       return NextResponse.json(
-        {
-          configured: false,
-          accessToken: null,
-          folderId,
-          error: 'GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, atau GOOGLE_REFRESH_TOKEN belum lengkap',
-        },
-        { status: 400 }
+        { configured: false, error: 'Konfigurasi Supabase belum lengkap di server.' },
+        { status: 500, headers: { 'Cache-Control': 'no-store' } }
       );
     }
 
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return NextResponse.json(
+        { configured: false, error: 'Akses ditolak. Silakan login terlebih dahulu.' },
+        { status: 401, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    const token = authHeader.replace('Bearer ', '').trim();
+    const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser(token);
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { configured: false, error: 'Sesi login tidak valid atau sudah berakhir.' },
+        { status: 401, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    // 2. Ambil kredensial Google Drive dari environment variable server
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+    const refreshToken = process.env.GOOGLE_REFRESH_TOKEN;
+    const folderId = process.env.GOOGLE_DRIVE_FOLDER_ID || null;
+
+    if (!clientId || !clientSecret || !refreshToken) {
+      return NextResponse.json(
+        { configured: false, error: 'Kredensial Google Drive belum lengkap di .env / Vercel.' },
+        { status: 200, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    // 3. Tukar refresh_token menjadi access_token baru di sisi server
     const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -34,44 +64,44 @@ export async function GET() {
       cache: 'no-store',
     });
 
-    const tokenData = (await tokenRes.json()) as {
-      access_token?: string;
-      expires_in?: number;
-      error?: string;
-      error_description?: string;
-    };
-
-    if (!tokenRes.ok || !tokenData.access_token) {
+    if (!tokenRes.ok) {
+      const errText = await tokenRes.text().catch(() => '');
+      console.error('Google OAuth token error:', tokenRes.status, errText);
       return NextResponse.json(
-        {
-          configured: false,
-          accessToken: null,
-          folderId,
-          error:
-            tokenData.error_description ||
-            tokenData.error ||
-            'Gagal memperbarui access token Google Drive',
-        },
-        { status: 401 }
+        { configured: false, error: 'Gagal memperbarui token Google Drive.' },
+        { status: 502, headers: { 'Cache-Control': 'no-store' } }
       );
     }
 
-    return NextResponse.json({
-      configured: true,
-      accessToken: tokenData.access_token,
-      expiresIn: tokenData.expires_in ?? 3600,
-      folderId,
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Terjadi kesalahan pada /api/drive-token';
+    const tokenData = await tokenRes.json();
+    const accessToken = tokenData.access_token || null;
+
+    if (!accessToken) {
+      return NextResponse.json(
+        { configured: false, error: 'Access token tidak ditemukan dari respons Google.' },
+        { status: 502, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    // 4. Kembalikan access_token saja (refresh_token & client_secret tetap rahasia di server)
     return NextResponse.json(
       {
-        configured: false,
-        accessToken: null,
-        folderId: null,
-        error: message,
+        configured: true,
+        accessToken,
+        folderId,
       },
-      { status: 500 }
+      {
+        status: 200,
+        headers: {
+          'Cache-Control': 'no-store, no-cache, must-revalidate',
+        },
+      }
+    );
+  } catch (err) {
+    console.error('Error /api/drive-token:', err);
+    return NextResponse.json(
+      { configured: false, error: 'Terjadi kesalahan internal pada server.' },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
     );
   }
 }

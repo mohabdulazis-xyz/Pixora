@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 
 interface DriveSyncItem {
   id: string;
@@ -14,127 +15,150 @@ function extractDriveFileId(driveUrl: string): string | null {
   return null;
 }
 
-async function resolveGoogleDriveAccessToken(req: NextRequest): Promise<string | null> {
+async function getGoogleAccessToken(): Promise<string | null> {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
   const refreshToken = process.env.GOOGLE_REFRESH_TOKEN;
 
-  if (clientId && clientSecret && refreshToken) {
-    try {
-      const res = await fetch('https://oauth2.googleapis.com/token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          client_id: clientId,
-          client_secret: clientSecret,
-          refresh_token: refreshToken,
-          grant_type: 'refresh_token',
-        }),
-        cache: 'no-store',
-      });
+  if (!clientId || !clientSecret || !refreshToken) return null;
 
-      if (res.ok) {
-        const json = (await res.json()) as { access_token?: string };
-        if (json.access_token) return json.access_token;
-      }
-    } catch {
-      // Lanjut ke fallback /api/drive-token
-    }
-  }
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+      grant_type: 'refresh_token',
+    }),
+    cache: 'no-store',
+  });
 
-  try {
-    const tokenRes = await fetch(new URL('/api/drive-token', req.url), {
-      cache: 'no-store',
-    });
-    if (tokenRes.ok) {
-      const data = await tokenRes.json();
-      return data.accessToken || data.access_token || data.token || null;
-    }
-  } catch {
-    // Tidak ada token tersedia
-  }
-
-  return null;
+  if (!res.ok) return null;
+  const data = await res.json();
+  return data.access_token || null;
 }
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as { items?: DriveSyncItem[] };
-    const items = Array.isArray(body.items) ? body.items : [];
+    // 1. Verifikasi sesi login Supabase
+    const authHeader = req.headers.get('authorization');
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
-    if (items.length === 0) {
-      return NextResponse.json({
-        configured: true,
-        deletedIds: [],
-        fileNames: {},
-      });
+    if (!supabaseUrl || !supabaseAnonKey) {
+      return NextResponse.json(
+        { configured: false, deletedIds: [], fileNames: {}, error: 'Konfigurasi Supabase belum lengkap.' },
+        { status: 500, headers: { 'Cache-Control': 'no-store' } }
+      );
     }
 
-    const accessToken = await resolveGoogleDriveAccessToken(req);
+    if (!authHeader || !authHeader.startsWith('Bearer ')) {
+      return NextResponse.json(
+        { configured: false, deletedIds: [], fileNames: {}, error: 'Akses ditolak. Silakan login terlebih dahulu.' },
+        { status: 401, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    const token = authHeader.replace('Bearer ', '').trim();
+    const supabase = createClient(supabaseUrl, supabaseAnonKey);
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser(token);
+
+    if (authError || !user) {
+      return NextResponse.json(
+        { configured: false, deletedIds: [], fileNames: {}, error: 'Sesi login tidak valid.' },
+        { status: 401, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    // 2. Validasi payload items
+    const body = await req.json().catch(() => ({}));
+    const rawItems: unknown = body?.items;
+
+    if (!Array.isArray(rawItems) || rawItems.length === 0) {
+      return NextResponse.json(
+        { configured: true, deletedIds: [], fileNames: {} },
+        { status: 200, headers: { 'Cache-Control': 'no-store' } }
+      );
+    }
+
+    // Batasi maksimal 150 item per request agar aman dari timeout Vercel
+    const items: DriveSyncItem[] = rawItems
+      .filter((it): it is DriveSyncItem => Boolean(it && typeof it.id === 'string' && typeof it.drive_url === 'string'))
+      .slice(0, 150);
+
+    // 3. Ambil access token Google Drive di sisi server
+    const accessToken = await getGoogleAccessToken();
     if (!accessToken) {
-      return NextResponse.json({
-        configured: false,
-        deletedIds: [],
-        fileNames: {},
-        reason: 'Token Google Drive belum aktif atau tidak dikonfigurasi',
-      });
+      return NextResponse.json(
+        { configured: false, deletedIds: [], fileNames: {}, error: 'Token Google Drive belum aktif.' },
+        { status: 200, headers: { 'Cache-Control': 'no-store' } }
+      );
     }
 
     const deletedIds: string[] = [];
     const fileNames: Record<string, string> = {};
 
-    await Promise.all(
-      items.map(async (item) => {
-        const fileId = extractDriveFileId(item.drive_url || '');
-        if (!fileId) return;
+    // 4. Cek status file per batch (10 request sekaligus) agar aman dari rate limit Google
+    const BATCH_SIZE = 10;
+    for (let i = 0; i < items.length; i += BATCH_SIZE) {
+      const batch = items.slice(i, i + BATCH_SIZE);
 
-        try {
-          const metaRes = await fetch(
-            `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(
-              fileId
-            )}?fields=id,name,trashed&supportsAllDrives=true`,
-            {
-              headers: { Authorization: `Bearer ${accessToken}` },
-              cache: 'no-store',
+      await Promise.all(
+        batch.map(async (item) => {
+          const fileId = extractDriveFileId(item.drive_url);
+          if (!fileId) return;
+
+          try {
+            const metaRes = await fetch(
+              `https://www.googleapis.com/drive/v3/files/${fileId}?fields=id,name,trashed&supportsAllDrives=true`,
+              {
+                headers: { Authorization: `Bearer ${accessToken}` },
+                cache: 'no-store',
+              }
+            );
+
+            // HANYA tandai terhapus jika Google Drive benar-benar mengembalikan 404 (Not Found)
+            if (metaRes.status === 404) {
+              deletedIds.push(item.id);
+              return;
             }
-          );
 
-          if (metaRes.status === 404) {
-            deletedIds.push(item.id);
-            return;
+            // Abaikan error sementara (401, 429, 500) supaya tidak terjadi FALSE DELETE
+            if (!metaRes.ok) return;
+
+            const meta = await metaRes.json();
+            if (meta?.trashed === true) {
+              deletedIds.push(item.id);
+            } else if (meta?.name) {
+              fileNames[item.id] = String(meta.name);
+            }
+          } catch {
+            // Abaikan error jaringan sementara agar foto di Supabase tetap aman
           }
+        })
+      );
+    }
 
-          if (!metaRes.ok) {
-            return;
-          }
-
-          const meta = (await metaRes.json()) as {
-            id?: string;
-            name?: string;
-            trashed?: boolean;
-          };
-
-          if (meta.trashed) {
-            deletedIds.push(item.id);
-            return;
-          }
-
-          if (meta.name) {
-            fileNames[item.id] = meta.name;
-          }
-        } catch {
-          // Lewati item jika gangguan jaringan sesaat
-        }
-      })
+    return NextResponse.json(
+      {
+        configured: true,
+        deletedIds,
+        fileNames,
+      },
+      {
+        status: 200,
+        headers: { 'Cache-Control': 'no-store' },
+      }
     );
-
-    return NextResponse.json({
-      configured: true,
-      deletedIds,
-      fileNames,
-    });
   } catch (err) {
-    const message = err instanceof Error ? err.message : 'Gagal menyinkronkan Google Drive';
-    return NextResponse.json({ error: message }, { status: 400 });
+    console.error('Error /api/drive-sync:', err);
+    return NextResponse.json(
+      { configured: false, deletedIds: [], fileNames: {}, error: 'Terjadi kesalahan internal server.' },
+      { status: 500, headers: { 'Cache-Control': 'no-store' } }
+    );
   }
 }
