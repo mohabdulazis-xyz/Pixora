@@ -75,3 +75,22 @@
            active:scale-95 transition-all duration-150;
   }
 }
+
+/* Menyelaraskan warna autofill browser (Email & Password) agar tidak putih */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+input:-webkit-autofill:active {
+  -webkit-text-fill-color: #18181b !important;
+  -webkit-box-shadow: 0 0 0 1000px rgba(255, 255, 255, 0.8) inset !important;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+.dark input:-webkit-autofill,
+.dark input:-webkit-autofill:hover,
+.dark input:-webkit-autofill:focus,
+.dark input:-webkit-autofill:active {
+  -webkit-text-fill-color: #ffffff !important;
+  -webkit-box-shadow: 0 0 0 1000px rgba(24, 24, 27, 0.92) inset !important;
+  border-color: rgba(255, 255, 255, 0.15) !important;
+}

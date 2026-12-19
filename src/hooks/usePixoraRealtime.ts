@@ -13,12 +13,14 @@ export interface PixoraPhoto {
   caption?: string | null;
   location?: string | null;
   camera?: string | null;
+  date?: string | null;
   url?: string | null;
   drive_file_id?: string | null;
   drive_url?: string | null;
   is_favorite?: boolean | null;
   favorite?: boolean | null;
   created_at?: string | null;
+  updated_at?: string | null;
   [key: string]: any;
 }
 
