@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+wa_auth_1/
+wa_auth_2/
+wa_chat_logs/
+wa_synced_ids.json
