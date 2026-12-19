@@ -1,76 +1,96 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 
-// 1. GET Handler: Digunakan Meta saat pertama kali memverifikasi Callback URL
-export async function GET(request: NextRequest) {
-  const { searchParams } = new URL(request.url);
+const supabaseAdmin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!
+);
 
-  const mode = searchParams.get('hub.mode');
-  const token = searchParams.get('hub.verify_token');
-  const challenge = searchParams.get('hub.challenge');
-
-  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN;
-
-  if (mode === 'subscribe' && token === verifyToken) {
-    console.log('[WhatsApp Webhook] Verifikasi berhasil!');
-    // Meta wajib menerima status 200 dan isi `challenge` dalam bentuk teks biasa
-    return new NextResponse(challenge, { status: 200 });
-  }
-
-  console.warn('[WhatsApp Webhook] Verifikasi gagal. Token tidak cocok.');
-  return new NextResponse('Forbidden', { status: 403 });
+// Opsional: cek status endpoint jika dibuka di browser
+export async function GET() {
+  return NextResponse.json({ status: 'ok', gateway: 'fonnte' }, { status: 200 });
 }
 
-// 2. POST Handler: Menerima pesan masuk, foto, atau status pengiriman dari WhatsApp
-export async function POST(request: NextRequest) {
+export async function POST(req: NextRequest) {
   try {
-    const body = await request.json();
+    const contentType = req.headers.get('content-type') || '';
+    let sender = 'WhatsApp';
+    let caption = '';
+    let mediaUrl = '';
 
-    // Pastikan event ini berasal dari WhatsApp Business Account
-    if (body.object !== 'whatsapp_business_account') {
-      return new NextResponse('Not Found', { status: 404 });
+    // Fonnte bisa mengirim JSON atau form-urlencoded
+    if (contentType.includes('application/json')) {
+      const body = await req.json();
+      sender = String(body.sender || body.pengirim || 'WhatsApp');
+      caption = String(body.message || body.pesan || '').trim();
+      mediaUrl = String(body.url || body.attachment || '');
+    } else {
+      const formData = await req.formData();
+      sender = String(formData.get('sender') || formData.get('pengirim') || 'WhatsApp');
+      caption = String(formData.get('message') || formData.get('pesan') || '').trim();
+      mediaUrl = String(formData.get('url') || formData.get('attachment') || '');
     }
 
-    const entries = body.entry || [];
-    for (const entry of entries) {
-      const changes = entry.changes || [];
-      for (const change of changes) {
-        const value = change.value;
-
-        // A. Jika ada pesan masuk dari pengguna
-        if (value?.messages && value.messages.length > 0) {
-          const message = value.messages[0];
-          const from = message.from; // Nomor WhatsApp pengirim (contoh: 6281234567890)
-          const type = message.type; // 'text', 'image', 'video', 'document', dll.
-          const senderName = value.contacts?.[0]?.profile?.name || 'Unknown';
-
-          if (type === 'text') {
-            const textBody = message.text?.body;
-            console.log(`[WA Masuk] Dari: ${senderName} (${from}) | Pesan: ${textBody}`);
-
-            // TODO: Hubungkan logika balasan otomatis atau simpan ke Supabase di sini
-          } else if (type === 'image') {
-            const mediaId = message.image?.id;
-            const caption = message.image?.caption || '';
-            console.log(`[WA Gambar] Dari: ${senderName} (${from}) | Media ID: ${mediaId} | Caption: ${caption}`);
-
-            // TODO: Ambil URL gambar dari Meta Graph API menggunakan mediaId, lalu simpan ke Google Drive / Pixora
-          } else {
-            console.log(`[WA ${type}] Dari: ${senderName} (${from})`, message);
-          }
-        }
-
-        // B. Jika ada pembaruan status pesan (sent, delivered, read)
-        if (value?.statuses && value.statuses.length > 0) {
-          const status = value.statuses[0];
-          console.log(`[WA Status] ID: ${status.id} | Status: ${status.status} | Ke: ${status.recipient_id}`);
-        }
-      }
+    // Abaikan jika pesan tidak mengandung media/foto
+    if (!mediaUrl) {
+      return NextResponse.json({ status: 'ignored', reason: 'no media' }, { status: 200 });
     }
 
-    // WAJIB selalu membalas 200 OK secepat mungkin agar Meta tidak mengirim ulang pesan yang sama
-    return new NextResponse('EVENT_RECEIVED', { status: 200 });
-  } catch (error) {
-    console.error('[WhatsApp Webhook Error]:', error);
-    return new NextResponse('Internal Server Error', { status: 500 });
+    // Download foto dari URL media Fonnte
+    const fileRes = await fetch(mediaUrl);
+    if (!fileRes.ok) {
+      return NextResponse.json({ error: 'Gagal mengunduh media dari Fonnte' }, { status: 500 });
+    }
+
+    const mimeType = fileRes.headers.get('content-type') || 'image/jpeg';
+    if (!mimeType.startsWith('image/')) {
+      return NextResponse.json({ status: 'ignored', reason: 'not an image' }, { status: 200 });
+    }
+
+    const arrayBuffer = await fileRes.arrayBuffer();
+    const buffer = Buffer.from(arrayBuffer);
+    const ext = mimeType.includes('png') ? 'png' : mimeType.includes('webp') ? 'webp' : 'jpg';
+
+    // Upload ke Supabase Storage bucket gallery-photos
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const cleanSender = sender.replace(/[^a-zA-Z0-9]/g, '');
+    const filePath = `whatsapp/${Date.now()}_${cleanSender}.${ext}`;
+
+    const { error: uploadErr } = await supabaseAdmin.storage
+      .from('gallery-photos')
+      .upload(filePath, buffer, { contentType: mimeType });
+
+    if (uploadErr) {
+      return NextResponse.json({ error: uploadErr.message }, { status: 500 });
+    }
+
+    const { data: pub } = supabaseAdmin.storage
+      .from('gallery-photos')
+      .getPublicUrl(filePath);
+
+    // Simpan metadata ke tabel photos
+    const { error: dbErr } = await supabaseAdmin.from('photos').insert({
+      date: dateStr,
+      title: caption || `WA ${cleanSender}`,
+      location: 'WhatsApp',
+      coords: '',
+      category: 'WhatsApp',
+      tone: 'original',
+      camera: `WA_${Date.now()}.${ext}`,
+      exif: '',
+      description: caption,
+      url: pub.publicUrl,
+      favorite: false,
+    });
+
+    if (dbErr) {
+      return NextResponse.json({ error: dbErr.message }, { status: 500 });
+    }
+
+    return NextResponse.json({ status: 'saved', url: pub.publicUrl }, { status: 200 });
+  } catch (err) {
+    console.error('Fonnte Webhook Error:', err);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }

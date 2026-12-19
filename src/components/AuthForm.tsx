@@ -85,16 +85,43 @@ export default function AuthForm({ initialMode = 'login', onBack, onAuthSuccess 
     setMessage(null);
 
     if (mode === 'login') {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password
       });
 
       if (error) {
-        setMessage({ type: 'error', text: error.message });
-      } else {
-        onAuthSuccess?.();
+        const msg = error.message.toLowerCase().includes('email not confirmed')
+          ? 'Akun belum aktif. Tunggu persetujuan Admin Pixora.'
+          : error.message;
+        setMessage({ type: 'error', text: msg });
+        setLoading(false);
+        return;
       }
+
+      // Cek status persetujuan Admin di tabel profiles
+      if (data.user) {
+        const { data: profile, error: profileError } = await supabase
+          .from('profiles')
+          .select('status')
+          .eq('id', data.user.id)
+          .single();
+
+        if (profileError || profile?.status !== 'approved') {
+          await supabase.auth.signOut();
+          setMessage({
+            type: 'error',
+            text:
+              profile?.status === 'rejected'
+                ? 'Mohon maaf, permintaan akses kamu ditolak oleh Admin Pixora.'
+                : 'Akun kamu masih menunggu persetujuan Admin Pixora.'
+          });
+          setLoading(false);
+          return;
+        }
+      }
+
+      onAuthSuccess?.();
     } else {
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
@@ -107,6 +134,20 @@ export default function AuthForm({ initialMode = 'login', onBack, onAuthSuccess 
       if (error) {
         setMessage({ type: 'error', text: error.message });
       } else {
+        // Pastikan status awal di profiles adalah 'pending'
+        if (data?.user) {
+          await supabase.from('profiles').upsert({
+            id: data.user.id,
+            full_name: fullName.trim(),
+            email: email.trim(),
+            status: 'pending'
+          });
+        }
+
+        // Karena Confirm email dimatikan, signUp langsung membuat sesi login.
+        // Logout otomatis agar user tetap menunggu persetujuan Admin dulu.
+        await supabase.auth.signOut();
+
         try {
           const notifRes = await fetch('/api/notify-admin', {
             method: 'POST',
@@ -132,9 +173,8 @@ export default function AuthForm({ initialMode = 'login', onBack, onAuthSuccess 
 
         setMessage({
           type: 'success',
-          text: 'Pendaftaran berhasil! Notifikasi WhatsApp telah dikirim ke Admin Pixora.'
+          text: 'Pendaftaran berhasil! Notifikasi WhatsApp telah dikirim ke Admin Pixora. Silakan tunggu persetujuan sebelum masuk.'
         });
-        onAuthSuccess?.();
       }
     }
 
