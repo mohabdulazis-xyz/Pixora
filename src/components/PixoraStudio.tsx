@@ -6,10 +6,9 @@ import {
   Plus, ShieldCheck, LogOut, Sun, Moon,
   Calendar, Search, ArrowDownUp, LayoutGrid, Columns3,
   CalendarRange, Heart, Bookmark, MapPin, Pencil, Trash2, X, ChevronLeft,
-  ChevronRight, Play, Pause, ZoomIn, UploadCloud, Flame, RotateCcw,
-  CheckSquare, Square, Check, Download, CalendarSearch, CameraOff, Settings,
-  Palette, User, ChevronDown, FolderPlus, LocateFixed, Loader2,
-  HardDrive, Folder, RefreshCw, FileImage, Info, ThumbsUp,
+  ChevronRight, Play, Pause, ZoomIn, RotateCcw,
+  CheckSquare, Square, Download, CameraOff, Settings,
+  ChevronDown, FolderPlus, Loader2, Folder, Info, ThumbsUp,
   MessageCircle, Forward, Send, Copy, ExternalLink, MoreHorizontal
 } from 'lucide-react';
 import {
@@ -18,10 +17,8 @@ import {
   PhotoCommentItem,
   EmoteOption,
   UserPhotoReaction,
-  ThemePaletteSpec,
   EMOTE_OPTIONS,
   THEME_PALETTES,
-  PALETTE_KEYS,
   NAMA_BULAN,
   BULAN_SINGKAT,
   INITIAL_ALBUMS,
@@ -46,212 +43,15 @@ import {
   uploadOriginalToGoogleDrive,
 } from '@/lib/drive-helpers';
 import PhotoCard from './PhotoCard';
+import { IndoDateInput, AlbumDropdown } from './StudioControls';
+import SettingsModal from './SettingsModal';
+import UploadEditModal from './UploadEditModal';
+import CalendarSidebar from './CalendarSidebar';
 
 interface PixoraStudioProps {
   profile: Profile;
   onOpenAdmin: () => void;
   onLogout: () => void;
-}
-
-interface IndoDateInputProps {
-  value: string;
-  onChange: (val: string) => void;
-  placeholder?: string;
-  disabled?: boolean;
-  required?: boolean;
-  className?: string;
-  showIcon?: boolean;
-  iconClass?: string;
-}
-
-function IndoDateInput({
-  value,
-  onChange,
-  placeholder = 'Pilih tanggal',
-  disabled = false,
-  required = false,
-  className = '',
-  showIcon = true,
-  iconClass = ''
-}: IndoDateInputProps) {
-  return (
-    <div
-      className={`relative flex items-center justify-between gap-2 select-none ${
-        disabled ? 'opacity-75 cursor-default' : 'cursor-pointer'
-      } ${className}`}
-    >
-      <span className={`truncate ${value ? '' : 'opacity-55'}`}>
-        {value ? formatTanggalIndo(value) : placeholder}
-      </span>
-      {showIcon && <Calendar className={`w-3.5 h-3.5 shrink-0 ${iconClass}`} />}
-      <input
-        type="date"
-        required={required}
-        disabled={disabled}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onClick={(e) => {
-          if (!disabled) {
-            try {
-              (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
-            } catch {
-              // Fallback browser
-            }
-          }
-        }}
-        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-default"
-      />
-    </div>
-  );
-}
-
-interface AlbumDropdownProps {
-  value: string;
-  albums: string[];
-  onChange: (val: string) => void;
-  onAddAlbum: (name: string) => void;
-  placeholder?: string;
-  direction?: 'down' | 'up';
-  palette: ThemePaletteSpec;
-  compact?: boolean;
-}
-
-function AlbumDropdown({
-  value,
-  albums,
-  onChange,
-  onAddAlbum,
-  placeholder = 'Ketik atau pilih folder album...',
-  direction = 'down',
-  palette,
-  compact = false
-}: AlbumDropdownProps) {
-  const [open, setOpen] = useState(false);
-  const [inputText, setInputText] = useState(value || '');
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    setInputText(value || '');
-  }, [value]);
-
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  const trimmedInput = inputText.trim();
-  const filtered = albums.filter((a) => a.toLowerCase().includes(trimmedInput.toLowerCase()));
-  const exactExists = albums.some((a) => a.toLowerCase() === trimmedInput.toLowerCase());
-
-  const handleConfirmAdd = () => {
-    const clean = trimmedInput;
-    if (!clean) return;
-    if (!exactExists) {
-      onAddAlbum(clean);
-    }
-    onChange(clean);
-    setInputText(clean);
-    setOpen(false);
-  };
-
-  return (
-    <div ref={containerRef} className="relative">
-      <div className="flex items-center gap-1.5">
-        <div className="relative flex-1 min-w-0">
-          <input
-            type="text"
-            value={inputText}
-            onFocus={() => setOpen(true)}
-            onChange={(e) => {
-              const nextVal = e.target.value;
-              setInputText(nextVal);
-              onChange(nextVal);
-              setOpen(true);
-            }}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && trimmedInput && !exactExists) {
-                e.preventDefault();
-                handleConfirmAdd();
-              } else if (e.key === 'Escape') {
-                setOpen(false);
-              }
-            }}
-            placeholder={placeholder}
-            className={`w-full pr-7 text-left transition focus:outline-none ${
-              compact
-                ? 'px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 text-zinc-100 placeholder:text-zinc-400'
-                : `px-3 py-2 rounded-xl ${palette.bgMain}/60 border ${palette.border} ${palette.textPrimary} text-xs font-medium`
-            }`}
-          />
-          <button
-            type="button"
-            onClick={() => setOpen((prev) => !prev)}
-            className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 cursor-pointer"
-            aria-label="Buka daftar album"
-          >
-            <ChevronDown className={`w-3.5 h-3.5 ${palette.text} transition-transform ${open ? 'rotate-180' : ''}`} />
-          </button>
-        </div>
-
-        {trimmedInput && !exactExists && (
-          <button
-            type="button"
-            onClick={handleConfirmAdd}
-            className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl ${palette.bg} text-white text-xs font-semibold shrink-0 shadow-xs cursor-pointer transition`}
-          >
-            <Plus className="w-3.5 h-3.5 text-white" />
-            <span>Tambah</span>
-          </button>
-        )}
-      </div>
-
-      {open && (filtered.length > 0 || (trimmedInput && !exactExists)) && (
-        <div
-          className={`absolute left-0 right-0 z-[80] rounded-2xl ${palette.bgCard} border ${palette.border} shadow-2xl overflow-hidden ${palette.textPrimary} ${
-            direction === 'up' ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-          }`}
-        >
-          <div className="max-h-40 overflow-y-auto p-1.5 space-y-0.5">
-            {filtered.map((alb) => (
-              <button
-                key={alb}
-                type="button"
-                onClick={() => {
-                  onChange(alb);
-                  setInputText(alb);
-                  setOpen(false);
-                }}
-                className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-xs font-medium text-left transition cursor-pointer ${
-                  value === alb
-                    ? `${palette.bg} text-white font-semibold`
-                    : `${palette.textPrimary} hover:bg-black/5 dark:hover:bg-white/10`
-                }`}
-              >
-                <span className="truncate">{alb}</span>
-                {value === alb && <Check className="w-3.5 h-3.5 shrink-0 text-white" />}
-              </button>
-            ))}
-
-            {trimmedInput && !exactExists && (
-              <button
-                type="button"
-                onClick={handleConfirmAdd}
-                className={`w-full flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold ${palette.softBg} ${palette.textPrimary} transition cursor-pointer`}
-              >
-                <Plus className={`w-3.5 h-3.5 shrink-0 ${palette.text}`} />
-                <span className="truncate">+ Tambah &ldquo;{trimmedInput}&rdquo;</span>
-              </button>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
-  );
 }
 
 export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraStudioProps) {
@@ -2076,238 +1876,35 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         </header>
 
         <main className="relative z-10 flex-1 w-full px-2.5 sm:px-6 py-2.5 sm:py-4 lg:py-5 flex flex-col lg:flex-row gap-3 sm:gap-5 lg:gap-6 lg:overflow-hidden min-h-0">
-          <aside
-            className={`${
-              showMobileCalendar ? 'block' : 'hidden'
-            } lg:block w-full lg:w-[355px] xl:w-[375px] shrink-0 lg:h-full space-y-3.5 pb-2 overscroll-contain ${
-              isAnyPopupOpen ? 'overflow-hidden' : 'lg:overflow-y-auto no-scrollbar'
-            }`}
-          >
-            <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl border ${palette.border} p-3.5 sm:p-5 shadow-sm`}>
-              <div className={`grid grid-cols-4 gap-1 p-1 rounded-2xl ${palette.bgSoft} border ${palette.border} mb-3.5`}>
-                {([
-                  ['all', 'Semua'],
-                  ['today', 'Hari Ini'],
-                  ['7days', '7 Hari'],
-                  ['month', 'Bulan Ini']
-                ] as const).map(([key, label]) => (
-                  <button
-                    key={key}
-                    onClick={() => {
-                      setQuickFilter(key);
-                      setSelectedDate(null);
-                      setRangeStart('');
-                      setRangeEnd('');
-                      setSelectedMonth(key === 'month' ? currentYM : null);
-                      setShowMobileCalendar(false);
-                    }}
-                    className={`py-1.5 rounded-xl text-[11px] font-semibold transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
-                      quickFilter === key
-                        ? `${palette.bg} text-white shadow-sm`
-                        : `${palette.textSecondary} hover:opacity-85`
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center gap-1">
-                  <select
-                    value={calMonth}
-                    onChange={(e) => setCalMonth(Number(e.target.value))}
-                    className={`font-editorial font-bold text-base sm:text-lg ${palette.textPrimary} bg-transparent px-1.5 py-1 rounded-xl cursor-pointer focus:outline-none`}
-                  >
-                    {NAMA_BULAN.map((nama, i) => (
-                      <option key={nama} value={i} className="bg-zinc-900 text-zinc-100 text-sm font-sans">
-                        {nama}
-                      </option>
-                    ))}
-                  </select>
-                  <select
-                    value={calYear}
-                    onChange={(e) => setCalYear(Number(e.target.value))}
-                    className={`font-mono font-semibold text-xs sm:text-sm ${palette.textSecondary} bg-transparent px-1.5 py-1 rounded-xl cursor-pointer focus:outline-none`}
-                  >
-                    {Array.from({ length: 11 }, (_, i) => 2020 + i).map((y) => (
-                      <option key={y} value={y} className="bg-zinc-900 text-zinc-100">
-                        {y}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => {
-                      if (calMonth === 0) { setCalMonth(11); setCalYear(calYear - 1); }
-                      else setCalMonth(calMonth - 1);
-                    }}
-                    className={`p-1.5 rounded-xl ${palette.text} hover:opacity-80 transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`}
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
-                  <button
-                    onClick={() => {
-                      if (calMonth === 11) { setCalMonth(0); setCalYear(calYear + 1); }
-                      else setCalMonth(calMonth + 1);
-                    }}
-                    className={`p-1.5 rounded-xl ${palette.text} hover:opacity-80 transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`}
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div className={`grid grid-cols-7 gap-1 text-center mb-1.5 text-[10px] font-mono font-semibold uppercase ${palette.textSecondary}`}>
-                <span>Sen</span><span>Sel</span><span>Rab</span><span>Kam</span><span>Jum</span>
-                <span className={palette.text}>Sab</span><span className={palette.text}>Min</span>
-              </div>
-
-              <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
-                {Array.from({ length: startOffset }).map((_, i) => <div key={`empty-${i}`} className="aspect-square" />)}
-                {Array.from({ length: daysInMonth }).map((_, idx) => {
-                  const day = idx + 1;
-                  const dateStr = `${calYear}-${padZero(calMonth + 1)}-${padZero(day)}`;
-                  const dayPhotos = photosByDate[dateStr] || [];
-                  const isSelected = quickFilter === 'date' && selectedDate === dateStr;
-                  const isToday = dateStr === todayStr;
-
-                  return (
-                    <button
-                      key={dateStr}
-                      onClick={() => handleSelectCalendarDate(dateStr)}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        const pid = e.dataTransfer.getData('text/plain');
-                        if (pid) handleDropToDate(pid, dateStr);
-                      }}
-                      className={`group relative aspect-square rounded-xl sm:rounded-2xl overflow-hidden flex flex-col items-center justify-center text-xs font-mono transition-transform duration-200 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
-                        isSelected
-                          ? `${dayPhotos.length === 0 ? `${palette.bg} text-white` : ''} ring-2 ${palette.ring} scale-105 shadow-md z-10 font-bold`
-                          : isToday
-                          ? `ring-2 ${palette.ring} font-bold`
-                          : ''
-                      } ${
-                        dayPhotos.length > 0
-                          ? 'text-white font-bold shadow-sm'
-                          : isSelected
-                          ? ''
-                          : `${palette.textSecondary} hover:opacity-80`
-                      }`}
-                    >
-                      {dayPhotos.length > 0 && (
-                        <>
-                          <img src={dayPhotos[0].url} alt="" decoding="async" className="absolute inset-0 w-full h-full object-cover object-[50%_22%]" />
-                          <div className="absolute inset-0 bg-black/40 group-hover:bg-black/25 transition-colors" />
-                        </>
-                      )}
-                      <span className="relative z-10">{day}</span>
-                      {dayPhotos.length > 0 && (
-                        <span className="relative z-10 mt-0.5 px-1.5 py-[1px] rounded-full bg-white/95 text-zinc-900 text-[9px] font-bold leading-none">
-                          {dayPhotos.length}
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className={`mt-3.5 pt-3 border-t ${palette.border} space-y-2`}>
-                <div className={`flex items-center justify-between text-[11px] font-semibold ${palette.textSecondary}`}>
-                  <span className="flex items-center gap-1.5">
-                    <CalendarSearch className={`w-3.5 h-3.5 ${palette.text}`} /> Rentang Kustom
-                  </span>
-                  {(rangeStart || rangeEnd) && (
-                    <button
-                      onClick={() => { setRangeStart(''); setRangeEnd(''); setQuickFilter('all'); }}
-                      className={`text-[10px] ${palette.text} hover:underline cursor-pointer`}
-                    >
-                      Hapus
-                    </button>
-                  )}
-                </div>
-                <div className="grid grid-cols-2 gap-2">
-                  <div>
-                    <span className={`block text-[9px] font-mono uppercase ${palette.textSecondary} mb-1`}>Dari</span>
-                    <IndoDateInput
-                      value={rangeStart}
-                      onChange={(val) => { setRangeStart(val); setQuickFilter(val || rangeEnd ? 'range' : 'all'); }}
-                      placeholder="Pilih tanggal"
-                      showIcon={false}
-                      className={`w-full px-2.5 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-[11px] font-medium`}
-                    />
-                  </div>
-                  <div>
-                    <span className={`block text-[9px] font-mono uppercase ${palette.textSecondary} mb-1`}>Sampai</span>
-                    <IndoDateInput
-                      value={rangeEnd}
-                      onChange={(val) => { setRangeEnd(val); setQuickFilter(rangeStart || val ? 'range' : 'all'); }}
-                      placeholder="Pilih tanggal"
-                      showIcon={false}
-                      className={`w-full px-2.5 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-[11px] font-medium`}
-                    />
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl border ${palette.border} p-3.5 sm:p-5 shadow-sm`}>
-              <div className="flex items-center justify-between mb-2.5">
-                <span className={`text-xs font-bold uppercase tracking-wider ${palette.textSecondary} flex items-center gap-1.5`}>
-                  <Flame className={`w-3.5 h-3.5 ${palette.text}`} /> Aktivitas {calYear}
-                </span>
-                <span className={`text-xs font-mono ${palette.text} font-semibold`}>
-                  {monthCounts.reduce((a, b) => a + b, 0)} foto
-                </span>
-              </div>
-              <div className="grid grid-cols-6 gap-1.5 mb-3">
-                {BULAN_SINGKAT.map((label, idx) => {
-                  const count = monthCounts[idx];
-                  const ym = `${calYear}-${padZero(idx + 1)}`;
-                  const isSel = quickFilter === 'month' && selectedMonth === ym;
-                  return (
-                    <button
-                      key={label}
-                      onClick={() => {
-                        setCalMonth(idx);
-                        if (isSel) { setQuickFilter('all'); setSelectedMonth(null); }
-                        else { setQuickFilter('month'); setSelectedMonth(ym); setSelectedDate(null); setShowMobileCalendar(false); }
-                      }}
-                      className={`py-1.5 rounded-xl text-center border text-[10px] transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
-                        isSel
-                          ? `${palette.bg} text-white border-transparent shadow-sm scale-105`
-                          : count >= 1
-                          ? `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-85`
-                          : `${palette.bgSoft} ${palette.textSecondary} border-transparent hover:opacity-85`
-                      }`}
-                    >
-                      <div className="font-bold">{label}</div>
-                      <div className={`font-mono mt-0.5 ${isSel ? 'text-white/90' : count >= 1 ? palette.text : 'opacity-70'}`}>
-                        {count || '·'}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className={`grid grid-cols-3 gap-2 pt-2.5 border-t ${palette.border} text-center`}>
-                <div className={`${palette.bgSoft} rounded-2xl p-2`}>
-                  <p className={`font-mono font-bold text-sm sm:text-base ${palette.textPrimary}`}>{stats.total}</p>
-                  <p className={`text-[10px] ${palette.textSecondary}`}>Total Foto</p>
-                </div>
-                <div className={`${palette.bgSoft} rounded-2xl p-2`}>
-                  <p className={`font-mono font-bold text-sm sm:text-base ${palette.textPrimary}`}>{stats.days}</p>
-                  <p className={`text-[10px] ${palette.textSecondary}`}>Hari Aktif</p>
-                </div>
-                <div className={`${palette.bgSoft} rounded-2xl p-2`}>
-                  <p className={`font-mono font-bold text-sm sm:text-base ${palette.text}`}>{stats.favs}</p>
-                  <p className={`text-[10px] ${palette.textSecondary}`}>Favorit</p>
-                </div>
-              </div>
-            </div>
-          </aside>
+          <CalendarSidebar
+            palette={palette}
+            isAnyPopupOpen={isAnyPopupOpen}
+            showMobileCalendar={showMobileCalendar}
+            setShowMobileCalendar={setShowMobileCalendar}
+            quickFilter={quickFilter}
+            setQuickFilter={setQuickFilter}
+            selectedDate={selectedDate}
+            setSelectedDate={setSelectedDate}
+            selectedMonth={selectedMonth}
+            setSelectedMonth={setSelectedMonth}
+            currentYM={currentYM}
+            todayStr={todayStr}
+            calYear={calYear}
+            setCalYear={setCalYear}
+            calMonth={calMonth}
+            setCalMonth={setCalMonth}
+            startOffset={startOffset}
+            daysInMonth={daysInMonth}
+            photosByDate={photosByDate}
+            onSelectDate={handleSelectCalendarDate}
+            onDropToDate={handleDropToDate}
+            rangeStart={rangeStart}
+            setRangeStart={setRangeStart}
+            rangeEnd={rangeEnd}
+            setRangeEnd={setRangeEnd}
+            monthCounts={monthCounts}
+            stats={stats}
+          />
 
           <section className="flex-1 w-full min-w-0 flex flex-col lg:h-full lg:overflow-hidden gap-2.5 sm:gap-4 lg:gap-5">
             <div className={`shrink-0 ${palette.bgCard} rounded-2xl sm:rounded-3xl border ${palette.border} p-3 sm:p-5 space-y-2.5 sm:space-y-3.5 shadow-sm`}>
@@ -2998,269 +2595,37 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {showSettings && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl max-w-xl w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}>
-              <div className={`px-4 sm:px-6 py-3.5 sm:py-4 border-b ${palette.border} flex items-center justify-between gap-3 shrink-0`}>
-                <div className="flex items-center gap-2">
-                  <Settings className={`w-5 h-5 ${palette.text}`} />
-                  <h3 className="font-editorial font-bold text-base sm:text-xl">Pengaturan Pixora</h3>
-                </div>
-                <button
-                  onClick={() => { setShowSettings(false); setEditingAlbumName(null); }}
-                  className="p-2 rounded-xl hover:opacity-80 shrink-0 cursor-pointer"
-                >
-                  <X className={`w-5 h-5 ${palette.text}`} />
-                </button>
-              </div>
-
-              <div className="px-4 sm:px-6 pt-3.5 shrink-0">
-                <div className={`grid grid-cols-4 gap-1 p-1 rounded-2xl ${palette.bgSoft} border ${palette.border}`}>
-                  {([
-                    ['appearance', Palette, 'Palet'],
-                    ['profile', User, 'Profil'],
-                    ['albums', Folder, 'Album'],
-                    ['sync', RefreshCw, 'Sinkron']
-                  ] as const).map(([tabKey, Icon, label]) => {
-                    const active = settingsTab === tabKey;
-                    return (
-                      <button
-                        key={tabKey}
-                        onClick={() => setSettingsTab(tabKey)}
-                        className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
-                          active ? `${palette.bg} text-white shadow-sm` : `${palette.textSecondary} hover:opacity-85`
-                        }`}
-                      >
-                        <Icon className={`w-3.5 h-3.5 ${active ? 'text-white' : palette.text}`} />
-                        <span className="hidden sm:inline">{label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="p-4 sm:p-6 space-y-5 overflow-y-auto">
-                {settingsTab === 'appearance' && (
-                  <div>
-                    <label className={`block text-xs font-semibold ${palette.textSecondary} uppercase tracking-wider mb-2.5`}>
-                      Pilihan Palet Tema Glass ({PALETTE_KEYS.length} Palet)
-                    </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      {PALETTE_KEYS.map((key) => {
-                        const spec = THEME_PALETTES[key];
-                        const active = paletteKey === key;
-                        return (
-                          <button
-                            key={key}
-                            type="button"
-                            onClick={() => changePalette(key)}
-                            className={`flex items-center justify-between gap-3 p-3 rounded-2xl border text-left transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
-                              active
-                                ? `${spec.bg} text-white border-transparent shadow-sm`
-                                : `${palette.bgSoft} ${palette.border} ${palette.textPrimary} hover:opacity-90`
-                            }`}
-                          >
-                            <div className="min-w-0">
-                              <p className="text-xs font-bold truncate">{spec.label}</p>
-                              <p className={`text-[10px] truncate mt-0.5 ${active ? 'text-white/85' : palette.textSecondary}`}>
-                                {spec.subtitle}
-                              </p>
-                            </div>
-                            <span className={`w-4 h-4 rounded-full shrink-0 border border-white/30 ${active ? 'bg-white' : spec.dot}`} />
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                {settingsTab === 'profile' && (
-                  <form onSubmit={saveProfileName} className="space-y-4">
-                    <div className={`p-3.5 rounded-2xl ${palette.bgSoft} border ${palette.border} text-xs space-y-1`}>
-                      <div className="flex justify-between gap-2">
-                        <span className={palette.textSecondary}>Email</span>
-                        <span className="font-mono truncate">{profile.email}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className={palette.textSecondary}>Peran Akun</span>
-                        <span className="font-mono uppercase font-semibold">{profile.role}</span>
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold mb-1.5">Nama Tampilan</label>
-                      <input
-                        type="text"
-                        required
-                        value={displayName}
-                        onChange={(e) => setDisplayName(e.target.value)}
-                        placeholder="Nama lengkap kamu"
-                        className={`w-full px-3.5 py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs focus:outline-none`}
-                      />
-                    </div>
-
-                    <div className={`flex items-center justify-between pt-2 border-t ${palette.border}`}>
-                      <button
-                        type="button"
-                        onClick={onLogout}
-                        className={neutralBtnClass}
-                      >
-                        <LogOut className={`w-3.5 h-3.5 ${palette.text}`} /> Keluar Akun
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={savingProfile}
-                        className={`${neutralBtnClass} px-5 py-2 disabled:opacity-50 ${savingProfile ? `${palette.bg} text-white border-transparent` : ''}`}
-                      >
-                        {savingProfile ? 'Menyimpan...' : 'Simpan Nama'}
-                      </button>
-                    </div>
-                  </form>
-                )}
-
-                {settingsTab === 'albums' && (
-                  <div className="space-y-4">
-                    <form
-                      onSubmit={async (e) => {
-                        e.preventDefault();
-                        if (newAlbumInput.trim()) {
-                          await handleAddAlbum(newAlbumInput);
-                          setNewAlbumInput('');
-                        }
-                      }}
-                      className="flex items-center gap-2"
-                    >
-                      <input
-                        type="text"
-                        value={newAlbumInput}
-                        onChange={(e) => setNewAlbumInput(e.target.value)}
-                        placeholder="Ketik nama album baru..."
-                        className={`flex-1 px-3.5 py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs focus:outline-none`}
-                      />
-                      <button
-                        type="submit"
-                        className={`${neutralBtnClass} px-4 py-2.5 shrink-0`}
-                      >
-                        <Plus className={`w-4 h-4 ${palette.text}`} /> Tambah
-                      </button>
-                    </form>
-
-                    <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
-                      {allAlbums.length === 0 ? (
-                        <p className={`text-center text-xs ${palette.textSecondary} py-6`}>Belum ada album.</p>
-                      ) : (
-                        allAlbums.map((alb) => {
-                          const count = albumPhotoCounts[alb] || 0;
-                          const isEditing = editingAlbumName === alb;
-
-                          return (
-                            <div
-                              key={alb}
-                              className={`flex items-center justify-between gap-2 p-3 rounded-2xl ${palette.bgSoft} border ${palette.border}`}
-                            >
-                              {isEditing ? (
-                                <div className="flex-1 flex items-center gap-2">
-                                  <input
-                                    type="text"
-                                    autoFocus
-                                    value={editingAlbumValue}
-                                    onChange={(e) => setEditingAlbumValue(e.target.value)}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter') handleRenameAlbum(alb, editingAlbumValue);
-                                      if (e.key === 'Escape') setEditingAlbumName(null);
-                                    }}
-                                    className={`flex-1 px-2.5 py-1.5 rounded-lg ${palette.bgCard} border ${palette.border} text-xs focus:outline-none`}
-                                  />
-                                  <button
-                                    type="button"
-                                    disabled={savingAlbumAction}
-                                    onClick={() => handleRenameAlbum(alb, editingAlbumValue)}
-                                    className={`p-1.5 rounded-lg border ${palette.border} hover:opacity-85 cursor-pointer disabled:opacity-50`}
-                                    title="Simpan"
-                                  >
-                                    <Check className={`w-4 h-4 ${palette.text}`} />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditingAlbumName(null)}
-                                    className="p-1.5 rounded-lg hover:opacity-85 cursor-pointer"
-                                    title="Batal"
-                                  >
-                                    <X className={`w-4 h-4 ${palette.text}`} />
-                                  </button>
-                                </div>
-                              ) : (
-                                <>
-                                  <div className="min-w-0">
-                                    <p className={`text-xs font-semibold ${palette.textPrimary} truncate`}>{alb}</p>
-                                    <p className={`text-[10px] font-mono ${palette.textSecondary}`}>{count} foto</p>
-                                  </div>
-                                  <div className="flex items-center gap-1 shrink-0">
-                                    <button
-                                      type="button"
-                                      disabled={savingAlbumAction}
-                                      onClick={() => {
-                                        setEditingAlbumName(alb);
-                                        setEditingAlbumValue(alb);
-                                      }}
-                                      title="Ubah Nama Album"
-                                      className="p-2 rounded-xl hover:opacity-85 transition cursor-pointer"
-                                    >
-                                      <Pencil className={`w-3.5 h-3.5 ${palette.text}`} />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={savingAlbumAction}
-                                      onClick={() => handleDeleteAlbum(alb)}
-                                      title="Hapus Album & Semua Fotonya (termasuk Google Drive)"
-                                      className="p-2 rounded-xl hover:opacity-85 transition cursor-pointer"
-                                    >
-                                      <Trash2 className={`w-3.5 h-3.5 ${palette.text}`} />
-                                    </button>
-                                  </div>
-                                </>
-                              )}
-                            </div>
-                          );
-                        })
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                {settingsTab === 'sync' && (
-                  <div className="space-y-4">
-                    <div className={`p-4 rounded-2xl ${palette.bgSoft} border ${palette.border} space-y-2`}>
-                      <div className="flex items-center justify-between text-xs">
-                        <span className={`${palette.textSecondary} flex items-center gap-1.5`}>
-                          <HardDrive className={`w-4 h-4 ${palette.text}`} /> Foto Terhubung Google Drive
-                        </span>
-                        <span className={`font-mono font-bold ${palette.textPrimary}`}>
-                          {stats.driveSynced} / {stats.total} foto
-                        </span>
-                      </div>
-                      <p className={`text-[11px] ${palette.textSecondary} leading-relaxed`}>
-                        Sinkronisasi 2 arah aktif: menghapus foto atau album di Pixora otomatis menghapusnya di Google Drive, begitu pula sebaliknya saat kamu menghapus file di Google Drive.
-                      </p>
-                    </div>
-
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        disabled={syncingDrive}
-                        onClick={() => syncDeletedDrivePhotos(photos, true)}
-                        className={`${neutralBtnClass} px-5 py-2.5 disabled:opacity-50`}
-                      >
-                        <RefreshCw className={`w-4 h-4 ${palette.text} ${syncingDrive ? 'animate-spin' : ''}`} />
-                        <span>{syncingDrive ? 'Menyinkronkan...' : 'Sinkronkan Google Drive Sekarang'}</span>
-                      </button>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        )}
+        <SettingsModal
+          open={showSettings}
+          onClose={() => setShowSettings(false)}
+          palette={palette}
+          paletteKey={paletteKey}
+          neutralBtnClass={neutralBtnClass}
+          settingsTab={settingsTab}
+          setSettingsTab={setSettingsTab}
+          onChangePalette={changePalette}
+          profile={profile}
+          displayName={displayName}
+          setDisplayName={setDisplayName}
+          savingProfile={savingProfile}
+          onSaveProfile={saveProfileName}
+          onLogout={onLogout}
+          allAlbums={allAlbums}
+          albumPhotoCounts={albumPhotoCounts}
+          newAlbumInput={newAlbumInput}
+          setNewAlbumInput={setNewAlbumInput}
+          onAddAlbum={handleAddAlbum}
+          editingAlbumName={editingAlbumName}
+          setEditingAlbumName={setEditingAlbumName}
+          editingAlbumValue={editingAlbumValue}
+          setEditingAlbumValue={setEditingAlbumValue}
+          savingAlbumAction={savingAlbumAction}
+          onRenameAlbum={handleRenameAlbum}
+          onDeleteAlbum={handleDeleteAlbum}
+          stats={stats}
+          syncingDrive={syncingDrive}
+          onSyncDrive={() => syncDeletedDrivePhotos(photos, true)}
+        />
 
         {selectedIds.size > 0 && (
           <div className="fixed bottom-4 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-40 flex flex-wrap items-center justify-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-zinc-900/80 backdrop-blur-2xl text-white shadow-2xl border border-white/15 sm:max-w-[95vw] pb-[max(0.65rem,env(safe-area-inset-bottom))] animate-modal">
@@ -3318,269 +2683,38 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {showModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl max-w-xl w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}>
-              <div className={`px-4 sm:px-6 py-3.5 sm:py-4 border-b ${palette.border} flex items-center justify-between gap-3 shrink-0`}>
-                <div>
-                  <h3 className="font-editorial font-bold text-base sm:text-xl">
-                    {editingPhoto ? 'Edit Detail Momen' : 'Abadikan Momen Baru'}
-                  </h3>
-                  {!editingPhoto && (
-                    <p className={`text-[10px] sm:text-[11px] ${palette.textSecondary} mt-0.5`}>
-                      Otomatis masuk ke tanggal masing-masing foto • Tetap rapi dalam 1 folder album
-                    </p>
-                  )}
-                </div>
-                <button onClick={() => setShowModal(false)} className="p-2 rounded-xl hover:opacity-80 shrink-0 cursor-pointer">
-                  <X className={`w-5 h-5 ${palette.text}`} />
-                </button>
-              </div>
-
-              <form onSubmit={handleSavePhoto} className="p-4 sm:p-6 space-y-3.5 sm:space-y-4 overflow-y-auto">
-                {editingPhoto ? (
-                  <div className="space-y-3">
-                    {previewUrls[0] && (
-                      <div className={`w-full h-52 sm:h-72 rounded-2xl overflow-hidden border ${palette.border} ${palette.bgSoft}`}>
-                        <img
-                          src={previewUrls[0]}
-                          alt={form.title || 'Preview Foto'}
-                          className={`w-full h-full object-cover object-[50%_22%] tone-${form.tone}`}
-                        />
-                      </div>
-                    )}
-
-                    <div>
-                      <label className="flex items-center gap-1.5 text-xs font-semibold mb-1">
-                        <FileImage className={`w-3.5 h-3.5 ${palette.text}`} />
-                        <span>Nama File (Sinkron ke Supabase &amp; Google Drive)</span>
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        placeholder="Masukkan nama file foto..."
-                        value={form.camera}
-                        onChange={(e) => setForm({ ...form, camera: e.target.value })}
-                        className={`w-full px-3.5 py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs font-mono focus:outline-none`}
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`text-xs font-semibold ${palette.textPrimary}`}>
-                        {filesToUpload.length > 0
-                          ? `${filesToUpload.length} foto siap masuk ke tanggal filenya`
-                          : 'Pilih foto dari galeri / file HP'}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleSelectAllUploadFiles}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
-                          allUploadSelected && filesToUpload.length > 0
-                            ? `${palette.bg} text-white border-transparent shadow-sm`
-                            : `${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 ${palette.border}`
-                        }`}
-                      >
-                        <CheckSquare className={`w-3.5 h-3.5 ${allUploadSelected && filesToUpload.length > 0 ? 'text-white' : palette.text}`} />
-                        <span>Pilih Semua</span>
-                      </button>
-                    </div>
-
-                    <label className={`flex flex-col items-center justify-center w-full h-24 sm:h-28 border-2 border-dashed ${palette.border} rounded-2xl cursor-pointer hover:opacity-90 transition`}>
-                      <UploadCloud className={`w-6 h-6 ${palette.text} mb-1`} />
-                      <span className="text-xs font-semibold text-center px-4">
-                        {filesToUpload.length > 0
-                          ? `${filesToUpload.length} foto dipilih — ketuk untuk menambah foto lainnya`
-                          : 'Ketuk untuk memilih banyak foto sekaligus dari HP'}
-                      </span>
-                      <input
-                        ref={uploadInputRef}
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        className="hidden"
-                        onChange={(e) => handleFilesSelected(e.target.files)}
-                      />
-                    </label>
-
-                    {previewUrls.length > 0 && (
-                      <div className="space-y-2">
-                        <div className={`flex items-center justify-between text-[11px] ${palette.textSecondary}`}>
-                          <span>Tanggal otomatis sesuai file ({filesToUpload.length} foto)</span>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setFilesToUpload([]);
-                              setFileTitles([]);
-                              setFileDates([]);
-                              setPreviewUrls([]);
-                              setAllUploadSelected(false);
-                            }}
-                            className={`${palette.text} hover:underline cursor-pointer shrink-0`}
-                          >
-                            Hapus semua
-                          </button>
-                        </div>
-                        <div className={`grid gap-2.5 ${previewUrls.length === 1 ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3'}`}>
-                          {previewUrls.map((src, idx) => (
-                            <div key={idx} className={`rounded-xl overflow-hidden border ${palette.border} ${palette.bgSoft} flex flex-col`}>
-                              <div className={`relative ${previewUrls.length === 1 ? 'h-44' : 'aspect-square'}`}>
-                                <img src={src} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover object-[50%_22%]" />
-                                {filesToUpload.length > 0 && (
-                                  <button
-                                    type="button"
-                                    onClick={() => removeSelectedFile(idx)}
-                                    className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-black/90 text-white flex items-center justify-center transition cursor-pointer"
-                                  >
-                                    <X className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
-                              </div>
-
-                              <IndoDateInput
-                                value={fileDates[idx] || form.date}
-                                onChange={(val) => updateIndividualDate(idx, val)}
-                                showIcon={false}
-                                className={`w-full px-2.5 py-1.5 text-[10px] font-mono ${palette.textPrimary} border-t ${palette.border}`}
-                              />
-
-                              {filesToUpload.length > 1 && (
-                                <input
-                                  type="text"
-                                  value={fileTitles[idx] || ''}
-                                  onChange={(e) => updateIndividualTitle(idx, e.target.value)}
-                                  placeholder="Judul momen (opsional)"
-                                  className={`w-full px-2.5 py-1.5 bg-transparent text-[11px] border-t ${palette.border} focus:outline-none`}
-                                />
-                              )}
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </>
-                )}
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold mb-1">Tanggal File *</label>
-                    <IndoDateInput
-                      required
-                      value={form.date}
-                      iconClass={palette.text}
-                      onChange={(val) => {
-                        setForm({ ...form, date: val });
-                        if (val && filesToUpload.length > 0) {
-                          setFileDates(filesToUpload.map((f) => extractFileDateStr(f, val)));
-                        }
-                      }}
-                      className={`w-full px-3 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs font-medium`}
-                    />
-                  </div>
-                  <div className="sm:col-span-2 sm:col-start-2">
-                    <label className="block text-xs font-semibold mb-1">Folder Album</label>
-                    <AlbumDropdown
-                      value={form.category}
-                      albums={allAlbums}
-                      palette={palette}
-                      onAddAlbum={handleAddAlbum}
-                      onChange={(val) => setForm({ ...form, category: val })}
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold mb-1">Tone</label>
-                    <select
-                      value={form.tone}
-                      onChange={(e) => setForm({ ...form, tone: e.target.value as Photo['tone'] })}
-                      className={`w-full px-3 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs`}
-                    >
-                      <option value="original" className="bg-zinc-900 text-zinc-100">Asli</option>
-                      <option value="bw" className="bg-zinc-900 text-zinc-100">Hitam Putih</option>
-                      <option value="vintage" className="bg-zinc-900 text-zinc-100">Vintage</option>
-                      <option value="cinematic" className="bg-zinc-900 text-zinc-100">Sinematik</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-semibold mb-1">
-                      {filesToUpload.length > 1 ? 'Judul Umum (Opsional)' : 'Judul Momen (Opsional)'}
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="Kosongkan jika tanpa judul"
-                      value={form.title}
-                      onChange={(e) => setForm({ ...form, title: e.target.value })}
-                      className={`w-full px-3.5 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs`}
-                    />
-                  </div>
-
-                  <div>
-                    <div className="flex items-center justify-between mb-1">
-                      <label className="block text-xs font-semibold">Lokasi Upload</label>
-                      <button
-                        type="button"
-                        onClick={detectUploadLocation}
-                        disabled={detectingLocation}
-                        className={`inline-flex items-center gap-1 text-[10px] font-semibold ${palette.text} hover:underline cursor-pointer disabled:opacity-50`}
-                      >
-                        {detectingLocation ? (
-                          <><Loader2 className="w-3 h-3 animate-spin" /> Mendeteksi...</>
-                        ) : (
-                          <><LocateFixed className="w-3 h-3" /> Deteksi Lokasi</>
-                        )}
-                      </button>
-                    </div>
-                    <input
-                      type="text"
-                      placeholder={detectingLocation ? 'Mendeteksi lokasi otomatis...' : 'Lokasi otomatis / ketik manual'}
-                      value={form.location}
-                      onChange={(e) => setForm({ ...form, location: e.target.value })}
-                      className={`w-full px-3.5 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs`}
-                    />
-                    {form.coords && (
-                      <p className={`text-[10px] font-mono ${palette.textSecondary} mt-1`}>
-                        Koordinat: {form.coords}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <textarea
-                  rows={3}
-                  placeholder="Cerita di balik foto ini..."
-                  value={form.description}
-                  onChange={(e) => setForm({ ...form, description: e.target.value })}
-                  className={`w-full px-3.5 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs`}
-                />
-
-                <div className="flex items-center justify-between gap-2 pt-2">
-                  <span className={`text-xs font-mono ${palette.textSecondary} truncate`}>{uploadProgress}</span>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <button type="button" onClick={() => setShowModal(false)} className={neutralBtnClass}>
-                      Batal
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={uploading}
-                      className={`${neutralBtnClass} px-5 py-2 disabled:opacity-50 ${uploading ? `${palette.bg} text-white border-transparent` : ''}`}
-                    >
-                      {uploading
-                        ? 'Menyimpan...'
-                        : editingPhoto
-                        ? 'Simpan Perubahan'
-                        : filesToUpload.length > 1
-                        ? `Upload ${filesToUpload.length} Foto`
-                        : 'Simpan ke Pixora'}
-                    </button>
-                  </div>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
+        <UploadEditModal
+          open={showModal}
+          onClose={() => setShowModal(false)}
+          palette={palette}
+          neutralBtnClass={neutralBtnClass}
+          editingPhoto={editingPhoto}
+          form={form}
+          setForm={setForm}
+          filesToUpload={filesToUpload}
+          setFilesToUpload={setFilesToUpload}
+          fileTitles={fileTitles}
+          setFileTitles={setFileTitles}
+          fileDates={fileDates}
+          setFileDates={setFileDates}
+          previewUrls={previewUrls}
+          setPreviewUrls={setPreviewUrls}
+          allUploadSelected={allUploadSelected}
+          setAllUploadSelected={setAllUploadSelected}
+          uploadInputRef={uploadInputRef}
+          allAlbums={allAlbums}
+          onAddAlbum={handleAddAlbum}
+          detectingLocation={detectingLocation}
+          onDetectLocation={detectUploadLocation}
+          onFilesSelected={handleFilesSelected}
+          onSelectAllUploadFiles={handleSelectAllUploadFiles}
+          onRemoveSelectedFile={removeSelectedFile}
+          onUpdateIndividualTitle={updateIndividualTitle}
+          onUpdateIndividualDate={updateIndividualDate}
+          uploading={uploading}
+          uploadProgress={uploadProgress}
+          onSubmit={handleSavePhoto}
+        />
 
         {activeCarouselPhoto && carouselIndex !== null && (
           <div className="fixed inset-0 z-[70] bg-black/92 backdrop-blur-2xl flex flex-col h-[100dvh] w-full overflow-hidden animate-modal select-none">
