@@ -1,11 +1,3 @@
-import type { Profile } from '@/lib/supabase';
-
-export interface PixoraStudioProps {
-  profile: Profile;
-  onOpenAdmin: () => void;
-  onLogout: () => void;
-}
-
 export type ThemePaletteKey =
   | 'warm_light'
   | 'soft_sage'
@@ -288,3 +280,4 @@ export const NAMA_BULAN = [
 ];
 export const BULAN_SINGKAT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 export const NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+export const INITIAL_ALBUMS: string[] = [];
