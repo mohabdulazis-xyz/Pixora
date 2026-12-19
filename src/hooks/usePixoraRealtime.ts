@@ -38,11 +38,6 @@ interface UsePixoraRealtimeOptions {
   onStatusChange?: (status: 'CONNECTED' | 'DISCONNECTED' | 'ERROR') => void;
 }
 
-/**
- * Hook Realtime untuk Pixora:
- * Otomatis menyinkronkan INSERT, UPDATE, dan DELETE tabel `photos` & `albums`
- * ke semua tab/perangkat (PC & HP) tanpa perlu reload halaman.
- */
 export function usePixoraRealtime({
   supabase,
   setPhotos,
@@ -52,7 +47,6 @@ export function usePixoraRealtime({
   useEffect(() => {
     const channel = supabase
       .channel('pixora-realtime-channel')
-      // Listener untuk tabel photos
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'photos' },
@@ -60,7 +54,6 @@ export function usePixoraRealtime({
           if (payload.eventType === 'INSERT') {
             const newPhoto = payload.new as PixoraPhoto;
             setPhotos((prev) => {
-              // Hindari duplikat jika sudah ditambahkan secara lokal/optimistik
               if (prev.some((p) => p.id === newPhoto.id)) return prev;
               return [newPhoto, ...prev];
             });
@@ -78,7 +71,6 @@ export function usePixoraRealtime({
           }
         }
       )
-      // Listener untuk tabel albums (jika setAlbums dikirim)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'albums' },
