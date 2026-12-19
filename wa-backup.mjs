@@ -1,134 +1,123 @@
-import fs from 'fs';
-import path from 'path';
 import makeWASocket, {
-  useMultiFileAuthState,
   DisconnectReason,
+  useMultiFileAuthState,
   downloadMediaMessage,
 } from '@whiskeysockets/baileys';
-import qrcode from 'qrcode-terminal';
 import { Boom } from '@hapi/boom';
+import qrcode from 'qrcode-terminal';
+import fs from 'fs';
+import path from 'path';
 import { createClient } from '@supabase/supabase-js';
 
-// Load .env.local otomatis saat dijalankan di Windows
-function loadEnvLocal() {
-  const envPath = path.resolve(process.cwd(), '.env.local');
-  if (!fs.existsSync(envPath)) return;
-  const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
-  for (const line of lines) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith('#')) continue;
-    const eqIdx = trimmed.indexOf('=');
-    if (eqIdx === -1) continue;
-    const key = trimmed.slice(0, eqIdx).trim();
-    const val = trimmed.slice(eqIdx + 1).trim().replace(/^["']|["']$/g, '');
-    if (!process.env[key]) process.env[key] = val;
-  }
-}
-loadEnvLocal();
-
-const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const DRIVE_TOKEN_URL = process.env.DRIVE_TOKEN_URL || 'https://pixorami.vercel.app/api/drive/token';
+// ============================================================
+// KONFIGURASI UTAMA
+// ============================================================
 const ROOT_DRIVE_FOLDER_ID = '1CZu5CVj7QGUZltEDvnALmOtQV4g7a8HG';
-const SYNCED_IDS_FILE = path.resolve(process.cwd(), 'wa_synced_ids.json');
-const CHAT_LOGS_DIR = path.resolve(process.cwd(), 'wa_chat_logs');
+const WA_SUB_ROOT_NAME = 'WhatsApp';
+const AUTH_FOLDER = './wa_auth_1';
+const CHAT_LOGS_DIR = './wa_chat_logs';
+const SYNCED_IDS_FILE = './wa_synced_ids.json';
 
-if (!fs.existsSync(CHAT_LOGS_DIR)) {
-  fs.mkdirSync(CHAT_LOGS_DIR, { recursive: true });
-}
+// Daftar kontak yang diizinkan (tambahkan nomor WA format 628... tanpa tanda +)
+const ALLOWED_CONTACTS = [
+  {
+    name: 'Trianah',
+    numbers: ['6282117281610'], // <-- Ganti dengan nomor WA Trianah
+    keywords: ['trianah'],
+  },
+];
 
-if (!SUPABASE_URL || !SUPABASE_SERVICE_KEY) {
-  console.error('❌ NEXT_PUBLIC_SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diset di .env.local');
+// ============================================================
+// INISIALISASI SUPABASE (ADMIN / SERVICE ROLE)
+// ============================================================
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+if (!supabaseUrl || !supabaseServiceKey) {
+  console.error('❌ Pastikan NEXT_PUBLIC_SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY ada di .env.local');
   process.exit(1);
 }
 
-const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_KEY);
+const supabase = createClient(supabaseUrl, supabaseServiceKey);
 
-// Simpan daftar ID pesan yang sudah di-backup agar tidak duplikat
-const syncedIds = new Set(
-  fs.existsSync(SYNCED_IDS_FILE)
-    ? JSON.parse(fs.readFileSync(SYNCED_IDS_FILE, 'utf8'))
-    : []
-);
-
-function markAsSynced(msgId) {
-  if (!msgId) return;
-  syncedIds.add(msgId);
-  fs.writeFileSync(SYNCED_IDS_FILE, JSON.stringify([...syncedIds]));
+// Pastikan folder log lokal & file ID tersimpan ada
+if (!fs.existsSync(CHAT_LOGS_DIR)) fs.mkdirSync(CHAT_LOGS_DIR, { recursive: true });
+let syncedIds = new Set();
+if (fs.existsSync(SYNCED_IDS_FILE)) {
+  try {
+    syncedIds = new Set(JSON.parse(fs.readFileSync(SYNCED_IDS_FILE, 'utf-8')));
+  } catch {
+    syncedIds = new Set();
+  }
 }
 
-// ============================================================================
-// KONFIGURASI 2 AKUN WA -> 2 AKUN EMAIL PIXORA
-// ============================================================================
-const WA_ACCOUNTS = [
-  {
-    id: 'WA-1',
-    authDir: './wa_auth_1',
-    targetEmail: 'mohabdulazis89@gmail.com',
-    targetUserId: process.env.PIXORA_USER_ID_WA1 || '',
-    driveSubRootName: 'WhatsApp',
-    backupStories: true,        // Backup foto WhatsApp Story kontak
-    backupVideoStories: false,  // true = hanya video Story yang ikut masuk Drive (bukan video chat biasa)
-    backupOwnSent: true,        // true = foto & teks yang kamu kirim ke kontak juga ikut di-backup
-    backupHistoryOnLink: true,  // true = backup foto & chat lama saat baru scan QR
-    allowedContacts: ['Trianah'],
-  },
-  /*
-  {
-    id: 'WA-2',
-    authDir: './wa_auth_2',
-    targetEmail: 'retakanbumi@gmail.com',
-    targetUserId: process.env.PIXORA_USER_ID_WA2 || '',
-    driveSubRootName: 'WhatsApp',
-    backupStories: true,
-    backupVideoStories: true,   // Khusus video Story saja
-    backupOwnSent: true,
-    backupHistoryOnLink: true,
-    allowedContacts: ['Pio', 'Sri 1', 'Sri 2'],
-  },
-  */
-];
+function saveSyncedId(id) {
+  syncedIds.add(id);
+  fs.writeFileSync(SYNCED_IDS_FILE, JSON.stringify([...syncedIds], null, 2));
+}
 
-const userIdCache = new Map();
+// ============================================================
+// HELPER GOOGLE DRIVE
+// ============================================================
+let cachedToken = null;
+let tokenExpiresAt = 0;
 
-async function resolveUserIdByEmail(email) {
-  const normalized = email.trim().toLowerCase();
-  if (userIdCache.has(normalized)) return userIdCache.get(normalized);
+async function getGoogleAccessToken() {
+  if (cachedToken && Date.now() < tokenExpiresAt - 60_000) return cachedToken;
 
-  const { data, error } = await supabase.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  if (error) throw new Error(`Gagal listUsers Supabase: ${error.message}`);
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN;
 
-  const found = data.users.find((u) => u.email?.toLowerCase() === normalized);
-  if (!found) {
-    throw new Error(`User dengan email "${email}" tidak ditemukan di Supabase Auth!`);
+  if (!clientId || !clientSecret || !refreshToken) {
+    throw new Error('GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, atau GOOGLE_REFRESH_TOKEN belum lengkap di .env.local');
   }
 
-  userIdCache.set(normalized, found.id);
-  return found.id;
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+      grant_type: 'refresh_token',
+    }),
+  });
+
+  const data = await res.json();
+  if (!data.access_token) throw new Error('Gagal ambil access token Google: ' + JSON.stringify(data));
+
+  cachedToken = data.access_token;
+  tokenExpiresAt = Date.now() + (data.expires_in || 3500) * 1000;
+  return cachedToken;
 }
 
-async function getDriveAccessToken() {
-  const res = await fetch(DRIVE_TOKEN_URL);
-  if (!res.ok) throw new Error(`Gagal ambil Drive token (${res.status}). Pastikan Next.js sedang jalan.`);
-  const json = await res.json();
-  if (!json.accessToken) throw new Error('accessToken kosong dari /api/drive/token');
-  return json.accessToken;
-}
+const folderCache = new Map();
 
 async function getOrCreateDriveFolder(accessToken, folderName, parentId) {
-  const safeName = folderName.replace(/'/g, "\\'");
+  const cleanName = folderName.trim();
+  const cacheKey = `${parentId}::${cleanName.toLowerCase()}`;
+  if (folderCache.has(cacheKey)) return folderCache.get(cacheKey);
+
+  const safeName = cleanName.replace(/'/g, "\\'");
   const q = encodeURIComponent(
     `'${parentId}' in parents and name = '${safeName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`
   );
+
   const searchRes = await fetch(
     `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
   const searchData = await searchRes.json();
-  if (searchData.files?.length > 0) return searchData.files[0].id;
+
+  if (searchData.files?.[0]?.id) {
+    const id = searchData.files[0].id;
+    folderCache.set(cacheKey, id);
+    return id;
+  }
 
   const createRes = await fetch(
-    'https://www.googleapis.com/drive/v3/files?supportsAllDrives=true',
+    'https://www.googleapis.com/drive/v3/files?fields=id&supportsAllDrives=true',
     {
       method: 'POST',
       headers: {
@@ -136,26 +125,29 @@ async function getOrCreateDriveFolder(accessToken, folderName, parentId) {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        name: folderName,
+        name: cleanName,
         mimeType: 'application/vnd.google-apps.folder',
         parents: [parentId],
       }),
     }
   );
   const created = await createRes.json();
-  if (!created.id) throw new Error(`Gagal buat folder Drive "${folderName}": ${JSON.stringify(created)}`);
+  if (!created.id) throw new Error(`Gagal membuat folder "${cleanName}": ${JSON.stringify(created)}`);
+
+  folderCache.set(cacheKey, created.id);
+  console.log(`📁 [WA-1] Folder baru di Drive: "${cleanName}"`);
   return created.id;
 }
 
 async function uploadBufferToDrive(accessToken, buffer, fileName, mimeType, folderId) {
-  const boundary = 'pixora_wa_boundary_' + Date.now();
-  const metadata = JSON.stringify({ name: fileName, parents: [folderId] });
-
-  const part1 = Buffer.from(
-    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`
-  );
-  const part2 = Buffer.from(`\r\n--${boundary}--`);
-  const body = Buffer.concat([part1, buffer, part2]);
+  const metadata = { name: fileName, parents: [folderId] };
+  const boundary = '-------314159265358979323846';
+  const body = Buffer.concat([
+    Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n`),
+    Buffer.from(`--${boundary}\r\nContent-Type: ${mimeType || 'application/octet-stream'}\r\n\r\n`),
+    buffer,
+    Buffer.from(`\r\n--${boundary}--`),
+  ]);
 
   const res = await fetch(
     'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name&supportsAllDrives=true',
@@ -169,261 +161,96 @@ async function uploadBufferToDrive(accessToken, buffer, fileName, mimeType, fold
     }
   );
   const data = await res.json();
-  if (!data.id) throw new Error(`Gagal upload Drive: ${JSON.stringify(data)}`);
+  if (!data.id) throw new Error('Gagal upload ke Drive: ' + JSON.stringify(data));
   return data.id;
 }
 
-async function uploadOrUpdateTextToDrive(accessToken, textContent, fileName, folderId) {
+async function upsertTextFileInDrive(accessToken, fileName, content, folderId) {
   const safeName = fileName.replace(/'/g, "\\'");
-  const q = encodeURIComponent(
-    `'${folderId}' in parents and name = '${safeName}' and trashed = false`
-  );
-
-  // Cek apakah file .txt sudah ada di folder Drive kontak tersebut
+  const q = encodeURIComponent(`'${folderId}' in parents and name = '${safeName}' and trashed = false`);
   const searchRes = await fetch(
-    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`,
+    `https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id)&supportsAllDrives=true&includeItemsFromAllDrives=true`,
     { headers: { Authorization: `Bearer ${accessToken}` } }
   );
   const searchData = await searchRes.json();
-  const existingFileId = searchData.files?.[0]?.id;
+  const existingId = searchData.files?.[0]?.id;
 
-  const buffer = Buffer.from(textContent, 'utf8');
+  const buffer = Buffer.from(content, 'utf-8');
 
-  if (existingFileId) {
-    // Update isi file yang sudah ada (PATCH)
-    const updateRes = await fetch(
-      `https://www.googleapis.com/upload/drive/v3/files/${existingFileId}?uploadType=media&supportsAllDrives=true`,
+  if (existingId) {
+    await fetch(
+      `https://www.googleapis.com/upload/drive/v3/files/${existingId}?uploadType=media&supportsAllDrives=true`,
       {
         method: 'PATCH',
         headers: {
           Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'text/plain; charset=UTF-8',
+          'Content-Type': 'text/plain; charset=utf-8',
         },
         body: buffer,
       }
     );
-    const updated = await updateRes.json();
-    if (!updated.id) throw new Error(`Gagal update chat txt: ${JSON.stringify(updated)}`);
-    return updated.id;
-  } else {
-    // Buat file .txt baru kalau belum ada
-    return await uploadBufferToDrive(accessToken, buffer, fileName, 'text/plain', folderId);
+    return existingId;
   }
+
+  return uploadBufferToDrive(accessToken, buffer, fileName, 'text/plain', folderId);
 }
 
-async function getOrCreatePrivateAlbum(userId, albumTitle, isStory = false) {
+// ============================================================
+// HELPER SUPABASE (TABEL ALBUMS & PHOTOS BARU)
+// ============================================================
+async function upsertWaAlbum(contactName, driveFolderId) {
   const { data: existing } = await supabase
     .from('albums')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('title', albumTitle)
-    .limit(1)
+    .select('id, drive_folder_id')
+    .eq('name', contactName)
+    .eq('source', 'whatsapp')
     .maybeSingle();
 
-  if (existing?.id) return existing.id;
+  if (existing) {
+    if (existing.drive_folder_id !== driveFolderId) {
+      await supabase
+        .from('albums')
+        .update({ drive_folder_id: driveFolderId })
+        .eq('id', existing.id);
+    }
+    return existing.id;
+  }
 
-  const { data: created, error } = await supabase
+  const { data: inserted, error } = await supabase
     .from('albums')
-    .insert({
-      user_id: userId,
-      title: albumTitle,
-      description: isStory ? 'Auto-backup Story WhatsApp' : 'Auto-backup dari WhatsApp',
-      color: isStory ? '#a855f7' : '#10b981',
-      is_public: false,
-    })
+    .insert({ name: contactName, source: 'whatsapp', drive_folder_id: driveFolderId })
     .select('id')
     .single();
 
-  if (error) throw new Error(`Gagal buat album Supabase: ${error.message}`);
-  return created.id;
+  if (error) throw new Error(`Gagal buat album WA "${contactName}": ${error.message}`);
+  return inserted.id;
 }
 
-function isContactAllowed(account, contactName, senderJid) {
-  if (!account.allowedContacts || account.allowedContacts.length === 0) return true;
-  const target = (contactName || '').toLowerCase();
-  const num = (senderJid || '').split('@')[0].toLowerCase();
-  return account.allowedContacts.some((c) => {
-    const key = c.trim().toLowerCase();
-    return target.includes(key) || num.includes(key);
-  });
-}
+// ============================================================
+// RESOLUSI NAMA KONTAK
+// ============================================================
+function resolveContactName(msg) {
+  const remoteJid = msg.key.remoteJid || '';
+  const senderNumber = remoteJid.split('@')[0] || '';
+  const rawName = (msg.pushName || '').trim();
 
-async function processMediaMessage(account, userId, msg, isHistory = false) {
-  try {
-    if (!msg.message) return;
-
-    const msgId = msg.key?.id;
-    if (msgId && syncedIds.has(`${account.id}:${msgId}`)) return;
-
-    const remoteJid = msg.key.remoteJid || '';
-    const isStory = remoteJid === 'status@broadcast';
-
-    // Story milik sendiri selalu di-skip; chat biasa ikut opsi backupOwnSent
-    if (msg.key.fromMe && (isStory || !account.backupOwnSent)) return;
-    if (isStory && !account.backupStories) return;
-
-    const content =
-      msg.message.ephemeralMessage?.message ||
-      msg.message.viewOnceMessage?.message ||
-      msg.message.viewOnceMessageV2?.message ||
-      msg.message;
-
-    const imgMsg = content.imageMessage;
-    // Hanya mem-backup video dari Story saja (bukan video dari chat biasa)
-    const vidMsg = isStory && account.backupVideoStories ? content.videoMessage : null;
-    const mediaMsg = imgMsg || vidMsg;
-    if (!mediaMsg) return;
-
-    const senderJid = isStory ? (msg.key.participant || '') : remoteJid;
-    const senderNumber = senderJid.split('@')[0] || 'Unknown';
-    // Kalau kita yang kirim (fromMe), pushName adalah nama kita; pakai nomor tujuan saja kalau pushName kosong/milik kita
-    const contactName = msg.key.fromMe
-      ? senderNumber
-      : (msg.pushName || senderNumber).trim();
-
-    if (!isContactAllowed(account, contactName, senderJid)) return;
-
-    const isVideo = Boolean(vidMsg);
-    const label = isStory ? (isVideo ? 'Story Video' : 'Story Foto') : (isHistory ? 'Foto Lama' : 'Foto');
-    console.log(`📸 [${account.id}] ${label} dari "${contactName}" (${senderNumber}) -> ${account.targetEmail}`);
-
-    let buffer;
-    try {
-      buffer = await downloadMediaMessage(msg, 'buffer', {});
-    } catch (dlErr) {
-      if (isHistory) {
-        console.log(`⏭️ [${account.id}] Skip media lama (sudah expired di server WA): ${dlErr.message}`);
-        return;
-      }
-      throw dlErr;
-    }
-
-    const mimeType = mediaMsg.mimetype || (isVideo ? 'video/mp4' : 'image/jpeg');
-    const ext = isVideo ? 'mp4' : mimeType.includes('png') ? 'png' : 'jpg';
-    const prefix = isStory ? 'STORY' : 'WA';
-    const fileName = `${prefix}_${msg.messageTimestamp || Date.now()}.${ext}`;
-
-    const accessToken = await getDriveAccessToken();
-    const subRootId = await getOrCreateDriveFolder(
-      accessToken,
-      account.driveSubRootName,
-      ROOT_DRIVE_FOLDER_ID
-    );
-
-    const folderTitle = isStory ? `${contactName} (Story)` : contactName;
-    const contactFolderId = await getOrCreateDriveFolder(
-      accessToken,
-      folderTitle,
-      subRootId
-    );
-
-    const driveId = await uploadBufferToDrive(
-      accessToken,
-      buffer,
-      fileName,
-      mimeType,
-      contactFolderId
-    );
-
-    const albumId = await getOrCreatePrivateAlbum(userId, folderTitle, isStory);
-    const msgDate = msg.messageTimestamp
-      ? new Date(Number(msg.messageTimestamp) * 1000).toLocaleDateString('id-ID')
-      : new Date().toLocaleDateString('id-ID');
-    const baseTitle = mediaMsg.caption?.trim() || `${contactName} (${msgDate})`;
-    const finalTitle = isStory ? `[Story] ${baseTitle}` : baseTitle;
-
-    const { error: photoErr } = await supabase.from('photos').insert({
-      user_id: userId,
-      album_id: albumId,
-      title: finalTitle,
-      image_url: `https://drive.google.com/uc?export=download&id=${driveId}`,
-      thumb_url: `https://drive.google.com/thumbnail?id=${driveId}&sz=w1200`,
-      is_public: false,
-      mood: isStory ? 'WA Story' : 'WhatsApp',
-      color: isStory ? '#a855f7' : '#10b981',
-    });
-
-    if (photoErr) throw new Error(photoErr.message);
-    if (msgId) markAsSynced(`${account.id}:${msgId}`);
-    console.log(`✅ [${account.id}] ${label} sukses masuk album "${folderTitle}" milik ${account.targetEmail}`);
-  } catch (err) {
-    console.error(`❌ [${account.id}] Error proses media:`, err.message);
+  for (const contact of ALLOWED_CONTACTS) {
+    const matchNumber = contact.numbers.some((num) => num && senderNumber.includes(num));
+    const matchKeyword = contact.keywords.some((kw) => rawName.toLowerCase().includes(kw.toLowerCase()));
+    if (matchNumber || matchKeyword) return contact.name;
   }
+  return null; // Abaikan kontak yang tidak masuk daftar
 }
 
-async function processTextMessage(account, msg, isHistory = false) {
-  try {
-    if (!msg.message) return;
+// ============================================================
+// KONEKSI WHATSAPP (BAILEYS)
+// ============================================================
+async function startWA() {
+  const { state, saveCreds } = await useMultiFileAuthState(AUTH_FOLDER);
 
-    const msgId = msg.key?.id;
-    const syncKey = `${account.id}:TXT:${msgId}`;
-    if (msgId && syncedIds.has(syncKey)) return;
-
-    const remoteJid = msg.key.remoteJid || '';
-    if (remoteJid === 'status@broadcast') return; // Skip teks Story
-    if (msg.key.fromMe && !account.backupOwnSent) return;
-
-    const content =
-      msg.message.ephemeralMessage?.message ||
-      msg.message.viewOnceMessage?.message ||
-      msg.message.viewOnceMessageV2?.message ||
-      msg.message;
-
-    // Ambil isi teks dari chat biasa maupun pesan balasan (reply)
-    const textBody =
-      content.conversation ||
-      content.extendedTextMessage?.text ||
-      '';
-
-    if (!textBody.trim()) return;
-
-    const senderNumber = remoteJid.split('@')[0] || 'Unknown';
-    const contactName = msg.key.fromMe
-      ? senderNumber
-      : (msg.pushName || senderNumber).trim();
-
-    if (!isContactAllowed(account, contactName, remoteJid)) return;
-
-    const timestamp = msg.messageTimestamp
-      ? new Date(Number(msg.messageTimestamp) * 1000).toLocaleString('id-ID')
-      : new Date().toLocaleString('id-ID');
-    const senderLabel = msg.key.fromMe ? 'Saya' : contactName;
-    const line = `[${timestamp}] ${senderLabel}: ${textBody.replace(/\r?\n/g, ' ')}\n`;
-
-    // 1. Simpan / tambahkan ke file .txt lokal dulu
-    const safeContactFile = contactName.replace(/[^a-zA-Z0-9 _-]/g, '_');
-    const localFileName = `chat_${safeContactFile}.txt`;
-    const localFilePath = path.join(CHAT_LOGS_DIR, `${account.id}_${localFileName}`);
-    fs.appendFileSync(localFilePath, line, 'utf8');
-
-    // 2. Upload / perbarui file .txt di Google Drive
-    const accessToken = await getDriveAccessToken();
-    const subRootId = await getOrCreateDriveFolder(
-      accessToken,
-      account.driveSubRootName,
-      ROOT_DRIVE_FOLDER_ID
-    );
-    const contactFolderId = await getOrCreateDriveFolder(
-      accessToken,
-      contactName,
-      subRootId
-    );
-
-    const fullText = fs.readFileSync(localFilePath, 'utf8');
-    await uploadOrUpdateTextToDrive(accessToken, fullText, localFileName, contactFolderId);
-
-    if (msgId) markAsSynced(syncKey);
-    console.log(`💬 [${account.id}] Teks chat "${contactName}" tersimpan ke ${localFileName}`);
-  } catch (err) {
-    console.error(`❌ [${account.id}] Error proses teks:`, err.message);
-  }
-}
-
-async function startAccount(account, userId) {
-  const { state, saveCreds } = await useMultiFileAuthState(account.authDir);
   const sock = makeWASocket({
     auth: state,
-    syncFullHistory: Boolean(account.backupHistoryOnLink),
+    printQRInTerminal: false,
   });
 
   sock.ev.on('creds.update', saveCreds);
@@ -431,49 +258,96 @@ async function startAccount(account, userId) {
   sock.ev.on('connection.update', (update) => {
     const { connection, lastDisconnect, qr } = update;
     if (qr) {
-      console.log(`\n📱 [${account.id} -> ${account.targetEmail}] Scan QR ini dari WhatsApp Linked Devices:`);
+      console.log('📱 [WA-1] Scan QR Code berikut dengan WhatsApp HP:');
       qrcode.generate(qr, { small: true });
     }
-    if (connection === 'open') {
-      console.log(`✅ [${account.id}] Terhubung! Backup khusus untuk: ${account.targetEmail} (${userId})`);
-    }
     if (connection === 'close') {
-      const code = new Boom(lastDisconnect?.error)?.output?.statusCode;
-      const shouldReconnect = code !== DisconnectReason.loggedOut;
-      console.log(`⚠️ [${account.id}] Terputus (code: ${code}). Reconnect: ${shouldReconnect}`);
-      if (shouldReconnect) setTimeout(() => startAccount(account, userId), 3000);
+      const shouldReconnect =
+        (lastDisconnect?.error instanceof Boom
+          ? lastDisconnect.error.output?.statusCode
+          : undefined) !== DisconnectReason.loggedOut;
+      console.log('⚠️ [WA-1] Koneksi terputus. Reconnect:', shouldReconnect);
+      if (shouldReconnect) startWA();
+    } else if (connection === 'open') {
+      console.log('✅ [WA-1] Terhubung! Siap mem-backup chat & foto ke WhatsApp/[Kontak]...');
     }
   });
 
-  // Backup foto, Story & teks chat baru secara realtime
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
     if (type !== 'notify') return;
-    for (const msg of messages) {
-      await processMediaMessage(account, userId, msg, false);
-      await processTextMessage(account, msg, false);
-    }
-  });
 
-  // Backup foto & teks chat lama dari riwayat saat baru scan QR
-  sock.ev.on('messaging-history.set', async ({ messages }) => {
-    if (!account.backupHistoryOnLink || !messages?.length) return;
-    console.log(`🕒 [${account.id}] Memeriksa ${messages.length} pesan riwayat...`);
     for (const msg of messages) {
-      await processMediaMessage(account, userId, msg, true);
-      await processTextMessage(account, msg, true);
+      if (!msg.message || !msg.key?.id) continue;
+      if (syncedIds.has(msg.key.id)) continue;
+
+      const remoteJid = msg.key.remoteJid || '';
+      if (remoteJid === 'status@broadcast' || remoteJid.endsWith('@g.us')) continue;
+
+      const contactName = resolveContactName(msg);
+      if (!contactName) continue;
+
+      try {
+        const accessToken = await getGoogleAccessToken();
+        const waRootId = await getOrCreateDriveFolder(accessToken, WA_SUB_ROOT_NAME, ROOT_DRIVE_FOLDER_ID);
+        const contactFolderId = await getOrCreateDriveFolder(accessToken, contactName, waRootId);
+
+        // 1. CEK & BACKUP FOTO
+        const imageMessage = msg.message.imageMessage;
+        if (imageMessage) {
+          console.log(`📸 [WA-1] Foto masuk dari "${contactName}"...`);
+          const buffer = await downloadMediaMessage(msg, 'buffer', {});
+          const mimeType = imageMessage.mimetype || 'image/jpeg';
+          const ext = mimeType.includes('png') ? 'png' : 'jpg';
+          const fileName = `WA_${contactName}_${Date.now()}.${ext}`;
+
+          const fileId = await uploadBufferToDrive(accessToken, buffer, fileName, mimeType, contactFolderId);
+          const albumId = await upsertWaAlbum(contactName, contactFolderId);
+          const driveUrl = `https://drive.google.com/file/d/${fileId}/view`;
+
+          const { error: insertError } = await supabase.from('photos').insert({
+            album_id: albumId,
+            album_name: contactName,
+            file_name: fileName,
+            url: driveUrl,
+            drive_file_id: fileId,
+            drive_url: driveUrl,
+            source: 'whatsapp',
+          });
+
+          if (insertError) {
+            console.error(`❌ [WA-1] Gagal simpan foto ke Supabase:`, insertError.message);
+          } else {
+            console.log(`✅ [WA-1] Foto sukses masuk album WA "${contactName}" di Drive & Supabase.`);
+          }
+          saveSyncedId(msg.key.id);
+        }
+
+        // 2. CEK & BACKUP TEKS CHAT (termasuk caption foto)
+        const text =
+          msg.message.conversation ||
+          msg.message.extendedTextMessage?.text ||
+          imageMessage?.caption ||
+          '';
+
+        if (text.trim()) {
+          const senderLabel = msg.key.fromMe ? 'Saya' : contactName;
+          const timeStr = new Date((msg.messageTimestamp || Date.now() / 1000) * 1000).toLocaleString('id-ID');
+          const line = `[${timeStr}] ${senderLabel}: ${text.trim()}\n`;
+
+          const logFileName = `chat_${contactName}.txt`;
+          const logFilePath = path.join(CHAT_LOGS_DIR, logFileName);
+          fs.appendFileSync(logFilePath, line, 'utf-8');
+
+          const fullLog = fs.readFileSync(logFilePath, 'utf-8');
+          await upsertTextFileInDrive(accessToken, logFileName, fullLog, contactFolderId);
+          console.log(`💬 [WA-1] Teks chat "${contactName}" tersimpan ke ${logFileName}`);
+          saveSyncedId(msg.key.id);
+        }
+      } catch (err) {
+        console.error(`❌ [WA-1] Error memproses pesan "${contactName}":`, err.message);
+      }
     }
-    console.log(`🏁 [${account.id}] Selesai memeriksa batch riwayat chat.`);
   });
 }
 
-async function main() {
-  for (const acc of WA_ACCOUNTS) {
-    const userId = acc.targetUserId || (await resolveUserIdByEmail(acc.targetEmail));
-    await startAccount(acc, userId);
-  }
-}
-
-main().catch((err) => {
-  console.error('❌ Fatal error:', err.message);
-  process.exit(1);
-});
+startWA();

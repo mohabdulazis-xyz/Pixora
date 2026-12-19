@@ -8,10 +8,17 @@ interface DriveSyncItem {
 
 function extractDriveFileId(driveUrl: string): string | null {
   if (!driveUrl) return null;
-  const matchPath = driveUrl.match(/\/d\/([a-zA-Z0-9_-]+)/);
+  const trimmed = driveUrl.trim();
+
+  // Jika yang tersimpan ternyata langsung File ID (tanpa https://)
+  if (/^[a-zA-Z0-9_-]{20,}$/.test(trimmed)) return trimmed;
+
+  const matchPath = trimmed.match(/\/d\/([a-zA-Z0-9_-]+)/);
   if (matchPath?.[1]) return matchPath[1];
-  const matchQuery = driveUrl.match(/[?&]id=([a-zA-Z0-9_-]+)/);
+
+  const matchQuery = trimmed.match(/[?&]id=([a-zA-Z0-9_-]+)/);
   if (matchQuery?.[1]) return matchQuery[1];
+
   return null;
 }
 
