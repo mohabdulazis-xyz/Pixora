@@ -10,6 +10,9 @@ const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID!;
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET!;
 const GOOGLE_REFRESH_TOKEN = process.env.GOOGLE_REFRESH_TOKEN!;
 
+// Fallback opsional jika ingin menentukan langsung lewat Environment Variable
+const DEFAULT_ALBUM_NAME = 'WhatsApp';
+
 interface DriveFile {
   id: string;
   name: string;
@@ -68,7 +71,6 @@ function extractDateFromFile(fileName: string, fallbackIso?: string): string {
 
   if (match) {
     const ts = Number(match[1]);
-    // Jika 10 digit (detik), ubah ke milidetik
     dateObj = new Date(match[1].length === 10 ? ts * 1000 : ts);
   } else if (fallbackIso) {
     dateObj = new Date(fallbackIso);
@@ -76,7 +78,6 @@ function extractDateFromFile(fileName: string, fallbackIso?: string): string {
     dateObj = new Date();
   }
 
-  // Konversi ke WIB (UTC+7)
   const wibTime = new Date(dateObj.getTime() + 7 * 60 * 60 * 1000);
   const year = wibTime.getUTCFullYear();
   const month = String(wibTime.getUTCMonth() + 1).padStart(2, '0');
@@ -88,9 +89,25 @@ export async function POST(_req: NextRequest) {
   try {
     const accessToken = await getGoogleAccessToken();
 
-    // Cari folder utama "WhatsApp" (bisa di-override via env GOOGLE_WHATSAPP_FOLDER_ID)
-    let waFolderId = process.env.GOOGLE_WHATSAPP_FOLDER_ID || '';
+    // Ambil metadata album "WhatsApp" dari tabel albums (jika ada) untuk album_id, created_by, dan drive_folder_id
+    let albumId: string | null = process.env.WHATSAPP_ALBUM_ID || null;
+    let createdBy: string | null = process.env.WHATSAPP_OWNER_ID || null;
+    let waFolderId: string = process.env.GOOGLE_WHATSAPP_FOLDER_ID || '';
 
+    const { data: albumRow } = await supabaseAdmin
+      .from('albums')
+      .select('id, created_by, drive_folder_id')
+      .eq('name', DEFAULT_ALBUM_NAME)
+      .limit(1)
+      .maybeSingle();
+
+    if (albumRow) {
+      if (!albumId && albumRow.id) albumId = albumRow.id;
+      if (!createdBy && albumRow.created_by) createdBy = albumRow.created_by;
+      if (!waFolderId && albumRow.drive_folder_id) waFolderId = albumRow.drive_folder_id;
+    }
+
+    // Fallback: cari folder "WhatsApp" di Google Drive jika belum ada drive_folder_id
     if (!waFolderId) {
       const waFolders = await listDriveFiles(
         accessToken,
@@ -128,7 +145,6 @@ export async function POST(_req: NextRequest) {
     const inserted: string[] = [];
     const skipped: string[] = [];
 
-    // Scan setiap subfolder kontak
     for (const folder of contactFolders) {
       const contactName = folder.name;
       const files = await listDriveFiles(
@@ -155,12 +171,11 @@ export async function POST(_req: NextRequest) {
           continue;
         }
 
-        // URL direct download agar gambar bisa tampil di UI Pixora
-        // (Jika file Drive bersifat private, bisa diganti ke `/api/drive-download?id=${file.id}`)
+        // Gunakan proxy /api/drive-download agar gambar stabil dan tidak diblokir Google Drive
         const imageUrl = `/api/drive-download?id=${file.id}`;
         const dateStr = extractDateFromFile(file.name, file.createdTime || file.modifiedTime);
 
-        const { error: insertErr } = await supabaseAdmin.from('photos').insert({
+        const payload: Record<string, unknown> = {
           date: dateStr,
           title: `WA ${contactName}`,
           location: contactName,
@@ -173,7 +188,12 @@ export async function POST(_req: NextRequest) {
           url: imageUrl,
           drive_url: driveViewLink,
           favorite: false,
-        });
+        };
+
+        if (albumId) payload.album_id = albumId;
+        if (createdBy) payload.created_by = createdBy;
+
+        const { error: insertErr } = await supabaseAdmin.from('photos').insert(payload);
 
         if (insertErr) {
           console.error(`[Supabase Insert Error] ${file.name}:`, insertErr);
@@ -189,6 +209,9 @@ export async function POST(_req: NextRequest) {
     return NextResponse.json(
       {
         status: 'ok',
+        albumId,
+        createdBy,
+        waFolderId,
         foldersScanned: contactFolders.map((f) => f.name),
         insertedCount: inserted.length,
         inserted,
