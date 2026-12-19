@@ -48,124 +48,38 @@ async function getGoogleAccessToken(): Promise<string | null> {
 
 export async function POST(req: NextRequest) {
   try {
-    // 1. Verifikasi sesi login Supabase
-    const authHeader = req.headers.get('authorization');
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+    // 1. Terima data dari Fonnte (sender, caption, mediaUrl)
+    // 2. Download gambar dari mediaUrl
+    // 3. Upload file asli ke Google Drive -> dapat driveViewLink
+    // 4. Upload gambar ke Supabase Storage -> dapat publicImageUrl
 
-    if (!supabaseUrl || !supabaseAnonKey) {
-      return NextResponse.json(
-        { configured: false, deletedIds: [], fileNames: {}, error: 'Konfigurasi Supabase belum lengkap.' },
-        { status: 500, headers: { 'Cache-Control': 'no-store' } }
-      );
+    // >>> TARUH POIN 3 DI SINI <<<
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+    const { error: dbErr } = await supabaseAdmin.from('photos').insert({
+      date: dateStr,
+      title: caption || '',
+      location: 'WhatsApp',
+      coords: '',
+      category: 'WhatsApp',
+      tone: 'original',
+      camera: fileName,
+      exif: '',
+      description: caption || '',
+      url: publicImageUrl,      // URL gambar untuk ditampilkan di Pixora
+      drive_url: driveViewLink, // Link file asli di Google Drive
+      favorite: false,
+    });
+
+    if (dbErr) {
+      console.error('[Supabase Insert Error]:', dbErr);
+      return NextResponse.json({ error: dbErr.message }, { status: 500 });
     }
 
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return NextResponse.json(
-        { configured: false, deletedIds: [], fileNames: {}, error: 'Akses ditolak. Silakan login terlebih dahulu.' },
-        { status: 401, headers: { 'Cache-Control': 'no-store' } }
-      );
-    }
-
-    const token = authHeader.replace('Bearer ', '').trim();
-    const supabase = createClient(supabaseUrl, supabaseAnonKey);
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser(token);
-
-    if (authError || !user) {
-      return NextResponse.json(
-        { configured: false, deletedIds: [], fileNames: {}, error: 'Sesi login tidak valid.' },
-        { status: 401, headers: { 'Cache-Control': 'no-store' } }
-      );
-    }
-
-    // 2. Validasi payload items
-    const body = await req.json().catch(() => ({}));
-    const rawItems: unknown = body?.items;
-
-    if (!Array.isArray(rawItems) || rawItems.length === 0) {
-      return NextResponse.json(
-        { configured: true, deletedIds: [], fileNames: {} },
-        { status: 200, headers: { 'Cache-Control': 'no-store' } }
-      );
-    }
-
-    // Batasi maksimal 150 item per request agar aman dari timeout Vercel
-    const items: DriveSyncItem[] = rawItems
-      .filter((it): it is DriveSyncItem => Boolean(it && typeof it.id === 'string' && typeof it.drive_url === 'string'))
-      .slice(0, 150);
-
-    // 3. Ambil access token Google Drive di sisi server
-    const accessToken = await getGoogleAccessToken();
-    if (!accessToken) {
-      return NextResponse.json(
-        { configured: false, deletedIds: [], fileNames: {}, error: 'Token Google Drive belum aktif.' },
-        { status: 200, headers: { 'Cache-Control': 'no-store' } }
-      );
-    }
-
-    const deletedIds: string[] = [];
-    const fileNames: Record<string, string> = {};
-
-    // 4. Cek status file per batch (10 request sekaligus) agar aman dari rate limit Google
-    const BATCH_SIZE = 10;
-    for (let i = 0; i < items.length; i += BATCH_SIZE) {
-      const batch = items.slice(i, i + BATCH_SIZE);
-
-      await Promise.all(
-        batch.map(async (item) => {
-          const fileId = extractDriveFileId(item.drive_url);
-          if (!fileId) return;
-
-          try {
-            const metaRes = await fetch(
-              `https://www.googleapis.com/drive/v3/files/${fileId}?fields=id,name,trashed&supportsAllDrives=true`,
-              {
-                headers: { Authorization: `Bearer ${accessToken}` },
-                cache: 'no-store',
-              }
-            );
-
-            // HANYA tandai terhapus jika Google Drive benar-benar mengembalikan 404 (Not Found)
-            if (metaRes.status === 404) {
-              deletedIds.push(item.id);
-              return;
-            }
-
-            // Abaikan error sementara (401, 429, 500) supaya tidak terjadi FALSE DELETE
-            if (!metaRes.ok) return;
-
-            const meta = await metaRes.json();
-            if (meta?.trashed === true) {
-              deletedIds.push(item.id);
-            } else if (meta?.name) {
-              fileNames[item.id] = String(meta.name);
-            }
-          } catch {
-            // Abaikan error jaringan sementara agar foto di Supabase tetap aman
-          }
-        })
-      );
-    }
-
-    return NextResponse.json(
-      {
-        configured: true,
-        deletedIds,
-        fileNames,
-      },
-      {
-        status: 200,
-        headers: { 'Cache-Control': 'no-store' },
-      }
-    );
+    return NextResponse.json({ status: 'saved', url: publicImageUrl }, { status: 200 });
   } catch (err) {
-    console.error('Error /api/drive-sync:', err);
-    return NextResponse.json(
-      { configured: false, deletedIds: [], fileNames: {}, error: 'Terjadi kesalahan internal server.' },
-      { status: 500, headers: { 'Cache-Control': 'no-store' } }
-    );
+    console.error('Fonnte Webhook Error:', err);
+    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
   }
 }
