@@ -157,7 +157,7 @@ export async function POST(_req: NextRequest) {
 
         // URL direct download agar gambar bisa tampil di UI Pixora
         // (Jika file Drive bersifat private, bisa diganti ke `/api/drive-download?id=${file.id}`)
-        const imageUrl = `https://drive.google.com/uc?export=view&id=${file.id}`;
+        const imageUrl = `/api/drive-download?id=${file.id}`;
         const dateStr = extractDateFromFile(file.name, file.createdTime || file.modifiedTime);
 
         const { error: insertErr } = await supabaseAdmin.from('photos').insert({
