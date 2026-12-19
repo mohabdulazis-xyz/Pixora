@@ -67,10 +67,6 @@ export async function POST(req: Request) {
     const file = formData.get('file') as File | null;
     const albumName = ((formData.get('albumName') as string) || 'Umum').trim();
     const source = ((formData.get('source') as string) || 'web').trim();
-    const title = ((formData.get('title') as string) || '').trim();
-    const location = ((formData.get('location') as string) || '').trim();
-    const camera = ((formData.get('camera') as string) || '').trim();
-    const caption = ((formData.get('caption') as string) || '').trim();
 
     if (!file) {
       return NextResponse.json({ error: 'File foto tidak ditemukan' }, { status: 400 });
@@ -108,29 +104,20 @@ export async function POST(req: Request) {
 
     const driveUrl = `https://drive.google.com/file/d/${uploaded.id}/view`;
 
-    // 2. Upsert album di Supabase (onConflict: 'name' sesuai constraint terbaru)
-    const { data: albumData, error: albumError } = await supabase
+    // 2. Simpan / perbarui album di Supabase
+    const { data: albumData } = await supabase
       .from('albums')
       .upsert({ name: albumName, source, drive_folder_id: folderId }, { onConflict: 'name' })
       .select('id')
       .single();
 
-    if (albumError) {
-      return NextResponse.json({ error: `Gagal simpan album: ${albumError.message}` }, { status: 500 });
-    }
-
-    // 3. Insert metadata foto ke Supabase secara seragam
+    // 3. Simpan metadata foto ke Supabase
     const { data: photoData, error: photoError } = await supabase
       .from('photos')
       .insert({
         album_id: albumData?.id || null,
         album_name: albumName,
-        category: albumName, // agar filter Album di UI langsung cocok
         file_name: file.name,
-        title: title || file.name,
-        location: location || null,
-        camera: camera || null,
-        caption: caption || null,
         url: driveUrl,
         drive_file_id: uploaded.id,
         drive_url: driveUrl,
@@ -142,7 +129,7 @@ export async function POST(req: Request) {
       .single();
 
     if (photoError) {
-      return NextResponse.json({ error: `Gagal simpan foto: ${photoError.message}` }, { status: 500 });
+      return NextResponse.json({ error: photoError.message }, { status: 500 });
     }
 
     return NextResponse.json({ ok: true, photo: photoData, driveUrl, folderId });
