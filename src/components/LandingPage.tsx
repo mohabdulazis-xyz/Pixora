@@ -4,11 +4,12 @@ import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { supabase, Photo } from '@/lib/supabase';
 import {
   MapPin, CheckCircle2, X, Sun, Moon, ZoomIn, User,
-  Camera, Folder, FileImage, UserPlus, LogIn, ChevronLeft, ChevronRight
+  Camera, Folder, FileImage, UserPlus, LogIn, ChevronLeft, ChevronRight,
+  Mail, Lock, Eye, EyeOff, KeyRound, Loader2
 } from 'lucide-react';
 
 interface LandingPageProps {
-  onOpenAuth: (mode: 'login' | 'register') => void;
+  onOpenAuth?: (mode: 'login' | 'register' | 'reset') => void;
 }
 
 type ThemePaletteKey =
@@ -24,7 +25,7 @@ type ThemePaletteKey =
   | 'crimson_night'
   | 'industrial_steel';
 
-type AuthMode = 'login' | 'register';
+type AuthMode = 'login' | 'register' | 'reset';
 
 interface ThemePaletteSpec {
   label: string;
@@ -385,6 +386,16 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
   const [darkMode, setDarkMode] = useState(true);
   const [paletteKey, setPaletteKey] = useState<ThemePaletteKey>('obsidian_dark');
   const [activeAuth, setActiveAuth] = useState<AuthMode | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authNotice, setAuthNotice] = useState<string | null>(null);
+
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [favoritePhotos, setFavoritePhotos] = useState<Photo[]>([]);
   const [profileMetaMap, setProfileMetaMap] = useState<Record<string, ProfileMeta>>({});
@@ -475,10 +486,124 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
   const handleOpenAuthMode = useCallback(
     (mode: AuthMode) => {
       setActiveAuth(mode);
-      onOpenAuth(mode);
+      setAuthError(null);
+      setAuthNotice(null);
+      setShowPassword(false);
+      setAuthModalOpen(true);
+      onOpenAuth?.(mode);
     },
     [onOpenAuth]
   );
+
+  const handleCloseAuthModal = useCallback(() => {
+    setAuthModalOpen(false);
+    setAuthError(null);
+    setAuthNotice(null);
+    setAuthSubmitting(false);
+  }, []);
+
+  const handleAuthSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = email.trim();
+    const mode = activeAuth ?? 'login';
+
+    setAuthError(null);
+    setAuthNotice(null);
+
+    if (!cleanEmail) {
+      setAuthError('Masukkan alamat email terlebih dahulu.');
+      return;
+    }
+
+    setAuthSubmitting(true);
+    try {
+      if (mode === 'reset') {
+        const redirectTo =
+          typeof window !== 'undefined' ? `${window.location.origin}/` : undefined;
+        const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
+          redirectTo,
+        });
+        if (error) {
+          setAuthError(error.message || 'Gagal mengirim tautan reset password.');
+          return;
+        }
+        setAuthNotice('Tautan reset password sudah dikirim. Periksa kotak masuk atau folder spam email kamu.');
+        return;
+      }
+
+      if (password.length < 6) {
+        setAuthError('Password minimal 6 karakter.');
+        return;
+      }
+
+      if (mode === 'register') {
+        const cleanName = fullName.trim();
+        const { data, error } = await supabase.auth.signUp({
+          email: cleanEmail,
+          password,
+          options: {
+            data: cleanName ? { full_name: cleanName } : undefined,
+          },
+        });
+        if (error) {
+          setAuthError(error.message || 'Gagal mengajukan pendaftaran akun.');
+          return;
+        }
+        if (data.user) {
+          await supabase.from('profiles').upsert(
+            {
+              id: data.user.id,
+              email: cleanEmail,
+              full_name: cleanName || null,
+              role: 'member',
+              status: 'pending',
+            },
+            { onConflict: 'id' }
+          );
+        }
+        setAuthNotice(
+          'Pendaftaran terkirim. Akunmu menunggu verifikasi Admin sebelum dapat mengakses galeri.'
+        );
+        return;
+      }
+
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: cleanEmail,
+        password,
+      });
+
+      if (error) {
+        setAuthError(error.message || 'Email atau password tidak sesuai.');
+        return;
+      }
+
+      if (data.user) {
+        const { data: prof } = await supabase
+          .from('profiles')
+          .select('status, role')
+          .eq('id', data.user.id)
+          .maybeSingle();
+
+        const isApproved =
+          prof?.status === 'approved' || prof?.role === 'admin';
+
+        if (!isApproved) {
+          setAuthNotice(
+            'Login berhasil, tetapi akunmu masih berstatus menunggu persetujuan Admin.'
+          );
+          return;
+        }
+      }
+
+      setAuthModalOpen(false);
+    } catch {
+      setAuthError('Terjadi gangguan jaringan saat menghubungi layanan autentikasi.');
+    } finally {
+      if (isMountedRef.current) {
+        setAuthSubmitting(false);
+      }
+    }
+  };
 
   const toggleTheme = () => {
     const nextDark = !darkMode;
@@ -830,7 +955,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
   }, [slideshowPhotos.length]);
 
   useEffect(() => {
-    if (previewPhoto !== null) {
+    if (previewPhoto !== null || authModalOpen) {
       document.body.style.overflow = 'hidden';
     } else {
       document.body.style.overflow = '';
@@ -838,18 +963,26 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
     return () => {
       document.body.style.overflow = '';
     };
-  }, [previewPhoto]);
+  }, [previewPhoto, authModalOpen]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (authModalOpen) {
+          handleCloseAuthModal();
+          return;
+        }
+        if (previewPhoto !== null) {
+          handleClosePreview();
+        }
+      }
       if (previewPhoto === null) return;
-      if (e.key === 'Escape') handleClosePreview();
       if (e.key === 'ArrowLeft') handlePrevPhoto();
       if (e.key === 'ArrowRight') handleNextPhoto();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [previewPhoto, handleClosePreview, handlePrevPhoto, handleNextPhoto]);
+  }, [previewPhoto, authModalOpen, handleCloseAuthModal, handleClosePreview, handlePrevPhoto, handleNextPhoto]);
 
   const activeDaysInMonth = useMemo(() => {
     const set = new Set<number>();
@@ -1211,6 +1344,200 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               </div>
             </div>
           </section>
+        )}
+
+        {/* MODAL AUTENTIKASI (LOGIN / REGISTER / RESET) */}
+        {authModalOpen && (
+          <div
+            onClick={handleCloseAuthModal}
+            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-xl p-4"
+          >
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className={`w-full max-w-md rounded-3xl ${glassCardClass} p-6 sm:p-7 shadow-2xl space-y-5`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className={`text-[10px] font-mono uppercase tracking-widest ${palette.text}`}>
+                    Akses Privat Pixora
+                  </span>
+                  <h2 className={`font-editorial font-bold text-xl sm:text-2xl mt-0.5 ${palette.textPrimary}`}>
+                    {activeAuth === 'register'
+                      ? 'Ajukan Akses Akun'
+                      : activeAuth === 'reset'
+                      ? 'Reset Password'
+                      : 'Masuk ke Akun'}
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCloseAuthModal}
+                  aria-label="Tutup modal autentikasi"
+                  className={`p-2 rounded-xl ${neutralBtnClass}`}
+                >
+                  <X className={`w-4 h-4 ${palette.text}`} />
+                </button>
+              </div>
+
+              <div className={`grid grid-cols-2 gap-1 p-1 rounded-2xl ${palette.bgSoft} border ${palette.border}`}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveAuth('login');
+                    setAuthError(null);
+                    setAuthNotice(null);
+                  }}
+                  className={`py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                    activeAuth !== 'register'
+                      ? `${palette.bg} text-white shadow-sm`
+                      : `${palette.textSecondary}`
+                  }`}
+                >
+                  Masuk
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveAuth('register');
+                    setAuthError(null);
+                    setAuthNotice(null);
+                  }}
+                  className={`py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                    activeAuth === 'register'
+                      ? `${palette.bg} text-white shadow-sm`
+                      : `${palette.textSecondary}`
+                  }`}
+                >
+                  Daftar
+                </button>
+              </div>
+
+              {authError && (
+                <div className="rounded-2xl border border-rose-500/40 bg-rose-500/15 px-3.5 py-2.5 text-xs text-rose-200">
+                  {authError}
+                </div>
+              )}
+
+              {authNotice && (
+                <div className="rounded-2xl border border-emerald-500/40 bg-emerald-500/15 px-3.5 py-2.5 text-xs text-emerald-200">
+                  {authNotice}
+                </div>
+              )}
+
+              <form onSubmit={handleAuthSubmit} className="space-y-3.5">
+                {activeAuth === 'register' && (
+                  <div>
+                    <label className={`block text-xs font-semibold mb-1.5 ${palette.textSecondary}`}>
+                      Nama Lengkap
+                    </label>
+                    <div className="relative">
+                      <User className={`w-4 h-4 ${palette.textSecondary} absolute left-3.5 top-1/2 -translate-y-1/2`} />
+                      <input
+                        type="text"
+                        required
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="Nama lengkap kamu"
+                        className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs focus:outline-none`}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className={`block text-xs font-semibold mb-1.5 ${palette.textSecondary}`}>
+                    Email
+                  </label>
+                  <div className="relative">
+                    <Mail className={`w-4 h-4 ${palette.textSecondary} absolute left-3.5 top-1/2 -translate-y-1/2`} />
+                    <input
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="nama@email.com"
+                      className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs focus:outline-none`}
+                    />
+                  </div>
+                </div>
+
+                {activeAuth !== 'reset' && (
+                  <div>
+                    <label className={`block text-xs font-semibold mb-1.5 ${palette.textSecondary}`}>
+                      Password
+                    </label>
+                    <div className="relative">
+                      <Lock className={`w-4 h-4 ${palette.textSecondary} absolute left-3.5 top-1/2 -translate-y-1/2`} />
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        required
+                        autoComplete={activeAuth === 'register' ? 'new-password' : 'current-password'}
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Minimal 6 karakter"
+                        className={`w-full pl-10 pr-10 py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs focus:outline-none`}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
+                        className={`absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg ${palette.textSecondary} hover:opacity-80 cursor-pointer`}
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between text-[11px]">
+                  {activeAuth !== 'reset' ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveAuth('reset');
+                        setAuthError(null);
+                        setAuthNotice(null);
+                      }}
+                      className={`inline-flex items-center gap-1 ${palette.text} hover:underline cursor-pointer`}
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>Lupa password?</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveAuth('login');
+                        setAuthError(null);
+                        setAuthNotice(null);
+                      }}
+                      className={`${palette.text} hover:underline cursor-pointer`}
+                    >
+                      Kembali ke masuk
+                    </button>
+                  )}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={authSubmitting}
+                  className={`w-full py-2.5 rounded-xl text-xs sm:text-sm font-semibold ${palette.bg} ${palette.hover} text-white shadow-lg flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60`}
+                >
+                  {authSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
+                  <span>
+                    {authSubmitting
+                      ? 'Memproses...'
+                      : activeAuth === 'register'
+                      ? 'Kirim Pengajuan Akses'
+                      : activeAuth === 'reset'
+                      ? 'Kirim Tautan Reset'
+                      : 'Masuk ke Pixora'}
+                  </span>
+                </button>
+              </form>
+            </div>
+          </div>
         )}
 
         {/* MODAL PRATINJAU FOTO (Full Page di HP) */}
