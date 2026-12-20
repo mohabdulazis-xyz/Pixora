@@ -53,6 +53,25 @@ interface PixoraStudioProps {
   onLogout: () => void;
 }
 
+interface PhotoReactionRow {
+  photo_id: string;
+  user_id: string;
+  emote_key: EmoteOption['key'];
+}
+
+interface PhotoCommentRow {
+  id: string;
+  photo_id: string;
+  user_id: string;
+  author_name: string;
+  text: string;
+  created_at: string;
+}
+
+type StudioCommentItem = PhotoCommentItem & {
+  userId?: string;
+};
+
 export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraStudioProps) {
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${padZero(now.getMonth() + 1)}-${padZero(now.getDate())}`;
@@ -140,7 +159,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   const [photoEmoteCounts, setPhotoEmoteCounts] = useState<Record<string, Record<string, number>>>({});
   const [userReactions, setUserReactions] = useState<Record<string, UserPhotoReaction>>({});
-  const [photoComments, setPhotoComments] = useState<Record<string, PhotoCommentItem[]>>({});
+  const [photoComments, setPhotoComments] = useState<Record<string, StudioCommentItem[]>>({});
   const [commentInput, setCommentInput] = useState('');
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingCommentText, setEditingCommentText] = useState('');
@@ -169,46 +188,73 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     photosRef.current = photos;
   }, [photos]);
 
-  useEffect(() => {
-    const resetKey = 'pixora_likes_reset_v3_done';
-    if (!localStorage.getItem(resetKey)) {
-      localStorage.removeItem('pixora_photo_emotes_v1');
-      localStorage.removeItem('pixora_photo_emotes_v2');
-      localStorage.removeItem('pixora_active_emote_v1');
-      localStorage.removeItem('pixora_user_reactions_v3');
-      localStorage.setItem(resetKey, '1');
-      setPhotoEmoteCounts({});
-      setUserReactions({});
-      return;
-    }
+  const getReactionKeyForUser = useCallback(
+    (photoId: string) => `${profile.id}:${photoId}`,
+    [profile.id]
+  );
 
-    try {
-      const savedCounts = localStorage.getItem('pixora_photo_emotes_v3');
-      if (savedCounts) setPhotoEmoteCounts(JSON.parse(savedCounts));
-      const savedUserReact = localStorage.getItem('pixora_user_reactions_v3');
-      if (savedUserReact) setUserReactions(JSON.parse(savedUserReact));
-      const savedComments = localStorage.getItem('pixora_photo_comments_v1');
-      if (savedComments) setPhotoComments(JSON.parse(savedComments));
-    } catch {
-      // Abaikan jika format rusak
+  const rebuildReactionsFromRows = useCallback(
+    (rows: PhotoReactionRow[]) => {
+      const nextCounts: Record<string, Record<string, number>> = {};
+      const nextUserReactions: Record<string, UserPhotoReaction> = {};
+
+      for (const row of rows) {
+        if (!row?.photo_id || !row?.emote_key) continue;
+        if (!nextCounts[row.photo_id]) nextCounts[row.photo_id] = {};
+        nextCounts[row.photo_id][row.emote_key] =
+          (nextCounts[row.photo_id][row.emote_key] || 0) + 1;
+
+        if (row.user_id === profile.id) {
+          nextUserReactions[getReactionKeyForUser(row.photo_id)] = {
+            emoteKey: row.emote_key,
+          };
+        }
+      }
+
+      setPhotoEmoteCounts(nextCounts);
+      setUserReactions(nextUserReactions);
+    },
+    [profile.id, getReactionKeyForUser]
+  );
+
+  const fetchSharedReactions = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('photo_reactions')
+      .select('photo_id, user_id, emote_key');
+
+    if (!error && Array.isArray(data)) {
+      rebuildReactionsFromRows(data as PhotoReactionRow[]);
+    }
+  }, [rebuildReactionsFromRows]);
+
+  const fetchSharedComments = useCallback(async () => {
+    const { data, error } = await supabase
+      .from('photo_comments')
+      .select('id, photo_id, user_id, author_name, text, created_at')
+      .order('created_at', { ascending: true });
+
+    if (!error && Array.isArray(data)) {
+      const grouped: Record<string, StudioCommentItem[]> = {};
+      for (const row of data as PhotoCommentRow[]) {
+        if (!grouped[row.photo_id]) grouped[row.photo_id] = [];
+        grouped[row.photo_id].push({
+          id: row.id,
+          userId: row.user_id,
+          author: row.author_name,
+          text: row.text,
+          createdAt: new Date(row.created_at).toLocaleTimeString('id-ID', {
+            hour: '2-digit',
+            minute: '2-digit',
+          }),
+        });
+      }
+      setPhotoComments(grouped);
     }
   }, []);
 
-  const persistReactionState = (
-    nextCounts: Record<string, Record<string, number>>,
-    nextUserReactions: Record<string, UserPhotoReaction>
-  ) => {
-    setPhotoEmoteCounts(nextCounts);
-    setUserReactions(nextUserReactions);
-    try {
-      localStorage.setItem('pixora_photo_emotes_v3', JSON.stringify(nextCounts));
-      localStorage.setItem('pixora_user_reactions_v3', JSON.stringify(nextUserReactions));
-    } catch {
-      // Abaikan jika storage penuh
-    }
-  };
-
-  const getReactionKeyForUser = (photoId: string) => `${profile.id}:${photoId}`;
+  const fetchInteractions = useCallback(async () => {
+    await Promise.all([fetchSharedReactions(), fetchSharedComments()]);
+  }, [fetchSharedReactions, fetchSharedComments]);
 
   const getPhotoLikeCount = (photoOrId: Photo | string): number => {
     const photoId = typeof photoOrId === 'string' ? photoOrId : photoOrId.id;
@@ -216,10 +262,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     return Object.values(map).reduce((sum, n) => sum + (n || 0), 0);
   };
 
-  const handleSelectEmote = (photo: Photo, emote: EmoteOption) => {
-    const rKey = getReactionKeyForUser(photo.id);
+  const applyOptimisticReaction = (photoId: string, nextEmoteKey: EmoteOption['key'] | null) => {
+    const rKey = getReactionKeyForUser(photoId);
     const currentUserReaction = userReactions[rKey];
-    const currentMap = { ...(photoEmoteCounts[photo.id] || {}) };
+    const currentMap = { ...(photoEmoteCounts[photoId] || {}) };
 
     if (currentUserReaction) {
       currentMap[currentUserReaction.emoteKey] = Math.max(
@@ -228,27 +274,65 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       );
     }
 
-    if (currentUserReaction && currentUserReaction.emoteKey === emote.key) {
-      const nextUser = { ...userReactions };
+    const nextUser = { ...userReactions };
+    if (nextEmoteKey) {
+      currentMap[nextEmoteKey] = (currentMap[nextEmoteKey] || 0) + 1;
+      nextUser[rKey] = { emoteKey: nextEmoteKey };
+    } else {
       delete nextUser[rKey];
-      persistReactionState({ ...photoEmoteCounts, [photo.id]: currentMap }, nextUser);
-      setActiveEmotePickerId(null);
-      showToast('Like dibatalkan');
+    }
+
+    setPhotoEmoteCounts((prev) => ({ ...prev, [photoId]: currentMap }));
+    setUserReactions(nextUser);
+  };
+
+  const syncReactionToDb = async (photoId: string, nextEmoteKey: EmoteOption['key'] | null) => {
+    if (nextEmoteKey) {
+      const { error } = await supabase.from('photo_reactions').upsert(
+        {
+          photo_id: photoId,
+          user_id: profile.id,
+          emote_key: nextEmoteKey,
+        },
+        { onConflict: 'photo_id,user_id' }
+      );
+      if (error) {
+        showToast('Gagal menyimpan reaksi: ' + error.message);
+        await fetchSharedReactions();
+      }
       return;
     }
 
-    currentMap[emote.key] = (currentMap[emote.key] || 0) + 1;
-    const nextUser = {
-      ...userReactions,
-      [rKey]: { emoteKey: emote.key },
-    };
+    const { error } = await supabase
+      .from('photo_reactions')
+      .delete()
+      .eq('photo_id', photoId)
+      .eq('user_id', profile.id);
 
-    persistReactionState({ ...photoEmoteCounts, [photo.id]: currentMap }, nextUser);
-    setActiveEmotePickerId(null);
-    showToast(`${emote.emoji} ${emote.label}`);
+    if (error) {
+      showToast('Gagal membatalkan reaksi: ' + error.message);
+      await fetchSharedReactions();
+    }
   };
 
-  const handleQuickLikeClick = (photo: Photo) => {
+  const handleSelectEmote = async (photo: Photo, emote: EmoteOption) => {
+    const rKey = getReactionKeyForUser(photo.id);
+    const currentUserReaction = userReactions[rKey];
+    const isRemoving = currentUserReaction?.emoteKey === emote.key;
+
+    applyOptimisticReaction(photo.id, isRemoving ? null : emote.key);
+    setActiveEmotePickerId(null);
+
+    if (isRemoving) {
+      showToast('Like dibatalkan');
+      await syncReactionToDb(photo.id, null);
+    } else {
+      showToast(`${emote.emoji} ${emote.label}`);
+      await syncReactionToDb(photo.id, emote.key);
+    }
+  };
+
+  const handleQuickLikeClick = async (photo: Photo) => {
     if (longPressTriggeredRef.current) {
       longPressTriggeredRef.current = false;
       return;
@@ -261,39 +345,24 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
     const rKey = getReactionKeyForUser(photo.id);
     const currentUserReaction = userReactions[rKey];
-    const currentMap = { ...(photoEmoteCounts[photo.id] || {}) };
 
     if (isDoubleClick) {
       if (currentUserReaction) {
-        currentMap[currentUserReaction.emoteKey] = Math.max(
-          0,
-          (currentMap[currentUserReaction.emoteKey] || 1) - 1
-        );
-        const nextUser = { ...userReactions };
-        delete nextUser[rKey];
-        persistReactionState({ ...photoEmoteCounts, [photo.id]: currentMap }, nextUser);
+        applyOptimisticReaction(photo.id, null);
         setActiveEmotePickerId(null);
         showToast('Like dibatalkan');
+        await syncReactionToDb(photo.id, null);
       }
       return;
     }
 
     if (currentUserReaction) {
-      currentMap[currentUserReaction.emoteKey] = Math.max(
-        0,
-        (currentMap[currentUserReaction.emoteKey] || 1) - 1
-      );
-      const nextUser = { ...userReactions };
-      delete nextUser[rKey];
-      persistReactionState({ ...photoEmoteCounts, [photo.id]: currentMap }, nextUser);
+      applyOptimisticReaction(photo.id, null);
       showToast('Like dibatalkan');
+      await syncReactionToDb(photo.id, null);
     } else {
-      currentMap['like'] = (currentMap['like'] || 0) + 1;
-      const nextUser = {
-        ...userReactions,
-        [rKey]: { emoteKey: 'like' as const },
-      };
-      persistReactionState({ ...photoEmoteCounts, [photo.id]: currentMap }, nextUser);
+      applyOptimisticReaction(photo.id, 'like');
+      await syncReactionToDb(photo.id, 'like');
     }
   };
 
@@ -315,64 +384,93 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     }
   };
 
-  const handleAddComment = (photo: Photo, e: React.FormEvent) => {
+  const handleAddComment = async (photo: Photo, e: React.FormEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
     const clean = commentInput.trim();
     if (!clean || !photo?.id) return;
 
-    const newItem: PhotoCommentItem = {
-      id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      author: (displayName || profile.full_name || profile.email?.split('@')[0] || 'Anggota Pixora').trim(),
-      text: clean,
-      createdAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
+    const authorName = (
+      displayName ||
+      profile.full_name ||
+      profile.email?.split('@')[0] ||
+      'Anggota Pixora'
+    ).trim();
+
+    setActiveCommentPhotoId(photo.id);
+    setCommentInput('');
+
+    const { data, error } = await supabase
+      .from('photo_comments')
+      .insert({
+        photo_id: photo.id,
+        user_id: profile.id,
+        author_name: authorName,
+        text: clean,
+      })
+      .select('id, photo_id, user_id, author_name, text, created_at')
+      .single();
+
+    if (error || !data) {
+      setCommentInput(clean);
+      showToast('Gagal mengirim komentar: ' + (error?.message || 'Coba lagi'));
+      return;
+    }
+
+    const row = data as PhotoCommentRow;
+    const newItem: StudioCommentItem = {
+      id: row.id,
+      userId: row.user_id,
+      author: row.author_name,
+      text: row.text,
+      createdAt: new Date(row.created_at).toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
     };
 
     setPhotoComments((prev) => {
       const existing = prev[photo.id] || [];
-      const next = {
+      if (existing.some((c) => c.id === newItem.id)) return prev;
+      return {
         ...prev,
         [photo.id]: [...existing, newItem],
       };
-      try {
-        localStorage.setItem('pixora_photo_comments_v1', JSON.stringify(next));
-      } catch {
-        // Abaikan jika storage penuh
-      }
-      return next;
     });
-
-    setActiveCommentPhotoId(photo.id);
-    setCommentInput('');
   };
 
-  const handleStartEditComment = (comment: PhotoCommentItem) => {
+  const handleStartEditComment = (comment: StudioCommentItem) => {
     setEditingCommentId(comment.id);
     setEditingCommentText(comment.text);
   };
 
-  const handleSaveEditComment = (photo: Photo, commentId: string, e: React.FormEvent) => {
+  const handleSaveEditComment = async (photo: Photo, commentId: string, e: React.FormEvent) => {
     e.preventDefault();
     e.stopPropagation();
 
     const clean = editingCommentText.trim();
     if (!clean || !photo?.id) return;
 
+    const { error } = await supabase
+      .from('photo_comments')
+      .update({ text: clean })
+      .eq('id', commentId)
+      .eq('user_id', profile.id);
+
+    if (error) {
+      showToast('Gagal memperbarui komentar: ' + error.message);
+      return;
+    }
+
     setPhotoComments((prev) => {
       const existing = prev[photo.id] || [];
-      const next = {
+      return {
         ...prev,
         [photo.id]: existing.map((c) =>
           c.id === commentId ? { ...c, text: clean } : c
         ),
       };
-      try {
-        localStorage.setItem('pixora_photo_comments_v1', JSON.stringify(next));
-      } catch {
-        // Abaikan jika storage penuh
-      }
-      return next;
     });
 
     setEditingCommentId(null);
@@ -380,21 +478,25 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     showToast('Komentar berhasil diperbarui');
   };
 
-  const handleDeleteComment = (photo: Photo, commentId: string) => {
+  const handleDeleteComment = async (photo: Photo, commentId: string) => {
     if (!confirm('Hapus komentar ini?')) return;
+
+    const { error } = await supabase
+      .from('photo_comments')
+      .delete()
+      .eq('id', commentId);
+
+    if (error) {
+      showToast('Gagal menghapus komentar: ' + error.message);
+      return;
+    }
 
     setPhotoComments((prev) => {
       const existing = prev[photo.id] || [];
-      const next = {
+      return {
         ...prev,
         [photo.id]: existing.filter((c) => c.id !== commentId),
       };
-      try {
-        localStorage.setItem('pixora_photo_comments_v1', JSON.stringify(next));
-      } catch {
-        // Abaikan jika storage penuh
-      }
-      return next;
     });
 
     if (editingCommentId === commentId) {
@@ -1285,7 +1387,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   const fetchPhotos = useCallback(async (runDriveSync = false) => {
     setLoading(true);
-    await fetchSharedAlbums();
+    await Promise.all([fetchSharedAlbums(), fetchInteractions()]);
 
     const { data, error } = await supabase
       .from('photos')
@@ -1303,7 +1405,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       return;
     }
     setLoading(false);
-  }, [fetchSharedAlbums, syncDeletedDrivePhotos]);
+  }, [fetchSharedAlbums, fetchInteractions, syncDeletedDrivePhotos]);
 
   useEffect(() => {
     fetchPhotos(true);
@@ -1415,12 +1517,26 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           setSelectedAlbum((curr) => (curr === deletedName ? 'Semua' : curr));
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'photo_reactions' },
+        () => {
+          fetchSharedReactions();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'photo_comments' },
+        () => {
+          fetchSharedComments();
+        }
+      )
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [fetchPhotos, fetchSharedAlbums]);
+  }, [fetchPhotos, fetchSharedAlbums, fetchSharedReactions, fetchSharedComments]);
 
   useEffect(() => {
     const runIfVisible = () => {
@@ -3120,6 +3236,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     ) : (
                       activeCommentList.map((c) => {
                         const isEditing = editingCommentId === c.id;
+                        const canEditComment = c.userId === profile.id;
+                        const canDeleteComment = c.userId === profile.id || profile.role === 'admin';
 
                         return (
                           <div
@@ -3132,24 +3250,28 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                                 <span className="text-[10px] font-mono text-zinc-300/75">
                                   {c.createdAt}
                                 </span>
-                                {!isEditing && (
+                                {!isEditing && (canEditComment || canDeleteComment) && (
                                   <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                                    <button
-                                      type="button"
-                                      onClick={() => handleStartEditComment(c)}
-                                      title="Edit komentar"
-                                      className="p-1 rounded-lg hover:bg-white/15 text-zinc-300 hover:text-white transition cursor-pointer"
-                                    >
-                                      <Pencil className="w-3 h-3" />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleDeleteComment(activeCarouselPhoto, c.id)}
-                                      title="Hapus komentar"
-                                      className="p-1 rounded-lg hover:bg-red-500/25 text-zinc-300 hover:text-red-300 transition cursor-pointer"
-                                    >
-                                      <Trash2 className="w-3 h-3" />
-                                    </button>
+                                    {canEditComment && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleStartEditComment(c)}
+                                        title="Edit komentar"
+                                        className="p-1 rounded-lg hover:bg-white/15 text-zinc-300 hover:text-white transition cursor-pointer"
+                                      >
+                                        <Pencil className="w-3 h-3" />
+                                      </button>
+                                    )}
+                                    {canDeleteComment && (
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDeleteComment(activeCarouselPhoto, c.id)}
+                                        title="Hapus komentar"
+                                        className="p-1 rounded-lg hover:bg-red-500/25 text-zinc-300 hover:text-red-300 transition cursor-pointer"
+                                      >
+                                        <Trash2 className="w-3 h-3" />
+                                      </button>
+                                    )}
                                   </div>
                                 )}
                               </div>

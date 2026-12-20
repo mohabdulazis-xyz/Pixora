@@ -40,6 +40,7 @@ export interface UploadFormState {
 
 export interface PhotoCommentItem {
   id: string;
+  userId?: string;
   author: string;
   text: string;
   createdAt: string;
