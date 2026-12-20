@@ -4,8 +4,8 @@ import type { Profile } from '@/lib/supabase';
 import {
   Check,
   Folder,
+  FolderDown,
   HardDrive,
-  LogOut,
   Palette,
   Pencil,
   Plus,
@@ -52,6 +52,7 @@ interface SettingsModalProps {
   stats: { total: number; driveSynced: number };
   syncingDrive: boolean;
   onSyncDrive: () => void;
+  onImportDrive?: () => void;
 }
 
 export default function SettingsModal({
@@ -68,7 +69,6 @@ export default function SettingsModal({
   setDisplayName,
   savingProfile,
   onSaveProfile,
-  onLogout,
   allAlbums,
   albumPhotoCounts,
   newAlbumInput,
@@ -84,12 +84,13 @@ export default function SettingsModal({
   stats,
   syncingDrive,
   onSyncDrive,
+  onImportDrive,
 }: SettingsModalProps) {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl max-w-xl w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4">
+      <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl max-w-xl w-full border ${palette.border} overflow-hidden shadow-2xl max-h-[86dvh] flex flex-col`}>
         <div className={`px-4 sm:px-6 py-3.5 sm:py-4 border-b ${palette.border} flex items-center justify-between gap-3 shrink-0`}>
           <div className="flex items-center gap-2">
             <Settings className={`w-5 h-5 ${palette.text}`} />
@@ -119,7 +120,7 @@ export default function SettingsModal({
                 <button
                   key={tabKey}
                   onClick={() => setSettingsTab(tabKey)}
-                  className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
+                  className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition cursor-pointer ${
                     active ? `${palette.bg} text-white shadow-sm` : `${palette.textSecondary} hover:opacity-85`
                   }`}
                 >
@@ -146,7 +147,7 @@ export default function SettingsModal({
                       key={key}
                       type="button"
                       onClick={() => onChangePalette(key)}
-                      className={`flex items-center justify-between gap-3 p-3 rounded-2xl border text-left transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
+                      className={`flex items-center justify-between gap-3 p-3 rounded-2xl border text-left transition cursor-pointer ${
                         active
                           ? `${spec.bg} text-white border-transparent shadow-sm`
                           : `${palette.bgSoft} ${palette.border} ${palette.textPrimary} hover:opacity-90`
@@ -195,7 +196,7 @@ export default function SettingsModal({
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className={`${neutralBtnClass} px-5 py-2 disabled:opacity-50 ${savingProfile ? `${palette.bg} text-white border-transparent` : ''}`}
+                  className={`${neutralBtnClass} px-5 py-2 disabled:opacity-50`}
                 >
                   {savingProfile ? 'Menyimpan...' : 'Simpan Nama'}
                 </button>
@@ -234,7 +235,6 @@ export default function SettingsModal({
                   allAlbums.map((alb) => {
                     const count = albumPhotoCounts[alb] || 0;
                     const isEditing = editingAlbumName === alb;
-
                     return (
                       <div
                         key={alb}
@@ -257,17 +257,11 @@ export default function SettingsModal({
                               type="button"
                               disabled={savingAlbumAction}
                               onClick={() => onRenameAlbum(alb, editingAlbumValue)}
-                              className={`p-1.5 rounded-lg border ${palette.border} hover:opacity-85 cursor-pointer disabled:opacity-50`}
-                              title="Simpan"
+                              className="p-1.5 cursor-pointer"
                             >
                               <Check className={`w-4 h-4 ${palette.text}`} />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => setEditingAlbumName(null)}
-                              className="p-1.5 rounded-lg hover:opacity-85 cursor-pointer"
-                              title="Batal"
-                            >
+                            <button type="button" onClick={() => setEditingAlbumName(null)} className="p-1.5 cursor-pointer">
                               <X className={`w-4 h-4 ${palette.text}`} />
                             </button>
                           </div>
@@ -285,8 +279,7 @@ export default function SettingsModal({
                                   setEditingAlbumName(alb);
                                   setEditingAlbumValue(alb);
                                 }}
-                                title="Ubah Nama Album"
-                                className="p-2 rounded-xl hover:opacity-85 transition cursor-pointer"
+                                className="p-2 rounded-xl cursor-pointer"
                               >
                                 <Pencil className={`w-3.5 h-3.5 ${palette.text}`} />
                               </button>
@@ -294,8 +287,7 @@ export default function SettingsModal({
                                 type="button"
                                 disabled={savingAlbumAction}
                                 onClick={() => onDeleteAlbum(alb)}
-                                title="Hapus Album & Semua Fotonya (termasuk Google Drive)"
-                                className="p-2 rounded-xl hover:opacity-85 transition cursor-pointer"
+                                className="p-2 rounded-xl cursor-pointer"
                               >
                                 <Trash2 className={`w-3.5 h-3.5 ${palette.text}`} />
                               </button>
@@ -322,10 +314,22 @@ export default function SettingsModal({
                   </span>
                 </div>
                 <p className={`text-[11px] ${palette.textSecondary} leading-relaxed`}>
+                  Gunakan Sinkronkan untuk membersihkan foto yang terhapus di Drive, atau Impor dari Drive untuk menarik foto yang belum tercatat di Supabase.
                 </p>
               </div>
 
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end gap-2">
+                {onImportDrive && (
+                  <button
+                    type="button"
+                    disabled={syncingDrive}
+                    onClick={onImportDrive}
+                    className={`${neutralBtnClass} px-4 py-2.5 disabled:opacity-50`}
+                  >
+                    <FolderDown className={`w-4 h-4 ${palette.text}`} />
+                    <span>Impor dari Drive</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   disabled={syncingDrive}
