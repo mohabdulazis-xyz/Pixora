@@ -15,7 +15,7 @@ import {
   FolderPlus,
 } from 'lucide-react';
 import { Photo } from '@/lib/supabase';
-import { type ThemePaletteSpec } from '@/lib/studio-types';
+import type { ThemePaletteKey, ThemePaletteSpec } from '@/lib/studio-types';
 import { IndoDateInput } from './StudioControls';
 
 interface UploadEditModalProps {

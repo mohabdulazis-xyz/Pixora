@@ -13,6 +13,31 @@ export type ThemePaletteKey =
 
 export type ViewMode = 'masonry' | 'grid' | 'timeline' | 'hierarchy';
 
+export type QuickFilterType = 'all' | 'today' | '7days' | 'month' | 'date' | 'range';
+
+export type SettingsTabType = 'appearance' | 'profile' | 'albums' | 'sync';
+
+export type AuthMode = 'login' | 'register';
+
+export type AddAlbumHandler = (albumName: string) => Promise<void> | void;
+
+export interface StudioStats {
+  total: number;
+  days: number;
+  favs: number;
+  driveSynced: number;
+}
+
+export interface UploadFormState {
+  date: string;
+  tone: 'original' | 'bw' | 'vintage' | 'cinematic';
+  category: string;
+  title: string;
+  camera: string;
+  location: string;
+  description: string;
+}
+
 export interface PhotoCommentItem {
   id: string;
   author: string;
@@ -47,6 +72,7 @@ export interface ThemePaletteSpec {
   softBg: string;
   ring: string;
   dot: string;
+  glow?: string;
 }
 
 export const EMOTE_OPTIONS: readonly EmoteOption[] = [
@@ -77,6 +103,7 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
     softBg: 'bg-[#D97706]/15',
     ring: 'ring-[#D97706]',
     dot: 'bg-[#D97706]',
+    glow: 'bg-[#D97706]/20',
   },
   soft_sage: {
     label: 'Soft Sage & Sand',
@@ -95,6 +122,7 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
     softBg: 'bg-[#4D7C5D]/15',
     ring: 'ring-[#4D7C5D]',
     dot: 'bg-[#4D7C5D]',
+    glow: 'bg-[#4D7C5D]/20',
   },
   obsidian_dark: {
     label: 'True Obsidian Dark',
@@ -113,6 +141,7 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
     softBg: 'bg-[#6366F1]/15',
     ring: 'ring-[#6366F1]',
     dot: 'bg-[#6366F1]',
+    glow: 'bg-[#6366F1]/25',
   },
   nebula_glass: {
     label: 'Cosmic Nebula Glass',
@@ -131,6 +160,7 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
     softBg: 'bg-[#8B5CF6]/15',
     ring: 'ring-[#8B5CF6]',
     dot: 'bg-[#8B5CF6]',
+    glow: 'bg-[#8B5CF6]/25',
   },
   sepia_vintage: {
     label: 'Sepia & Vintage Film',
@@ -149,6 +179,7 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
     softBg: 'bg-[#B45309]/15',
     ring: 'ring-[#B45309]',
     dot: 'bg-[#B45309]',
+    glow: 'bg-[#B45309]/20',
   },
   nordic_mist: {
     label: 'Nordic Cool Mist',
@@ -167,6 +198,7 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
     softBg: 'bg-[#0284C7]/15',
     ring: 'ring-[#0284C7]',
     dot: 'bg-[#0284C7]',
+    glow: 'bg-[#0284C7]/20',
   },
   monochrome_gallery: {
     label: 'Monochrome Gallery',
@@ -185,6 +217,7 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
     softBg: 'bg-[#18181B]/12',
     ring: 'ring-[#18181B]',
     dot: 'bg-[#18181B]',
+    glow: 'bg-[#18181B]/15',
   },
   midnight_forest: {
     label: 'Midnight Forest',
@@ -203,6 +236,7 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
     softBg: 'bg-[#D4AF37]/15',
     ring: 'ring-[#D4AF37]',
     dot: 'bg-[#D4AF37]',
+    glow: 'bg-[#D4AF37]/25',
   },
   midnight_neon: {
     label: 'Midnight Neon',
@@ -221,6 +255,7 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
     softBg: 'bg-[#06B6D4]/15',
     ring: 'ring-[#06B6D4]',
     dot: 'bg-[#06B6D4]',
+    glow: 'bg-[#06B6D4]/25',
   },
   crimson_night: {
     label: 'Crimson Night',
@@ -239,6 +274,7 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
     softBg: 'bg-[#E11D48]/15',
     ring: 'ring-[#E11D48]',
     dot: 'bg-[#E11D48]',
+    glow: 'bg-[#E11D48]/25',
   },
   industrial_steel: {
     label: 'Industrial Steel',
@@ -257,10 +293,11 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
     softBg: 'bg-[#F59E0B]/15',
     ring: 'ring-[#F59E0B]',
     dot: 'bg-[#F59E0B]',
+    glow: 'bg-[#F59E0B]/25',
   },
 };
 
-export const PALETTE_KEYS: ThemePaletteKey[] = [
+export const PALETTE_KEYS: readonly ThemePaletteKey[] = [
   'obsidian_dark',
   'nebula_glass',
   'warm_light',
@@ -272,12 +309,17 @@ export const PALETTE_KEYS: ThemePaletteKey[] = [
   'midnight_neon',
   'crimson_night',
   'industrial_steel',
-];
+] as const;
 
-export const NAMA_BULAN = [
+export const NAMA_BULAN: readonly string[] = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
 ];
-export const BULAN_SINGKAT = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-export const NAMA_HARI = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+export const BULAN_SINGKAT: readonly string[] = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
+  'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+];
+export const NAMA_HARI: readonly string[] = [
+  'Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu',
+];
 export const INITIAL_ALBUMS: string[] = [];

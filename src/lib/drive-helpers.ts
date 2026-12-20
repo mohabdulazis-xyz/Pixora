@@ -1,12 +1,23 @@
 import { supabase } from '@/lib/supabase';
 import { extractDriveFileId } from './studio-helpers';
 
-export async function fetchDriveTokenSafe(): Promise<{
+export interface DriveTokenResult {
   configured: boolean;
   accessToken: string | null;
   folderId: string | null;
   reason?: string;
-}> {
+}
+
+function escapeDriveQueryValue(value: string): string {
+  return value.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+}
+
+function isSafeJsonResponse(res: Response): boolean {
+  const ct = res.headers.get('content-type') || '';
+  return ct.includes('application/json');
+}
+
+export async function fetchDriveTokenSafe(): Promise<DriveTokenResult> {
   try {
     const {
       data: { session },
@@ -21,15 +32,50 @@ export async function fetchDriveTokenSafe(): Promise<{
       cache: 'no-store',
       headers,
     });
-    const data = await res.json();
-    const accessToken = data.accessToken || data.access_token || data.token || null;
-    const folderId = data.folderId || data.folder_id || data.rootFolderId || null;
+
+    if (!isSafeJsonResponse(res)) {
+      return {
+        configured: false,
+        accessToken: null,
+        folderId: null,
+        reason: `Respons tidak valid dari /api/drive-token (${res.status})`,
+      };
+    }
+
+    const data = (await res.json()) as Record<string, unknown>;
+    if (!res.ok) {
+      return {
+        configured: false,
+        accessToken: null,
+        folderId: null,
+        reason: String(data.error || data.message || `HTTP ${res.status}`),
+      };
+    }
+
+    const accessToken =
+      (typeof data.accessToken === 'string' && data.accessToken) ||
+      (typeof data.access_token === 'string' && data.access_token) ||
+      (typeof data.token === 'string' && data.token) ||
+      null;
+
+    const folderId =
+      (typeof data.folderId === 'string' && data.folderId) ||
+      (typeof data.folder_id === 'string' && data.folder_id) ||
+      (typeof data.rootFolderId === 'string' && data.rootFolderId) ||
+      null;
+
     const configured = Boolean(data.configured && accessToken);
+
     return {
       configured,
       accessToken,
       folderId,
-      reason: data.error || data.message,
+      reason:
+        typeof data.error === 'string'
+          ? data.error
+          : typeof data.message === 'string'
+          ? data.message
+          : undefined,
     };
   } catch {
     return {
@@ -52,16 +98,22 @@ export async function renameFileInGoogleDrive(
   const tokenData = await fetchDriveTokenSafe();
   if (!tokenData.configured || !tokenData.accessToken) return null;
 
+  const encodedId = encodeURIComponent(fileId);
+
   try {
     let ext = 'jpg';
     const metaRes = await fetch(
-      `https://www.googleapis.com/drive/v3/files/${fileId}?fields=name,fileExtension&supportsAllDrives=true`,
+      `https://www.googleapis.com/drive/v3/files/${encodedId}?fields=name,fileExtension&supportsAllDrives=true`,
       {
         headers: { Authorization: `Bearer ${tokenData.accessToken}` },
       }
     );
-    if (metaRes.ok) {
-      const meta = await metaRes.json();
+
+    if (metaRes.ok && isSafeJsonResponse(metaRes)) {
+      const meta = (await metaRes.json()) as {
+        fileExtension?: string;
+        name?: string;
+      };
       if (meta.fileExtension) {
         ext = String(meta.fileExtension).toLowerCase();
       } else if (meta.name && /\.[a-zA-Z0-9]+$/.test(meta.name)) {
@@ -69,11 +121,12 @@ export async function renameFileInGoogleDrive(
       }
     }
 
-    const hasExt = new RegExp(`\\.${ext}$`, 'i').test(cleanBase);
+    const escapedExt = ext.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const hasExt = new RegExp(`\\.${escapedExt}$`, 'i').test(cleanBase);
     const finalDriveName = hasExt ? cleanBase : `${cleanBase}.${ext}`;
 
     const patchRes = await fetch(
-      `https://www.googleapis.com/drive/v3/files/${fileId}?fields=id,name&supportsAllDrives=true`,
+      `https://www.googleapis.com/drive/v3/files/${encodedId}?fields=id,name&supportsAllDrives=true`,
       {
         method: 'PATCH',
         headers: {
@@ -84,8 +137,8 @@ export async function renameFileInGoogleDrive(
       }
     );
 
-    if (!patchRes.ok) return null;
-    const updated = await patchRes.json();
+    if (!patchRes.ok || !isSafeJsonResponse(patchRes)) return null;
+    const updated = (await patchRes.json()) as { name?: string };
     return updated.name || finalDriveName;
   } catch {
     return null;
@@ -93,7 +146,15 @@ export async function renameFileInGoogleDrive(
 }
 
 export async function deleteFilesFromGoogleDrive(driveUrls: string[]): Promise<void> {
-  const fileIds = [...new Set(driveUrls.map(extractDriveFileId).filter((id): id is string => Boolean(id)))];
+  if (!Array.isArray(driveUrls) || driveUrls.length === 0) return;
+
+  const fileIds = [
+    ...new Set(
+      driveUrls
+        .map((url) => extractDriveFileId(url || ''))
+        .filter((id): id is string => Boolean(id))
+    ),
+  ];
   if (fileIds.length === 0) return;
 
   const tokenData = await fetchDriveTokenSafe();
@@ -102,19 +163,26 @@ export async function deleteFilesFromGoogleDrive(driveUrls: string[]): Promise<v
   try {
     await Promise.all(
       fileIds.map(async (fileId) => {
-        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?supportsAllDrives=true`, {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${tokenData.accessToken}` },
-        });
+        const encodedId = encodeURIComponent(fileId);
+        const res = await fetch(
+          `https://www.googleapis.com/drive/v3/files/${encodedId}?supportsAllDrives=true`,
+          {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${tokenData.accessToken}` },
+          }
+        );
         if (!res.ok) {
-          await fetch(`https://www.googleapis.com/drive/v3/files/${fileId}?supportsAllDrives=true`, {
-            method: 'PATCH',
-            headers: {
-              Authorization: `Bearer ${tokenData.accessToken}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ trashed: true }),
-          });
+          await fetch(
+            `https://www.googleapis.com/drive/v3/files/${encodedId}?supportsAllDrives=true`,
+            {
+              method: 'PATCH',
+              headers: {
+                Authorization: `Bearer ${tokenData.accessToken}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ trashed: true }),
+            }
+          );
         }
       })
     );
@@ -131,9 +199,13 @@ export async function deleteAlbumFolderFromGoogleDrive(albumName: string): Promi
   if (!tokenData.configured || !tokenData.accessToken) return;
 
   try {
-    const safeName = cleanName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-    const parentClause = tokenData.folderId ? ` and '${tokenData.folderId}' in parents` : '';
+    const safeName = escapeDriveQueryValue(cleanName);
+    const safeParentId = tokenData.folderId
+      ? escapeDriveQueryValue(tokenData.folderId)
+      : '';
+    const parentClause = safeParentId ? ` and '${safeParentId}' in parents` : '';
     const query = `name = '${safeName}' and mimeType = 'application/vnd.google-apps.folder'${parentClause} and trashed = false`;
+
     const searchRes = await fetch(
       `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id)&supportsAllDrives=true&includeItemsFromAllDrives=true`,
       {
@@ -141,25 +213,33 @@ export async function deleteAlbumFolderFromGoogleDrive(albumName: string): Promi
       }
     );
 
-    if (!searchRes.ok) return;
-    const searchData = await searchRes.json();
-    const folders: { id: string }[] = searchData.files || [];
+    if (!searchRes.ok || !isSafeJsonResponse(searchRes)) return;
+    const searchData = (await searchRes.json()) as { files?: { id: string }[] };
+    const folders = Array.isArray(searchData.files) ? searchData.files : [];
 
     await Promise.all(
       folders.map(async (folder) => {
-        const delRes = await fetch(`https://www.googleapis.com/drive/v3/files/${folder.id}?supportsAllDrives=true`, {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${tokenData.accessToken}` },
-        });
+        if (!folder?.id) return;
+        const encodedId = encodeURIComponent(folder.id);
+        const delRes = await fetch(
+          `https://www.googleapis.com/drive/v3/files/${encodedId}?supportsAllDrives=true`,
+          {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${tokenData.accessToken}` },
+          }
+        );
         if (!delRes.ok) {
-          await fetch(`https://www.googleapis.com/drive/v3/files/${folder.id}?supportsAllDrives=true`, {
-            method: 'PATCH',
-            headers: {
-              Authorization: `Bearer ${tokenData.accessToken}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({ trashed: true }),
-          });
+          await fetch(
+            `https://www.googleapis.com/drive/v3/files/${encodedId}?supportsAllDrives=true`,
+            {
+              method: 'PATCH',
+              headers: {
+                Authorization: `Bearer ${tokenData.accessToken}`,
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({ trashed: true }),
+            }
+          );
         }
       })
     );
@@ -174,6 +254,21 @@ export function compressImageForSupabase(
   quality = 0.82
 ): Promise<{ blob: Blob; ext: string; mime: string }> {
   return new Promise((resolve) => {
+    const fallbackExt =
+      file.name && /\.[a-zA-Z0-9]+$/.test(file.name)
+        ? file.name.split('.').pop()!.toLowerCase()
+        : 'jpg';
+    const fallbackMime = file.type || 'image/jpeg';
+
+    if (
+      typeof window === 'undefined' ||
+      typeof document === 'undefined' ||
+      !file.type.startsWith('image/')
+    ) {
+      resolve({ blob: file, ext: fallbackExt, mime: fallbackMime });
+      return;
+    }
+
     const img = new Image();
     const objectUrl = URL.createObjectURL(file);
 
@@ -192,16 +287,17 @@ export function compressImageForSupabase(
       }
 
       const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
+      canvas.width = Math.max(1, width);
+      canvas.height = Math.max(1, height);
       const ctx = canvas.getContext('2d');
       if (!ctx) {
-        resolve({ blob: file, ext: 'jpg', mime: file.type || 'image/jpeg' });
+        resolve({ blob: file, ext: fallbackExt, mime: fallbackMime });
         return;
       }
+
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
-      ctx.drawImage(img, 0, 0, width, height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
 
       canvas.toBlob(
         (blob) => {
@@ -227,7 +323,7 @@ export function compressImageForSupabase(
 
     img.onerror = () => {
       URL.revokeObjectURL(objectUrl);
-      resolve({ blob: file, ext: 'jpg', mime: file.type || 'image/jpeg' });
+      resolve({ blob: file, ext: fallbackExt, mime: fallbackMime });
     };
 
     img.src = objectUrl;
@@ -240,11 +336,13 @@ export async function getOrCreateDriveAlbumFolder(
   parentFolderId: string | null
 ): Promise<string | null> {
   const cleanName = (albumName || 'Album').trim();
-  const safeName = cleanName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  const safeName = escapeDriveQueryValue(cleanName);
+  const safeParentId = parentFolderId ? escapeDriveQueryValue(parentFolderId) : '';
 
   try {
-    const parentClause = parentFolderId ? ` and '${parentFolderId}' in parents` : '';
+    const parentClause = safeParentId ? ` and '${safeParentId}' in parents` : '';
     const query = `name = '${safeName}' and mimeType = 'application/vnd.google-apps.folder'${parentClause} and trashed = false`;
+
     const searchRes = await fetch(
       `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&fields=files(id,name)&supportsAllDrives=true&includeItemsFromAllDrives=true`,
       {
@@ -252,9 +350,9 @@ export async function getOrCreateDriveAlbumFolder(
       }
     );
 
-    if (searchRes.ok) {
-      const searchData = await searchRes.json();
-      if (searchData.files && searchData.files.length > 0) {
+    if (searchRes.ok && isSafeJsonResponse(searchRes)) {
+      const searchData = (await searchRes.json()) as { files?: { id: string }[] };
+      if (Array.isArray(searchData.files) && searchData.files.length > 0 && searchData.files[0]?.id) {
         return searchData.files[0].id;
       }
     }
@@ -267,17 +365,20 @@ export async function getOrCreateDriveAlbumFolder(
       folderBody.parents = [parentFolderId];
     }
 
-    const createRes = await fetch('https://www.googleapis.com/drive/v3/files?fields=id&supportsAllDrives=true', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(folderBody),
-    });
+    const createRes = await fetch(
+      'https://www.googleapis.com/drive/v3/files?fields=id&supportsAllDrives=true',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(folderBody),
+      }
+    );
 
-    if (createRes.ok) {
-      const created = await createRes.json();
+    if (createRes.ok && isSafeJsonResponse(createRes)) {
+      const created = (await createRes.json()) as { id?: string };
       if (created.id) return created.id;
     }
   } catch {
@@ -292,6 +393,8 @@ export async function uploadOriginalToGoogleDrive(
   accessToken: string,
   targetFolderId: string | null
 ): Promise<{ url: string; name: string } | null> {
+  if (!file || !accessToken) return null;
+
   try {
     const metadata: { name: string; parents?: string[] } = {
       name: file.name,
@@ -316,18 +419,26 @@ export async function uploadOriginalToGoogleDrive(
       }
     );
 
-    if (!uploadRes.ok) return null;
-    const uploaded = await uploadRes.json();
+    if (!uploadRes.ok || !isSafeJsonResponse(uploadRes)) return null;
+    const uploaded = (await uploadRes.json()) as {
+      id?: string;
+      name?: string;
+      webViewLink?: string;
+      webContentLink?: string;
+    };
 
     if (uploaded.id) {
-      await fetch(`https://www.googleapis.com/drive/v3/files/${uploaded.id}/permissions?supportsAllDrives=true`, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ role: 'reader', type: 'anyone' }),
-      }).catch(() => {});
+      await fetch(
+        `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(uploaded.id)}/permissions?supportsAllDrives=true`,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ role: 'reader', type: 'anyone' }),
+        }
+      ).catch(() => {});
     }
 
     const link =

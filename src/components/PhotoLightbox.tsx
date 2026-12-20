@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Image from 'next/image';
+import type { Photo } from '@/lib/supabase';
 
 export interface PhotoComment {
   id: string;
@@ -18,6 +19,18 @@ export interface PhotoItem {
   caption: string;
   author: string;
   comments: PhotoComment[];
+}
+
+export function photoToLightboxItem(photo: Photo, author = 'Anggota Pixora'): PhotoItem {
+  return {
+    id: photo.id,
+    src: photo.url,
+    alt: photo.title || photo.location || 'Foto Pixora',
+    title: photo.title || photo.category || 'Momen',
+    caption: photo.description || '',
+    author,
+    comments: [],
+  };
 }
 
 interface PhotoLightboxProps {
@@ -41,6 +54,10 @@ export function PhotoLightbox({
   const photo = photos[currentIndex];
   const hasPrev = currentIndex > 0;
   const hasNext = currentIndex < photos.length - 1;
+
+  useEffect(() => {
+    setDraft('');
+  }, [photo?.id]);
 
   useEffect(() => {
     const prevOverflow = document.body.style.overflow;
@@ -145,12 +162,8 @@ export function PhotoLightbox({
               {photo.comments.map((comment) => (
                 <div key={comment.id} className="rounded-xl bg-neutral-900 px-3 py-2">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-neutral-200">
-                      {comment.author}
-                    </span>
-                    <span className="text-[11px] text-neutral-500">
-                      {comment.createdAt}
-                    </span>
+                    <span className="text-xs font-semibold text-neutral-200">{comment.author}</span>
+                    <span className="text-[11px] text-neutral-500">{comment.createdAt}</span>
                   </div>
                   <p className="mt-1 text-sm text-neutral-300">{comment.text}</p>
                 </div>
@@ -158,10 +171,7 @@ export function PhotoLightbox({
             </div>
           </div>
 
-          <form
-            onSubmit={handleSend}
-            className="flex items-center gap-2 border-t border-neutral-800 p-3"
-          >
+          <form onSubmit={handleSend} className="flex items-center gap-2 border-t border-neutral-800 p-3">
             <input
               type="text"
               value={draft}

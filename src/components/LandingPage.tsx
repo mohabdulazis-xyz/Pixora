@@ -3,10 +3,8 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { supabase, Photo } from '@/lib/supabase';
 import {
-  Calendar, UploadCloud, ShieldCheck, Sparkles,
-  MapPin, Layers, Sliders, CheckCircle2,
-  X, Sun, Moon, ZoomIn, User, Camera, Folder, FileImage,
-  UserPlus, LogIn, ChevronLeft, ChevronRight
+  MapPin, CheckCircle2, X, Sun, Moon, ZoomIn, User,
+  Camera, Folder, FileImage, UserPlus, LogIn, ChevronLeft, ChevronRight
 } from 'lucide-react';
 
 interface LandingPageProps {
@@ -259,16 +257,18 @@ const padZero = (n: number) => String(n).padStart(2, '0');
 const formatTanggalIndo = (dateStr: string) => {
   if (!dateStr) return '';
   const parts = dateStr.split('-').map(Number);
-  if (parts.length !== 3 || parts.some(isNaN)) return dateStr;
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return dateStr;
   const [y, m, d] = parts;
+  if (!NAMA_BULAN[m - 1]) return dateStr;
   return `${d} ${NAMA_BULAN[m - 1]} ${y}`;
 };
 
 const formatTanggalRingkas = (dateStr: string) => {
   if (!dateStr) return '';
   const parts = dateStr.split('-').map(Number);
-  if (parts.length !== 3 || parts.some(isNaN)) return dateStr;
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return dateStr;
   const [y, m, d] = parts;
+  if (!NAMA_BULAN_SHORT[m - 1]) return dateStr;
   return `${d} ${NAMA_BULAN_SHORT[m - 1]} ${y}`;
 };
 
@@ -335,9 +335,13 @@ function getPhotoLikeCount(photo: Photo): number {
   return photo.favorite ? 1 : 0;
 }
 
+function isThemePaletteKey(val: string | null): val is ThemePaletteKey {
+  return Boolean(val && Object.prototype.hasOwnProperty.call(THEME_PALETTES, val));
+}
+
 function probePhotoFit(photo: Photo): Promise<FittedPhoto> {
   return new Promise((resolve) => {
-    if (typeof window === 'undefined') {
+    if (typeof window === 'undefined' || !photo?.url) {
       resolve({ photo, objectPos: 'object-center', isWellCropped: true });
       return;
     }
@@ -348,6 +352,7 @@ function probePhotoFit(photo: Photo): Promise<FittedPhoto> {
     const finish = (w: number, h: number) => {
       if (settled) return;
       settled = true;
+      clearTimeout(timer);
       if (!w || !h) {
         resolve({ photo, objectPos: 'object-center', isWellCropped: true });
         return;
@@ -359,14 +364,8 @@ function probePhotoFit(photo: Photo): Promise<FittedPhoto> {
     };
 
     const timer = setTimeout(() => finish(0, 0), 2500);
-    img.onload = () => {
-      clearTimeout(timer);
-      finish(img.naturalWidth, img.naturalHeight);
-    };
-    img.onerror = () => {
-      clearTimeout(timer);
-      finish(0, 0);
-    };
+    img.onload = () => finish(img.naturalWidth, img.naturalHeight);
+    img.onerror = () => finish(0, 0);
     img.src = photo.url;
   });
 }
@@ -376,6 +375,8 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
   const realCurrentYear = now.getFullYear();
   const realCurrentMonth = now.getMonth();
   const realTodayDay = now.getDate();
+
+  const isMountedRef = useRef(true);
 
   const [viewYear, setViewYear] = useState(realCurrentYear);
   const [viewMonth, setViewMonth] = useState(realCurrentMonth);
@@ -395,6 +396,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
   const [rightThumb, setRightThumb] = useState<ShowcaseSlot | null>(null);
   const knownAlbumsRef = useRef<Set<string>>(new Set());
   const newestCreatedAlbumRef = useRef<string | null>(null);
+  const profileMetaRef = useRef<Record<string, ProfileMeta>>({});
 
   const [previewList, setPreviewList] = useState<Photo[]>([]);
   const [previewIndex, setPreviewIndex] = useState<number>(-1);
@@ -418,7 +420,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
     isPinching: false,
   });
 
-  const palette = THEME_PALETTES[paletteKey];
+  const palette = THEME_PALETTES[paletteKey] ?? THEME_PALETTES.obsidian_dark;
 
   const neutralBtnClass = `${palette.bgSoft} ${palette.textPrimary} border ${palette.border} hover:opacity-90 transition-all duration-200 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`;
 
@@ -427,21 +429,37 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
   const glassCardClass = `${palette.bgCard} border ${palette.border}`;
 
   useEffect(() => {
-    const syncPreferences = () => {
-      const savedPalette = localStorage.getItem('pixora_palette') as ThemePaletteKey | null;
-      const savedTheme = localStorage.getItem('pixora_theme');
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
 
-      if (savedPalette && THEME_PALETTES[savedPalette]) {
-        setPaletteKey(savedPalette);
-        if (savedTheme === 'light') setDarkMode(false);
-        else if (savedTheme === 'dark') setDarkMode(true);
-        else setDarkMode(THEME_PALETTES[savedPalette].isDarkDefault);
-      } else if (savedTheme === 'light') {
-        setPaletteKey('warm_light');
-        setDarkMode(false);
-      } else {
-        setPaletteKey('obsidian_dark');
-        setDarkMode(true);
+  useEffect(() => {
+    profileMetaRef.current = profileMetaMap;
+  }, [profileMetaMap]);
+
+  useEffect(() => {
+    const syncPreferences = () => {
+      if (!isMountedRef.current) return;
+      try {
+        const savedPalette = localStorage.getItem('pixora_palette');
+        const savedTheme = localStorage.getItem('pixora_theme');
+
+        if (isThemePaletteKey(savedPalette)) {
+          setPaletteKey(savedPalette);
+          if (savedTheme === 'light') setDarkMode(false);
+          else if (savedTheme === 'dark') setDarkMode(true);
+          else setDarkMode(THEME_PALETTES[savedPalette].isDarkDefault);
+        } else if (savedTheme === 'light') {
+          setPaletteKey('warm_light');
+          setDarkMode(false);
+        } else {
+          setPaletteKey('obsidian_dark');
+          setDarkMode(true);
+        }
+      } catch {
+        // Abaikan jika localStorage tidak tersedia
       }
     };
 
@@ -465,13 +483,17 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
   const toggleTheme = () => {
     const nextDark = !darkMode;
     setDarkMode(nextDark);
-    localStorage.setItem('pixora_theme', nextDark ? 'dark' : 'light');
-    if (nextDark && !THEME_PALETTES[paletteKey].isDarkDefault) {
-      setPaletteKey('obsidian_dark');
-      localStorage.setItem('pixora_palette', 'obsidian_dark');
-    } else if (!nextDark && THEME_PALETTES[paletteKey].isDarkDefault) {
-      setPaletteKey('warm_light');
-      localStorage.setItem('pixora_palette', 'warm_light');
+    try {
+      localStorage.setItem('pixora_theme', nextDark ? 'dark' : 'light');
+      if (nextDark && !THEME_PALETTES[paletteKey].isDarkDefault) {
+        setPaletteKey('obsidian_dark');
+        localStorage.setItem('pixora_palette', 'obsidian_dark');
+      } else if (!nextDark && THEME_PALETTES[paletteKey].isDarkDefault) {
+        setPaletteKey('warm_light');
+        localStorage.setItem('pixora_palette', 'warm_light');
+      }
+    } catch {
+      // Abaikan jika storage diblokir
     }
     window.dispatchEvent(new Event('pixora-theme-change'));
   };
@@ -576,63 +598,63 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
     }
   };
 
-  const getUploaderName = useCallback(
-    (photo: Photo) => {
-      if (photo.uploaded_by && profileMetaMap[photo.uploaded_by]) {
-        return profileMetaMap[photo.uploaded_by].name;
-      }
-      return 'Anggota Pixora';
-    },
-    [profileMetaMap]
-  );
-
   const loadData = useCallback(async () => {
-    const [latestRes, favRes] = await Promise.all([
-      supabase
-        .from('photos')
-        .select('*')
-        .order('created_at', { ascending: false })
-        .order('date', { ascending: false })
-        .limit(100),
-      supabase
-        .from('photos')
-        .select('*')
-        .eq('favorite', true)
-        .order('date', { ascending: false })
-        .order('created_at', { ascending: false })
-        .limit(20),
-    ]);
+    try {
+      const [latestRes, favRes] = await Promise.all([
+        supabase
+          .from('photos')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .order('date', { ascending: false })
+          .limit(100),
+        supabase
+          .from('photos')
+          .select('*')
+          .eq('favorite', true)
+          .order('date', { ascending: false })
+          .order('created_at', { ascending: false })
+          .limit(20),
+      ]);
 
-    const latestList = (!latestRes.error && latestRes.data ? latestRes.data : []) as Photo[];
-    const favList = (!favRes.error && favRes.data ? favRes.data : []) as Photo[];
+      if (!isMountedRef.current) return;
 
-    setPhotos(latestList);
-    setFavoritePhotos(favList);
-    setLoadingPhotos(false);
+      const latestList = (!latestRes.error && latestRes.data ? latestRes.data : []) as Photo[];
+      const favList = (!favRes.error && favRes.data ? favRes.data : []) as Photo[];
 
-    const combined = [...latestList, ...favList];
-    const uploaderIds = [...new Set(combined.map((p) => p.uploaded_by).filter(Boolean))] as string[];
-    if (uploaderIds.length > 0) {
-      const { data: profData } = await supabase
-        .from('profiles')
-        .select('id, full_name, email, role')
-        .in('id', uploaderIds);
+      setPhotos(latestList);
+      setFavoritePhotos(favList);
 
-      if (profData) {
-        const map: Record<string, ProfileMeta> = {};
-        profData.forEach((p: { id: string; full_name: string | null; email: string; role?: string | null }) => {
-          map[p.id] = {
-            name: p.full_name?.trim() || p.email?.split('@')[0] || 'Anggota Pixora',
-            role: (p.role || 'member').toLowerCase(),
-          };
-        });
-        setProfileMetaMap(map);
+      const combined = [...latestList, ...favList];
+      const uploaderIds = [...new Set(combined.map((p) => p.uploaded_by).filter(Boolean))] as string[];
+      if (uploaderIds.length > 0) {
+        const { data: profData } = await supabase
+          .from('profiles')
+          .select('id, full_name, email, role')
+          .in('id', uploaderIds);
+
+        if (!isMountedRef.current) return;
+
+        if (profData) {
+          const map: Record<string, ProfileMeta> = {};
+          profData.forEach((p: { id: string; full_name: string | null; email: string; role?: string | null }) => {
+            map[p.id] = {
+              name: p.full_name?.trim() || p.email?.split('@')[0] || 'Anggota Pixora',
+              role: (p.role || 'member').toLowerCase(),
+            };
+          });
+          setProfileMetaMap(map);
+        }
+      }
+    } finally {
+      if (isMountedRef.current) {
+        setLoadingPhotos(false);
       }
     }
   }, []);
 
   useEffect(() => {
-    loadData();
+    let debounceTimer: ReturnType<typeof setTimeout> | null = null;
+    void loadData();
 
     const channel = supabase
       .channel('pixora-landing-realtime')
@@ -640,20 +662,24 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         'postgres_changes',
         { event: '*', schema: 'public', table: 'photos' },
         () => {
-          loadData();
+          if (debounceTimer) clearTimeout(debounceTimer);
+          debounceTimer = setTimeout(() => {
+            void loadData();
+          }, 400);
         }
       )
       .subscribe();
 
     const handleVisibility = () => {
       if (document.visibilityState === 'visible') {
-        loadData();
+        void loadData();
       }
     };
     document.addEventListener('visibilitychange', handleVisibility);
 
     return () => {
-      supabase.removeChannel(channel);
+      if (debounceTimer) clearTimeout(debounceTimer);
+      void supabase.removeChannel(channel);
       document.removeEventListener('visibilitychange', handleVisibility);
     };
   }, [loadData]);
@@ -690,8 +716,10 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
     const buildShowcaseSlots = async () => {
       if (photos.length === 0) {
-        setLeftThumb(null);
-        setRightThumb(null);
+        if (!cancelled) {
+          setLeftThumb(null);
+          setRightThumb(null);
+        }
         return;
       }
 
@@ -756,29 +784,31 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         probePhotoFit(rightSelectedPhoto),
       ]);
 
-      if (cancelled) return;
+      if (cancelled || !isMountedRef.current) return;
+
+      const metaMap = profileMetaRef.current;
 
       setLeftThumb({
         albumName: topAlbumName,
         fileName8: getShortFileName8(leftSelectedPhoto),
-        ownerName: getUploaderName(leftSelectedPhoto),
+        ownerName: (leftSelectedPhoto.uploaded_by && metaMap[leftSelectedPhoto.uploaded_by]?.name) || 'Anggota Pixora',
         fitted: fittedLeft,
       });
 
       setRightThumb({
         albumName: rightAlbumLabel,
         fileName8: getShortFileName8(rightSelectedPhoto),
-        ownerName: getUploaderName(rightSelectedPhoto),
+        ownerName: (rightSelectedPhoto.uploaded_by && metaMap[rightSelectedPhoto.uploaded_by]?.name) || 'Anggota Pixora',
         fitted: fittedRight,
       });
     };
 
-    buildShowcaseSlots();
+    void buildShowcaseSlots();
 
     return () => {
       cancelled = true;
     };
-  }, [showcaseSignature, photos, getUploaderName]);
+  }, [showcaseSignature, photos]);
 
   const slideshowPhotos = useMemo(() => {
     const source = favoritePhotos.length > 0 ? favoritePhotos : photos;
@@ -825,9 +855,9 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
     const set = new Set<number>();
     const ymPrefix = `${viewYear}-${padZero(viewMonth + 1)}-`;
     photos.forEach((p) => {
-      if (p.date.startsWith(ymPrefix)) {
+      if (p.date?.startsWith(ymPrefix)) {
         const d = Number(p.date.split('-')[2]);
-        if (!isNaN(d)) set.add(d);
+        if (!Number.isNaN(d)) set.add(d);
       }
     });
     return set;
@@ -910,7 +940,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
       <div
         className={`relative min-h-[100dvh] w-full scroll-smooth transition-colors duration-300 overflow-x-clip [-webkit-text-size-adjust:100%] ${palette.bgMain} ${palette.textPrimary}`}
       >
-
         {/* AMBIENT BACKGROUND SLIDESHOW */}
         {slideshowPhotos.length > 0 ? (
           <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
@@ -949,7 +978,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         <header
           className={`fixed top-0 left-0 right-0 z-50 w-full ${palette.bgCard} border-b ${palette.border} pt-[env(safe-area-inset-top)]`}
         >
-          <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2.5">
+          <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
             <a href="#home" className="flex items-center gap-2 sm:gap-2.5 min-w-0 [-webkit-tap-highlight-color:transparent]">
               <div className="w-8 h-8 rounded-xl overflow-hidden shadow-md shrink-0 ring-1 ring-white/20">
                 <img src="/icon.jpg" alt="Pixora" className="w-full h-full object-cover" />
@@ -967,8 +996,10 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               <button
+                type="button"
                 onClick={toggleTheme}
                 title={darkMode ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
+                aria-label={darkMode ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
                 className={`p-2 rounded-xl ${neutralBtnClass}`}
               >
                 {darkMode ? (
@@ -978,21 +1009,26 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 )}
               </button>
               <button
+                type="button"
                 onClick={() => handleOpenAuthMode('register')}
-                className={`hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${
+                aria-label="Ajukan Akses"
+                title="Ajukan Akses"
+                className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold ${
                   activeAuth === 'register' ? primaryBtnClass : neutralBtnClass
                 }`}
               >
-                <UserPlus className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${palette.text}`} />
+                <UserPlus className={`w-4 h-4 shrink-0 ${palette.text}`} />
+                <span className="hidden lg:inline">Daftar</span>
               </button>
               <button
+                type="button"
                 onClick={() => handleOpenAuthMode('login')}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${
                   activeAuth === 'login' ? primaryBtnClass : neutralBtnClass
                 }`}
               >
-                <LogIn className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${palette.text}`} />
-                <span className="sm:hidden">Masuk</span>
+                <LogIn className={`w-4 h-4 shrink-0 ${palette.text}`} />
+                <span>Masuk</span>
               </button>
             </div>
           </div>
@@ -1010,10 +1046,8 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 <span className={`block ${palette.text}`}>Susun Jadi Cerita.</span>
               </h1>
 
-              <p className={`animate-fade-up animate-delay-2 mt-3 sm:mt-4 text-xs sm:text-sm lg:text-base max-w-xl mx-auto leading-relaxed ${palette.textSecondary}`}>
-                Pixora menyatukan kalender visual interaktif, sinkronisasi album otomatis,
-                <br />
-                dan kontrol akses privat—agar setiap kenangan tersimpan rapi dan aman.
+              <p className={`animate-fade-up animate-delay-2 mt-3 sm:mt-4 text-[13px] sm:text-sm lg:text-base max-w-xl mx-auto leading-relaxed ${palette.textSecondary}`}>
+                Pixora menyatukan kalender visual interaktif, sinkronisasi album otomatis, dan kontrol akses privat—agar setiap kenangan tersimpan rapi dan aman.
               </p>
             </div>
 
@@ -1140,7 +1174,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 </h2>
               </div>
 
-              <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 overflow-x-auto sm:overflow-visible snap-x snap-mandatory no-scrollbar py-4 px-3.5 -mx-3.5 sm:px-0 sm:mx-0">
+              <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6 overflow-x-auto sm:overflow-visible snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-4 px-3.5 -mx-3.5 sm:px-0 sm:mx-0">
                 {polaroidFourFrames.map((photo, idx) => {
                   const tiltClass = POLAROID_TILTS[idx % POLAROID_TILTS.length];
                   const labelText = formatLandingLabel(photo);
@@ -1148,7 +1182,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                     <div
                       key={photo.id}
                       onClick={() => openPreviewWithList(polaroidFourFrames, idx)}
-                      className={`group snap-center shrink-0 w-[70vw] max-w-[260px] sm:w-auto sm:max-w-none relative ${glassCardClass} p-2.5 sm:p-3 pb-4 sm:pb-5 rounded-2xl shadow-2xl cursor-pointer flex flex-col justify-between ${tiltClass} hover:rotate-0 hover:scale-[1.04] hover:-translate-y-1 hover:z-20 transition-all duration-300 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
+                      className={`group snap-center shrink-0 w-[76vw] max-w-[268px] sm:w-auto sm:max-w-none relative ${glassCardClass} p-2.5 sm:p-3 pb-4 sm:pb-5 rounded-2xl shadow-2xl cursor-pointer flex flex-col justify-between ${tiltClass} hover:rotate-0 hover:scale-[1.04] hover:-translate-y-1 hover:z-20 transition-all duration-300 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
                     >
                       <div className={`relative aspect-[4/3] w-full overflow-hidden rounded-xl border ${palette.border}`}>
                         <img
@@ -1179,72 +1213,80 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
           </section>
         )}
 
-        {/* MODAL PRATINJAU FOTO */}
+        {/* MODAL PRATINJAU FOTO (Full Page di HP) */}
         {previewPhoto && (
           <div
             onClick={handleClosePreview}
-            className="fixed inset-0 z-[60] flex items-center justify-center overflow-hidden p-4 sm:p-8 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
+            className="fixed inset-0 z-[60] h-[100dvh] w-screen flex items-center justify-center overflow-hidden p-0 sm:p-8"
           >
             <div className="pointer-events-none absolute inset-0 z-0">
               <img
                 src={previewPhoto.url}
                 alt=""
                 aria-hidden="true"
-                className="w-full h-full object-cover object-center scale-110 blur-3xl opacity-45"
+                className="w-full h-full object-cover object-center scale-110 blur-xl sm:blur-3xl opacity-45"
               />
-              <div className="absolute inset-0 bg-black/65 backdrop-blur-2xl" />
+              <div className="absolute inset-0 bg-black/75 sm:bg-black/65 backdrop-blur-xl sm:backdrop-blur-2xl" />
             </div>
 
             <div
               onClick={(e) => e.stopPropagation()}
-              className="fixed top-[max(1rem,env(safe-area-inset-top))] right-4 sm:right-6 z-20 flex items-center gap-2"
+              className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-3 right-3 sm:left-auto sm:right-6 z-20 flex items-center justify-between sm:justify-end gap-2"
             >
-              {previewList.length > 1 && (
+              {previewList.length > 1 ? (
                 <span className={`px-3 py-2 rounded-xl text-xs font-mono ${neutralBtnClass}`}>
                   {previewIndex + 1} / {previewList.length}
                 </span>
+              ) : (
+                <span />
               )}
-              <button
-                onClick={() => {
-                  const nextZoom = previewZoom >= 4 ? 1 : Math.min(4, Math.floor(previewZoom) + 1);
-                  setPreviewZoom(nextZoom);
-                  if (nextZoom === 1) setPreviewPan({ x: 0, y: 0 });
-                }}
-                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-mono ${
-                  previewZoom > 1 ? primaryBtnClass : neutralBtnClass
-                }`}
-              >
-                <ZoomIn className={`w-3.5 h-3.5 ${palette.text}`} />
-                <span>{previewZoom}x</span>
-              </button>
-              <button
-                onClick={handleClosePreview}
-                aria-label="Tutup pratinjau"
-                className={`p-2 rounded-xl ${neutralBtnClass}`}
-              >
-                <X className={`w-4 h-4 ${palette.text}`} />
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextZoom = previewZoom >= 4 ? 1 : Math.min(4, Math.floor(previewZoom) + 1);
+                    setPreviewZoom(nextZoom);
+                    if (nextZoom === 1) setPreviewPan({ x: 0, y: 0 });
+                  }}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-mono ${
+                    previewZoom > 1 ? primaryBtnClass : neutralBtnClass
+                  }`}
+                >
+                  <ZoomIn className={`w-3.5 h-3.5 ${palette.text}`} />
+                  <span>{previewZoom}x</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClosePreview}
+                  aria-label="Tutup pratinjau"
+                  className={`p-2 rounded-xl ${neutralBtnClass}`}
+                >
+                  <X className={`w-4 h-4 ${palette.text}`} />
+                </button>
+              </div>
             </div>
 
-            {previewList.length > 1 && (
+            {previewList.length > 1 && previewZoom <= 1.05 && (
               <>
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     handlePrevPhoto();
                   }}
                   aria-label="Foto sebelumnya"
-                  className={`fixed left-3 sm:left-6 top-1/2 -translate-y-1/2 z-20 p-2.5 rounded-xl ${neutralBtnClass}`}
+                  className={`fixed left-2 sm:left-6 top-1/2 -translate-y-1/2 z-20 p-2 sm:p-2.5 rounded-xl bg-black/45 sm:bg-transparent ${neutralBtnClass}`}
                 >
                   <ChevronLeft className={`w-5 h-5 ${palette.text}`} />
                 </button>
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     handleNextPhoto();
                   }}
                   aria-label="Foto berikutnya"
-                  className={`fixed right-3 sm:right-6 top-1/2 -translate-y-1/2 z-20 p-2.5 rounded-xl ${neutralBtnClass}`}
+                  className={`fixed right-2 sm:right-6 top-1/2 -translate-y-1/2 z-20 p-2 sm:p-2.5 rounded-xl bg-black/45 sm:bg-transparent ${neutralBtnClass}`}
                 >
                   <ChevronRight className={`w-5 h-5 ${palette.text}`} />
                 </button>
@@ -1256,7 +1298,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               onTouchStart={handleTouchStart}
               onTouchMove={handleTouchMove}
               onTouchEnd={handleTouchEnd}
-              className="relative z-10 flex items-center justify-center rounded-2xl sm:rounded-3xl animate-fade-up touch-none select-none overflow-visible"
+              className="relative z-10 w-full h-full sm:w-auto sm:h-auto flex items-center justify-center pt-[calc(3.75rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-0 animate-fade-up touch-none select-none overflow-hidden"
             >
               <img
                 src={previewPhoto.url}
@@ -1271,14 +1313,13 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   transform: `translate(${previewPan.x}px, ${previewPan.y}px) scale(${previewZoom})`,
                   transformOrigin: 'center center',
                 }}
-                className={`max-h-[84dvh] max-w-[92vw] w-auto h-auto object-contain object-center rounded-2xl shadow-[0_25px_70px_rgba(0,0,0,0.65)] tone-${previewPhoto.tone} ${
+                className={`w-full h-full sm:w-auto sm:h-auto sm:max-h-[84dvh] sm:max-w-[92vw] object-contain object-center rounded-none sm:rounded-2xl shadow-none sm:shadow-[0_25px_70px_rgba(0,0,0,0.65)] tone-${previewPhoto.tone} ${
                   previewZoom >= 4 ? 'cursor-zoom-out' : 'cursor-zoom-in'
                 }`}
               />
             </div>
           </div>
         )}
-
 
         {/* 5. CARA KERJA */}
         <section
@@ -1348,6 +1389,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               </p>
               <div className="mt-6 sm:mt-8 grid grid-cols-2 sm:inline-flex items-center justify-center gap-2.5 sm:gap-3 w-full max-w-[330px] sm:max-w-none mx-auto">
                 <button
+                  type="button"
                   onClick={() => handleOpenAuthMode('register')}
                   className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 ${
                     activeAuth === 'register' ? primaryBtnClass : neutralBtnClass
@@ -1357,6 +1399,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   <span>Ajukan Akses</span>
                 </button>
                 <button
+                  type="button"
                   onClick={() => handleOpenAuthMode('login')}
                   className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 ${
                     activeAuth === 'login' ? primaryBtnClass : neutralBtnClass
