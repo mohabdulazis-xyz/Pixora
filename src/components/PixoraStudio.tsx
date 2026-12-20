@@ -5,11 +5,10 @@ import { supabase, Photo, Profile } from '@/lib/supabase';
 import {
   Plus, ShieldCheck, LogOut, Sun, Moon,
   Calendar, Search, ArrowDownUp, LayoutGrid, Columns3,
-  CalendarRange, Heart, Bookmark, MapPin, Pencil, Trash2, X, ChevronLeft,
-  ChevronRight, RotateCcw,
-  CheckSquare, Square, Download, CameraOff, Settings,
+  CalendarRange, Heart, Bookmark, MapPin, Pencil, Trash2, X,
+  RotateCcw, CheckSquare, Square, Download, CameraOff, Settings,
   ChevronDown, FolderPlus, Loader2, Folder, ThumbsUp,
-  MessageCircle, Forward, Send, Copy, ExternalLink, MoreHorizontal
+  MessageCircle, Forward, Copy, ExternalLink, MoreHorizontal
 } from 'lucide-react';
 import {
   ThemePaletteKey,
@@ -19,7 +18,6 @@ import {
   UserPhotoReaction,
   EMOTE_OPTIONS,
   THEME_PALETTES,
-  NAMA_BULAN,
   BULAN_SINGKAT,
   INITIAL_ALBUMS,
 } from '@/lib/studio-types';
@@ -511,7 +509,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </span>
         </div>
 
-        {/* KOMENTAR (otomatis berwarna tema jika ada komentar atau terbuka) */}
+        {/* KOMENTAR */}
         <div className="flex flex-col items-center">
           <button
             type="button"
@@ -724,41 +722,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         )}
       </div>
     );
-  };
-
-  const handleCarouselWheel = (e: React.WheelEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-
-    const step = 0.25;
-    setCarouselZoom((prev) => {
-      const next = e.deltaY < 0 ? prev + step : prev - step;
-      const clamped = Math.min(4, Math.max(1, Number(next.toFixed(2))));
-      if (clamped === 1) setCarouselPan({ x: 0, y: 0 });
-      return clamped;
-    });
-  };
-
-  const handlePhotoMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (carouselZoom <= 1 || e.button !== 0) return;
-    e.preventDefault();
-    setIsDraggingPhoto(true);
-    dragStartRef.current = {
-      x: e.clientX - carouselPan.x,
-      y: e.clientY - carouselPan.y,
-    };
-  };
-
-  const handlePhotoMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
-    if (!isDraggingPhoto || carouselZoom <= 1) return;
-    setCarouselPan({
-      x: e.clientX - dragStartRef.current.x,
-      y: e.clientY - dragStartRef.current.y,
-    });
-  };
-
-  const handlePhotoMouseUp = () => {
-    setIsDraggingPhoto(false);
   };
 
   const toggleAlbumCollapse = (albumName: string) => {
@@ -1411,29 +1374,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [carouselIndex, filteredPhotos.length]);
 
-  const handleCarouselTouchStart = (e: React.TouchEvent) => {
-    if (carouselZoom > 1) return;
-    touchStartX.current = e.touches[0].clientX;
-  };
-
-  const handleCarouselTouchEnd = (e: React.TouchEvent) => {
-    if (carouselZoom > 1 || touchStartX.current === null || carouselIndex === null || filteredPhotos.length <= 1) return;
-    const diff = touchStartX.current - e.changedTouches[0].clientX;
-    if (Math.abs(diff) > 45) {
-      if (diff > 0) {
-        setCarouselIndex((carouselIndex + 1) % filteredPhotos.length);
-      } else {
-        setCarouselIndex((carouselIndex - 1 + filteredPhotos.length) % filteredPhotos.length);
-      }
-      setCarouselZoom(1);
-      setCarouselPan({ x: 0, y: 0 });
-      setActiveEmotePickerId(null);
-      setActiveShareMenuId(null);
-      setShowMoreActionsMenu(false);
-    }
-    touchStartX.current = null;
-  };
-
   const resetAllFilters = () => {
     setQuickFilter('all');
     setSelectedDate(null);
@@ -1780,8 +1720,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   };
 
   const isAllFilteredSelected =
-  filteredPhotos.length > 0 &&
-  filteredPhotos.every((p) => selectedIds.has(p.id));
+    filteredPhotos.length > 0 &&
+    filteredPhotos.every((p) => selectedIds.has(p.id));
 
   const toggleSelectAll = () => {
     if (isAllFilteredSelected) {
@@ -1790,6 +1730,21 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       setSelectedIds(new Set(filteredPhotos.map((p) => p.id)));
       setSelectionMode(true);
     }
+  };
+
+  const bulkUpdate = async (updates: Partial<Photo>, successMsg: string) => {
+    const ids = Array.from(selectedIds);
+    if (!ids.length) return;
+    const { error } = await supabase.from('photos').update(updates).in('id', ids);
+    if (error) {
+      showToast('Gagal memperbarui foto terpilih: ' + error.message);
+      return;
+    }
+    setPhotos((prev) =>
+      prev.map((p) => (selectedIds.has(p.id) ? { ...p, ...updates } : p))
+    );
+    showToast(successMsg);
+    exitSelection();
   };
 
   const bulkDelete = async () => {
@@ -1847,12 +1802,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const startOffset = (firstDay + 6) % 7;
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
 
-  const activeCarouselPhoto = carouselIndex !== null ? filteredPhotos[carouselIndex] : null;
-  const activeCommentPhoto = activeCommentPhotoId
-    ? photos.find((p) => p.id === activeCommentPhotoId) || activeCarouselPhoto
-    : null;
-  const activeCommentList = activeCommentPhoto ? photoComments[activeCommentPhoto.id] || [] : [];
-
   const groupedDates = useMemo(() => {
     const groups: Record<string, Photo[]> = {};
     filteredPhotos.forEach((p) => {
@@ -1903,7 +1852,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
-        {/* TOPBAR (Ukuran Tombol Proporsional) */}
+        {/* TOPBAR */}
         <header className={`relative shrink-0 sticky top-0 z-30 ${palette.bgCard} border-b ${palette.border} pt-[max(0.25rem,env(safe-area-inset-top))]`}>
           <div className="w-full px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
@@ -2000,9 +1949,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           />
 
           <section className="flex-1 w-full min-w-0 flex flex-col lg:h-full lg:overflow-hidden gap-2.5 sm:gap-4 lg:gap-5">
-            {/* HEADER FILTER (Rapi tanpa card bersarang) */}
+            {/* HEADER FILTER */}
             <div className={`shrink-0 ${palette.bgCard} rounded-2xl sm:rounded-3xl border ${palette.border} p-3 sm:p-4 space-y-2.5 sm:space-y-3 shadow-sm`}>
-              {/* BARIS 1: Semua, Favorit, Trianah di KIRI ATAS + View Mode di KANAN ATAS */}
+              {/* BARIS 1 */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 min-w-0 flex-1">
                   {filterAlbumPills.map((alb) => (
@@ -2046,7 +1995,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </div>
               </div>
 
-              {/* BARIS 2: Search (kecil & rata kanan), Lokasi, Terbaru, Album, Tambah Momen, Pilih, Reset */}
+              {/* BARIS 2 */}
               <div className={`flex flex-col sm:flex-row items-stretch sm:items-center sm:justify-end gap-2 pt-2.5 border-t ${palette.border}`}>
                 <div className="flex items-center w-full sm:w-auto sm:max-w-[240px] lg:max-w-[260px]">
                   <div className="relative flex-1 min-w-0">
@@ -2122,36 +2071,39 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     </button>
                   )}
 
-                  <div className="flex items-center gap-2">
-                  {/* Tombol Pilih yang sudah ada sebelumnya */}
-                  <button
-                    type="button"
-                    onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
-                    className="..."
-                  >
-                    {/* ... ikon & teks Pilih / Batal ... */}
-                  </button>
-
-                  {/* <--- TEMPEL DI SINI (tepat di sebelah tombol Pilih) */}
-                  {selectionMode && filteredPhotos.length > 0 && (
+                  <div className="flex items-center gap-1.5">
                     <button
                       type="button"
-                      onClick={toggleSelectAll}
+                      onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
                       className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent] ${
-                        isAllFilteredSelected
+                        selectionMode
                           ? `${palette.bg} text-white border-transparent shadow-sm`
-                          : `${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 ${palette.border}`
+                          : `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-90`
                       }`}
                     >
-                      {isAllFilteredSelected ? (
-                        <CheckSquare className="w-3.5 h-3.5 text-white" />
-                      ) : (
-                        <Square className={`w-3.5 h-3.5 ${palette.text}`} />
-                      )}
-                      <span>{isAllFilteredSelected ? 'Batal Semua' : 'Pilih Semua'}</span>
+                      <CheckSquare className={`w-3.5 h-3.5 ${selectionMode ? 'text-white' : palette.text}`} />
+                      <span>{selectionMode ? 'Batal' : 'Pilih'}</span>
                     </button>
-                  )}
-                </div>
+
+                    {selectionMode && filteredPhotos.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={toggleSelectAll}
+                        className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent] ${
+                          isAllFilteredSelected
+                            ? `${palette.bg} text-white border-transparent shadow-sm`
+                            : `${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 ${palette.border}`
+                        }`}
+                      >
+                        {isAllFilteredSelected ? (
+                          <CheckSquare className="w-3.5 h-3.5 text-white" />
+                        ) : (
+                          <Square className={`w-3.5 h-3.5 ${palette.text}`} />
+                        )}
+                        <span>{isAllFilteredSelected ? 'Batal Semua' : 'Pilih Semua'}</span>
+                      </button>
+                    )}
+                  </div>
 
                   {hasActiveFilter && (
                     <button
@@ -2609,20 +2561,27 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </nav>
         )}
 
-        {/* MODAL TAMBAH ALBUM BARU (Portrait Ringkas) */}
+        {/* MODAL TAMBAH ALBUM BARU (Ramping Portrait & Tombol Sejajar) */}
         {showAddAlbumModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <div className={`${palette.bgCard} rounded-2xl max-w-xs w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal flex flex-col`}>
-              <div className={`px-4 py-3 border-b ${palette.border} flex items-center justify-between gap-2 shrink-0`}>
-                <div className="flex items-center gap-2">
-                  <FolderPlus className={`w-4 h-4 ${palette.text}`} />
-                  <h3 className="font-editorial font-bold text-sm sm:text-base">Tambah Album Baru</h3>
+            <div
+              className={`${palette.bgCard} rounded-2xl max-w-[280px] w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal flex flex-col`}
+            >
+              <div
+                className={`px-3.5 py-2.5 border-b ${palette.border} flex items-center justify-between gap-2 shrink-0`}
+              >
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <FolderPlus className={`w-4 h-4 ${palette.text} shrink-0`} />
+                  <h3 className="font-editorial font-bold text-sm truncate">
+                    Tambah Album Baru
+                  </h3>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setShowAddAlbumModal(false)}
-                  className="p-1.5 rounded-lg hover:opacity-80 shrink-0 cursor-pointer"
+                  className="p-1 rounded-lg hover:opacity-80 shrink-0 cursor-pointer"
                 >
-                  <X className={`w-4 h-4 ${palette.text}`} />
+                  <X className={`w-3.5 h-3.5 ${palette.text}`} />
                 </button>
               </div>
 
@@ -2636,10 +2595,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   setQuickAlbumName('');
                   setShowAddAlbumModal(false);
                 }}
-                className="p-4 space-y-3"
+                className="p-3.5 space-y-3"
               >
                 <div>
-                  <label className="block text-[11px] font-semibold mb-1">Nama Album</label>
+                  <label className="block text-[11px] font-semibold mb-1.5">
+                    Nama Album
+                  </label>
                   <input
                     type="text"
                     required
@@ -2647,22 +2608,24 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     value={quickAlbumName}
                     onChange={(e) => setQuickAlbumName(e.target.value)}
                     placeholder="Masukkan nama album"
-                    className={`w-full px-3 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs focus:outline-none`}
+                    className={`w-full h-9 px-3 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
                   />
                 </div>
-                <div className="flex flex-col gap-1.5 pt-1">
-                  <button
-                    type="submit"
-                    className={`w-full h-9 flex items-center justify-center rounded-xl text-xs font-semibold ${palette.bg} text-white hover:opacity-90 shadow-sm transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`}
-                  >
-                    Simpan Album
-                  </button>
+
+                <div className={`pt-2.5 border-t ${palette.border} grid grid-cols-2 gap-2`}>
                   <button
                     type="button"
                     onClick={() => setShowAddAlbumModal(false)}
                     className="w-full h-9 flex items-center justify-center rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]"
                   >
                     Batal
+                  </button>
+
+                  <button
+                    type="submit"
+                    className={`w-full h-9 flex items-center justify-center rounded-xl text-xs font-semibold ${palette.bg} text-white hover:opacity-90 shadow-sm transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`}
+                  >
+                    Simpan
                   </button>
                 </div>
               </form>
@@ -2711,7 +2674,19 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <span className="text-xs font-semibold hidden sm:inline">Terpilih</span>
             </div>
 
-            const [bulkUpdate, setBulkUpdate] = useState(false);
+            <button
+              type="button"
+              onClick={toggleSelectAll}
+              className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-zinc-100 transition cursor-pointer"
+            >
+              {isAllFilteredSelected ? (
+                <CheckSquare className={`w-3.5 h-3.5 ${palette.text}`} />
+              ) : (
+                <Square className={`w-3.5 h-3.5 ${palette.text}`} />
+              )}
+              <span>{isAllFilteredSelected ? 'Batal Semua' : 'Pilih Semua'}</span>
+            </button>
+
             <button
               onClick={() => bulkUpdate({ favorite: true }, `${selectedIds.size} foto ditambahkan ke Album Favorit`)}
               className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-zinc-100 transition cursor-pointer"
@@ -2791,94 +2766,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           uploadProgress={uploadProgress}
           onSubmit={handleSavePhoto}
         />
-
-        {/* MODAL TAMBAH ALBUM BARU (Ramping Portrait & Tombol Sejajar) */}
-        {showAddAlbumModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <div
-              className={`${palette.bgCard} rounded-2xl max-w-[280px] w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal flex flex-col`}
-            >
-              {/* Header Ramping */}
-              <div
-                className={`px-3.5 py-2.5 border-b ${palette.border} flex items-center justify-between gap-2 shrink-0`}
-              >
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <FolderPlus className={`w-4 h-4 ${palette.text} shrink-0`} />
-                  <h3 className="font-editorial font-bold text-sm truncate">
-                    Tambah Album Baru
-                  </h3>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowAddAlbumModal(false)}
-                  className="p-1 rounded-lg hover:opacity-80 shrink-0 cursor-pointer"
-                >
-                  <X className={`w-3.5 h-3.5 ${palette.text}`} />
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={toggleSelectAll}
-                className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-zinc-100 transition cursor-pointer"
-              >
-                {isAllFilteredSelected ? (
-                  <CheckSquare className={`w-3.5 h-3.5 ${palette.text}`} />
-                ) : (
-                  <Square className={`w-3.5 h-3.5 ${palette.text}`} />
-                )}
-                <span>{isAllFilteredSelected ? 'Batal Semua' : 'Pilih Semua'}</span>
-              </button>
-
-              {/* Form Portrait */}
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const clean = quickAlbumName.trim();
-                  if (!clean) return;
-                  await handleAddAlbum(clean);
-                  setSelectedAlbum(clean);
-                  setQuickAlbumName('');
-                  setShowAddAlbumModal(false);
-                }}
-                className="p-3.5 space-y-3"
-              >
-                <div>
-                  <label className="block text-[11px] font-semibold mb-1.5">
-                    Nama Album
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    autoFocus
-                    value={quickAlbumName}
-                    onChange={(e) => setQuickAlbumName(e.target.value)}
-                    placeholder="Masukkan nama album"
-                    className={`w-full h-9 px-3 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
-                  />
-                </div>
-
-                {/* Tombol Sejajar Kiri (Batal) & Kanan (Simpan) */}
-                <div className={`pt-2.5 border-t ${palette.border} grid grid-cols-2 gap-2`}>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddAlbumModal(false)}
-                    className="w-full h-9 flex items-center justify-center rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]"
-                  >
-                    Batal
-                  </button>
-
-                  <button
-                    type="submit"
-                    className={`w-full h-9 flex items-center justify-center rounded-xl text-xs font-semibold ${palette.bg} text-white hover:opacity-90 shadow-sm transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`}
-                  >
-                    Simpan
-                  </button>
-                </div>
-              </form>
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );
