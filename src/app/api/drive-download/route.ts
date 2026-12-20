@@ -21,7 +21,7 @@ function extractDriveFileId(input: string): string | null {
 async function getDriveAccessToken(): Promise<string | null> {
   const clientId = process.env.GOOGLE_DRIVE_CLIENT_ID || process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_DRIVE_CLIENT_SECRET || process.env.GOOGLE_CLIENT_SECRET;
-  const refreshToken = process.env.GOOGLE_DRIVE_REFRESH_TOKEN;
+  const refreshToken = process.env.GOOGLE_DRIVE_REFRESH_TOKEN || process.env.GOOGLE_REFRESH_TOKEN;
 
   if (!clientId || !clientSecret || !refreshToken) return null;
 
@@ -51,37 +51,38 @@ export async function GET(req: NextRequest) {
     const driveUrl = searchParams.get('driveUrl')?.trim() || '';
     const fallbackUrl = searchParams.get('fallbackUrl')?.trim() || '';
     const requestedName = searchParams.get('name')?.trim() || 'pixora-photo.jpg';
+    const isDownload = searchParams.get('download') === '1';
 
     const fileId = rawId || extractDriveFileId(driveUrl);
 
-    // 1. Coba unduh file asli dari Google Drive terlebih dahulu
+    // 1. Coba ambil file asli dari Google Drive terlebih dahulu
     if (fileId) {
       const accessToken = await getDriveAccessToken();
       if (accessToken) {
         const driveRes = await fetch(
-          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`,
+          `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
           {
             headers: { Authorization: `Bearer ${accessToken}` },
           }
         );
 
         if (driveRes.ok) {
-          const contentType = driveRes.headers.get('content-type') || 'application/octet-stream';
+          const contentType = driveRes.headers.get('content-type') || 'image/jpeg';
           const buffer = await driveRes.arrayBuffer();
           return new NextResponse(buffer, {
             status: 200,
             headers: {
               'Content-Type': contentType,
-              'Content-Disposition': `attachment; filename="${requestedName.replace(/"/g, '')}"`,
-              'Cache-Control': 'no-store',
+              'Content-Disposition': `${isDownload ? 'attachment' : 'inline'}; filename="${requestedName.replace(/"/g, '')}"`,
+              'Cache-Control': 'public, max-age=3600',
             },
           });
         }
       }
     }
 
-    // 2. Fallback: unduh dari Supabase / URL langsung jika Drive tidak tersedia
-    if (fallbackUrl) {
+    // 2. Fallback: ambil dari Supabase / URL langsung jika Drive tidak tersedia
+    if (fallbackUrl && /^https?:\/\//i.test(fallbackUrl)) {
       const fbRes = await fetch(fallbackUrl);
       if (fbRes.ok) {
         const contentType = fbRes.headers.get('content-type') || 'image/jpeg';
@@ -90,8 +91,8 @@ export async function GET(req: NextRequest) {
           status: 200,
           headers: {
             'Content-Type': contentType,
-            'Content-Disposition': `attachment; filename="${requestedName.replace(/"/g, '')}"`,
-            'Cache-Control': 'no-store',
+            'Content-Disposition': `${isDownload ? 'attachment' : 'inline'}; filename="${requestedName.replace(/"/g, '')}"`,
+            'Cache-Control': 'public, max-age=3600',
           },
         });
       }
