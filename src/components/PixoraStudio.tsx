@@ -1028,46 +1028,99 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setSavingProfile(false);
   };
 
-  const detectUploadLocation = () => {
-    if (typeof window === 'undefined' || !('geolocation' in navigator)) return;
-    setDetectingLocation(true);
+  const detectUploadLocation = useCallback(async () => {
+  if (typeof window === 'undefined' || !('geolocation' in navigator)) {
+    showToast('Browser ini tidak mendukung deteksi lokasi (GPS).');
+    return;
+  }
 
-    navigator.geolocation.getCurrentPosition(
-      async (pos) => {
-        const lat = pos.coords.latitude;
-        const lon = pos.coords.longitude;
-        const coordsStr = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? 'E' : 'W'}`;
+  setDetectingLocation(true);
 
-        try {
-          const res = await fetch(
-            `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=id`
-          );
-          const data = await res.json();
-          const addr = data?.address || {};
-          const area = addr.city || addr.town || addr.municipality || addr.county || addr.suburb || addr.village || '';
-          const state = addr.state || addr.country || '';
-          const locName = [area, state].filter(Boolean).join(', ') || coordsStr;
-
-          setForm((prev) => ({
-            ...prev,
-            location: locName,
-            coords: coordsStr
-          }));
-        } catch {
-          setForm((prev) => ({
-            ...prev,
-            location: prev.location || coordsStr,
-            coords: coordsStr
-          }));
+  const reverseGeocode = async (lat: number, lon: number, coordsStr: string) => {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      const res = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=id`,
+        {
+          signal: controller.signal,
+          headers: { Accept: 'application/json' },
         }
-        setDetectingLocation(false);
-      },
-      () => {
-        setDetectingLocation(false);
-      },
-      { enableHighAccuracy: false, timeout: 8000 }
-    );
+      );
+      clearTimeout(timer);
+
+      if (!res.ok) throw new Error('Geocoding gagal');
+      const data = await res.json();
+      const addr = data?.address || {};
+      const area =
+        addr.suburb ||
+        addr.village ||
+        addr.city_district ||
+        addr.city ||
+        addr.town ||
+        addr.municipality ||
+        addr.county ||
+        '';
+      const city = addr.city || addr.town || addr.county || addr.state || '';
+      const locName =
+        [area, city && city !== area ? city : ''].filter(Boolean).join(', ') ||
+        addr.state ||
+        addr.country ||
+        coordsStr;
+
+      setForm((prev) => ({ ...prev, location: locName, coords: coordsStr }));
+      showToast(`Lokasi terdeteksi: ${locName}`);
+    } catch {
+      // Fallback kedua: BigDataCloud (gratis, tanpa API key & ramah CORS browser)
+      try {
+        const res2 = await fetch(
+          `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=id`
+        );
+        if (res2.ok) {
+          const d = await res2.json();
+          const locName =
+            [d.locality || d.city, d.principalSubdivision || d.countryName]
+              .filter(Boolean)
+              .join(', ') || coordsStr;
+          setForm((prev) => ({ ...prev, location: locName, coords: coordsStr }));
+          showToast(`Lokasi terdeteksi: ${locName}`);
+          return;
+        }
+      } catch {
+        // Lanjut ke koordinat mentah
+      }
+      setForm((prev) => ({ ...prev, location: prev.location || coordsStr, coords: coordsStr }));
+      showToast('Alamat tidak ditemukan, koordinat GPS digunakan.');
+    }
   };
+
+  navigator.geolocation.getCurrentPosition(
+    async (pos) => {
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+      const coordsStr = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? 'E' : 'W'}`;
+      await reverseGeocode(lat, lon, coordsStr);
+      setDetectingLocation(false);
+    },
+    (err) => {
+      setDetectingLocation(false);
+      if (err.code === err.PERMISSION_DENIED) {
+        showToast('Izin lokasi ditolak. Aktifkan izin lokasi di pengaturan browser.');
+      } else if (err.code === err.POSITION_UNAVAILABLE) {
+        showToast('Sinyal lokasi tidak tersedia di perangkat ini.');
+      } else if (err.code === err.TIMEOUT) {
+        showToast('Waktu deteksi lokasi habis. Coba klik "Deteksi GPS" lagi.');
+      } else {
+        showToast('Gagal mendeteksi lokasi.');
+      }
+    },
+    {
+      enableHighAccuracy: true,
+      timeout: 12000,
+      maximumAge: 60000,
+    }
+  );
+}, []);
 
   const syncDeletedDrivePhotos = useCallback(async (currentPhotos: Photo[], showFeedback = false) => {
     const driveItems = currentPhotos
