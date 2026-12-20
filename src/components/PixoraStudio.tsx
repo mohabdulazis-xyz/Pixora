@@ -5,10 +5,11 @@ import { supabase, Photo, Profile } from '@/lib/supabase';
 import {
   Plus, ShieldCheck, LogOut, Sun, Moon,
   Calendar, Search, ArrowDownUp, LayoutGrid, Columns3,
-  CalendarRange, Heart, Bookmark, MapPin, Pencil, Trash2, X,
-  RotateCcw, CheckSquare, Square, Download, CameraOff, Settings,
+  CalendarRange, Heart, Bookmark, MapPin, Pencil, Trash2, X, ChevronLeft,
+  ChevronRight, RotateCcw,
+  CheckSquare, Square, Download, CameraOff, Settings,
   ChevronDown, FolderPlus, Loader2, Folder, ThumbsUp,
-  MessageCircle, Forward, Copy, ExternalLink, MoreHorizontal
+  MessageCircle, Forward, Send, Copy, ExternalLink, MoreHorizontal
 } from 'lucide-react';
 import {
   ThemePaletteKey,
@@ -69,6 +70,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const searchInputRef = useRef<HTMLInputElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const touchStartX = useRef<number | null>(null);
+  const lastTapRef = useRef<number>(0);
   const lastSyncRef = useRef<number>(0);
   const photosRef = useRef<Photo[]>([]);
 
@@ -131,7 +133,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
   const dragStartRef = useRef({ x: 0, y: 0 });
 
-  const [showCarouselInfo, setShowCarouselInfo] = useState(false);
+  const [, setShowCarouselInfo] = useState(false);
   const [activeCommentPhotoId, setActiveCommentPhotoId] = useState<string | null>(null);
   const [activeEmotePickerId, setActiveEmotePickerId] = useState<string | null>(null);
   const [activeShareMenuId, setActiveShareMenuId] = useState<string | null>(null);
@@ -141,7 +143,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const [userReactions, setUserReactions] = useState<Record<string, UserPhotoReaction>>({});
   const [photoComments, setPhotoComments] = useState<Record<string, PhotoCommentItem[]>>({});
   const [commentInput, setCommentInput] = useState('');
-  const [inlineSaved, setInlineSaved] = useState(false);
+  const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
+  const [editingCommentText, setEditingCommentText] = useState('');
+  const [, setInlineSaved] = useState(false);
 
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const longPressTriggeredRef = useRef(false);
@@ -200,15 +204,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     try {
       localStorage.setItem('pixora_photo_emotes_v3', JSON.stringify(nextCounts));
       localStorage.setItem('pixora_user_reactions_v3', JSON.stringify(nextUserReactions));
-    } catch {
-      // Abaikan jika storage penuh
-    }
-  };
-
-  const persistComments = (next: Record<string, PhotoCommentItem[]>) => {
-    setPhotoComments(next);
-    try {
-      localStorage.setItem('pixora_photo_comments_v1', JSON.stringify(next));
     } catch {
       // Abaikan jika storage penuh
     }
@@ -323,8 +318,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   const handleAddComment = (photo: Photo, e: React.FormEvent) => {
     e.preventDefault();
+    e.stopPropagation();
+
     const clean = commentInput.trim();
-    if (!clean) return;
+    if (!clean || !photo?.id) return;
 
     const newItem: PhotoCommentItem = {
       id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -333,12 +330,79 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       createdAt: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
     };
 
-    const existing = photoComments[photo.id] || [];
-    persistComments({
-      ...photoComments,
-      [photo.id]: [...existing, newItem],
+    setPhotoComments((prev) => {
+      const existing = prev[photo.id] || [];
+      const next = {
+        ...prev,
+        [photo.id]: [...existing, newItem],
+      };
+      try {
+        localStorage.setItem('pixora_photo_comments_v1', JSON.stringify(next));
+      } catch {
+        // Abaikan jika storage penuh
+      }
+      return next;
     });
+
+    setActiveCommentPhotoId(photo.id);
     setCommentInput('');
+  };
+
+  const handleStartEditComment = (comment: PhotoCommentItem) => {
+    setEditingCommentId(comment.id);
+    setEditingCommentText(comment.text);
+  };
+
+  const handleSaveEditComment = (photo: Photo, commentId: string, e: React.FormEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const clean = editingCommentText.trim();
+    if (!clean || !photo?.id) return;
+
+    setPhotoComments((prev) => {
+      const existing = prev[photo.id] || [];
+      const next = {
+        ...prev,
+        [photo.id]: existing.map((c) =>
+          c.id === commentId ? { ...c, text: clean } : c
+        ),
+      };
+      try {
+        localStorage.setItem('pixora_photo_comments_v1', JSON.stringify(next));
+      } catch {
+        // Abaikan jika storage penuh
+      }
+      return next;
+    });
+
+    setEditingCommentId(null);
+    setEditingCommentText('');
+    showToast('Komentar berhasil diperbarui');
+  };
+
+  const handleDeleteComment = (photo: Photo, commentId: string) => {
+    if (!confirm('Hapus komentar ini?')) return;
+
+    setPhotoComments((prev) => {
+      const existing = prev[photo.id] || [];
+      const next = {
+        ...prev,
+        [photo.id]: existing.filter((c) => c.id !== commentId),
+      };
+      try {
+        localStorage.setItem('pixora_photo_comments_v1', JSON.stringify(next));
+      } catch {
+        // Abaikan jika storage penuh
+      }
+      return next;
+    });
+
+    if (editingCommentId === commentId) {
+      setEditingCommentId(null);
+      setEditingCommentText('');
+    }
+    showToast('Komentar dihapus');
   };
 
   const handleShareToSocial = async (
@@ -418,7 +482,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     const commentsList = photoComments[photo.id] || [];
     const hasComments = commentsList.length > 0;
     const isCommentOpen = activeCommentPhotoId === photo.id;
-    const isCommentHighlighted = isCommentOpen || hasComments;
     const isEmoteOpen = activeEmotePickerId === photo.id;
     const isShareOpen = activeShareMenuId === photo.id;
     const selectedEmoteObj = EMOTE_OPTIONS.find((em) => em.key === userReact?.emoteKey);
@@ -427,7 +490,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     return (
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative z-30 flex flex-col items-center gap-2.5 shrink-0"
+        className="relative z-30 flex flex-col items-center gap-2 sm:gap-2.5 shrink-0"
       >
         {/* LIKE & EMOTE */}
         <div
@@ -445,7 +508,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           }}
         >
           {isEmoteOpen && (
-            <div className="absolute right-full mr-2.5 bottom-0 z-50 flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-zinc-900/95 backdrop-blur-2xl border border-white/15 shadow-2xl animate-modal">
+            <div className="fixed md:absolute left-3 right-3 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:left-auto md:right-full md:bottom-0 md:mr-2.5 z-50 flex items-center justify-around md:justify-start gap-1 px-2.5 py-2 rounded-2xl bg-zinc-900/85 md:bg-zinc-900/45 backdrop-blur-2xl border border-white/20 shadow-[0_12px_32px_rgba(0,0,0,0.45)] animate-modal">
               {EMOTE_OPTIONS.map((emo) => {
                 const count = emoteMap[emo.key] || 0;
                 const isCurrentChoice = userReact?.emoteKey === emo.key;
@@ -455,7 +518,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     type="button"
                     onClick={() => handleSelectEmote(photo, emo)}
                     title={emo.label}
-                    className={`group/emo relative flex flex-col items-center px-2 py-1 rounded-xl hover:bg-white/15 active:scale-125 transition cursor-pointer ${
+                    className={`group/emo relative flex flex-col items-center px-2 py-1.5 rounded-xl hover:bg-white/15 active:scale-125 transition cursor-pointer touch-manipulation ${
                       isCurrentChoice ? 'bg-white/15' : ''
                     }`}
                   >
@@ -486,22 +549,22 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               setShowMoreActionsMenu(false);
               setActiveEmotePickerId((prev) => (prev === photo.id ? null : photo.id));
             }}
-            title="Like (1 like per pengguna, tahan untuk emote, klik 2x untuk batal)"
-            className="w-8 h-8 flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
+            title="Like (tahan untuk emote, klik 2x untuk batal)"
+            className="w-10 h-10 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-black/35 backdrop-blur-md border border-white/10 hover:scale-105 active:scale-95 transition cursor-pointer touch-manipulation"
           >
             {selectedEmoteObj && isLikedByUser && selectedEmoteObj.key !== 'like' ? (
               <span className="text-base leading-none drop-shadow">{selectedEmoteObj.emoji}</span>
             ) : (
               <ThumbsUp
                 strokeWidth={2.2}
-                className={`w-5 h-5 drop-shadow transition-colors ${
+                className={`w-4 h-4 sm:w-5 sm:h-5 drop-shadow transition-colors ${
                   isLikedByUser ? `fill-current ${palette.text}` : 'text-white'
                 }`}
               />
             )}
           </button>
           <span
-            className={`text-[11px] font-mono font-bold leading-none -mt-0.5 drop-shadow transition-colors ${
+            className={`text-[10px] sm:text-[11px] font-mono font-bold leading-none mt-1 drop-shadow transition-colors ${
               isLikedByUser ? palette.text : 'text-white'
             }`}
           >
@@ -521,18 +584,18 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               setActiveCommentPhotoId((prev) => (prev === photo.id ? null : photo.id));
             }}
             title={hasComments ? `${commentsList.length} Komentar` : 'Komentar'}
-            className="w-8 h-8 flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
+            className="w-10 h-10 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-black/35 backdrop-blur-md border border-white/10 hover:scale-105 active:scale-95 transition cursor-pointer touch-manipulation"
           >
             <MessageCircle
               strokeWidth={2.2}
-              className={`w-5 h-5 drop-shadow transition-colors ${
-                isCommentHighlighted ? palette.text : 'text-white'
-              } ${hasComments ? 'fill-current/20' : ''}`}
+              className={`w-4 h-4 sm:w-5 sm:h-5 drop-shadow transition-colors ${
+                isCommentOpen ? 'text-sky-400 fill-sky-400/20' : 'text-white'
+              }`}
             />
           </button>
           <span
-            className={`text-[11px] font-mono font-bold leading-none mt-0.5 drop-shadow transition-colors ${
-              isCommentHighlighted ? palette.text : 'text-white'
+            className={`text-[10px] sm:text-[11px] font-mono font-bold leading-none mt-1 drop-shadow transition-colors ${
+              isCommentOpen ? 'text-sky-400' : 'text-white'
             }`}
           >
             {formatCountBadge(commentsList.length)}
@@ -542,7 +605,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         {/* SHARE */}
         <div className="relative flex flex-col items-center">
           {isShareOpen && (
-            <div className="absolute right-full mr-2.5 bottom-0 z-50 w-52 rounded-2xl bg-zinc-900/95 backdrop-blur-2xl border border-white/15 p-2 shadow-2xl space-y-1 animate-modal">
+            <div className="fixed md:absolute left-4 right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:left-auto md:right-full md:bottom-0 md:mr-2.5 z-50 md:w-52 rounded-2xl bg-zinc-900/90 md:bg-zinc-900/50 backdrop-blur-2xl border border-white/20 p-2 shadow-[0_12px_32px_rgba(0,0,0,0.45)] space-y-1 animate-modal">
               <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-zinc-400">
                 Bagikan ke
               </div>
@@ -550,7 +613,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <button
                 type="button"
                 onClick={() => handleShareToSocial('facebook', photo)}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
+                className="w-full flex items-center justify-between px-2.5 py-2.5 md:py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
               >
                 <span className="flex items-center gap-2.5">
                   <svg viewBox="0 0 24 24" className="w-4 h-4 fill-[#1877F2] shrink-0" aria-hidden="true">
@@ -564,7 +627,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <button
                 type="button"
                 onClick={() => handleShareToSocial('instagram', photo)}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
+                className="w-full flex items-center justify-between px-2.5 py-2.5 md:py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
               >
                 <span className="flex items-center gap-2.5">
                   <svg viewBox="0 0 24 24" className="w-4 h-4 fill-[#E4405F] shrink-0" aria-hidden="true">
@@ -578,7 +641,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <button
                 type="button"
                 onClick={() => handleShareToSocial('threads', photo)}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
+                className="w-full flex items-center justify-between px-2.5 py-2.5 md:py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
               >
                 <span className="flex items-center gap-2.5">
                   <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white shrink-0" aria-hidden="true">
@@ -592,7 +655,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <button
                 type="button"
                 onClick={() => handleShareToSocial('whatsapp', photo)}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
+                className="w-full flex items-center justify-between px-2.5 py-2.5 md:py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
               >
                 <span className="flex items-center gap-2.5">
                   <svg viewBox="0 0 24 24" className="w-4 h-4 fill-[#25D366] shrink-0" aria-hidden="true">
@@ -603,11 +666,11 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 <ExternalLink className={`w-3.5 h-3.5 ${palette.text}`} />
               </button>
 
-              <div className="pt-1 mt-1 border-t border-white/10 flex items-center gap-1">
+              <div className="pt-1 mt-1 border-t border-white/10 flex items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => handleShareToSocial('copy', photo)}
-                  className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-semibold bg-white/5 hover:bg-white/15 text-zinc-200 transition cursor-pointer"
+                  className="flex-1 flex items-center justify-center gap-1 py-2 md:py-1.5 rounded-xl text-[11px] font-semibold bg-white/5 hover:bg-white/15 text-zinc-200 transition cursor-pointer"
                 >
                   <Copy className={`w-3 h-3 ${palette.text}`} />
                   <span>Salin</span>
@@ -616,7 +679,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   <button
                     type="button"
                     onClick={() => handleShareToSocial('native', photo)}
-                    className="flex-1 py-1.5 rounded-xl text-[11px] font-semibold bg-white/5 hover:bg-white/15 text-zinc-200 transition cursor-pointer"
+                    className="flex-1 py-2 md:py-1.5 rounded-xl text-[11px] font-semibold bg-white/5 hover:bg-white/15 text-zinc-200 transition cursor-pointer"
                   >
                     Lainnya
                   </button>
@@ -633,11 +696,11 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               setActiveShareMenuId((prev) => (prev === photo.id ? null : photo.id));
             }}
             title="Bagikan Foto"
-            className="w-8 h-8 flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
+            className="w-10 h-10 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-black/35 backdrop-blur-md border border-white/10 hover:scale-105 active:scale-95 transition cursor-pointer touch-manipulation"
           >
             <Forward
               strokeWidth={2.2}
-              className={`w-5 h-5 drop-shadow transition-colors ${
+              className={`w-4 h-4 sm:w-5 sm:h-5 drop-shadow transition-colors ${
                 isShareOpen ? palette.text : 'text-white'
               }`}
             />
@@ -648,7 +711,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         {!compact && (
           <div className="relative flex flex-col items-center">
             {showMoreActionsMenu && (
-              <div className="absolute right-full mr-2.5 bottom-0 z-50 w-44 rounded-2xl bg-zinc-900/95 backdrop-blur-2xl border border-white/15 p-1.5 shadow-2xl space-y-1 animate-modal">
+              <div className="fixed md:absolute left-4 right-4 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] md:left-auto md:right-full md:bottom-0 md:mr-2.5 z-50 md:w-44 rounded-2xl bg-zinc-900/90 md:bg-zinc-900/50 backdrop-blur-2xl border border-white/20 p-1.5 shadow-[0_12px_32px_rgba(0,0,0,0.45)] space-y-1 animate-modal">
                 <button
                   type="button"
                   disabled={downloadingId === photo.id}
@@ -656,7 +719,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     setShowMoreActionsMenu(false);
                     handleDownloadPhoto(photo);
                   }}
-                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer disabled:opacity-50"
+                  className="w-full flex items-center gap-2.5 px-3 py-2.5 md:py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer disabled:opacity-50"
                 >
                   {downloadingId === photo.id ? (
                     <Loader2 className={`w-4 h-4 animate-spin ${palette.text}`} />
@@ -679,7 +742,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         setActiveCommentPhotoId(null);
                         openModal(photo);
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 md:py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
                     >
                       <Pencil className={`w-4 h-4 ${palette.text}`} />
                       <span>Edit</span>
@@ -691,7 +754,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         setShowMoreActionsMenu(false);
                         deletePhoto(photo);
                       }}
-                      className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-3 py-2.5 md:py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
                     >
                       <Trash2 className={`w-4 h-4 ${palette.text}`} />
                       <span>Hapus</span>
@@ -709,11 +772,11 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 setShowMoreActionsMenu((prev) => !prev);
               }}
               title="Opsi Lainnya"
-              className="w-8 h-8 flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
+              className="w-10 h-10 sm:w-9 sm:h-9 flex items-center justify-center rounded-full bg-black/35 backdrop-blur-md border border-white/10 hover:scale-105 active:scale-95 transition cursor-pointer touch-manipulation"
             >
               <MoreHorizontal
                 strokeWidth={2.2}
-                className={`w-5 h-5 drop-shadow transition-colors ${
+                className={`w-4 h-4 sm:w-5 sm:h-5 drop-shadow transition-colors ${
                   showMoreActionsMenu ? palette.text : 'text-white'
                 }`}
               />
@@ -722,6 +785,41 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         )}
       </div>
     );
+  };
+
+  const handleCarouselWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const step = 0.25;
+    setCarouselZoom((prev) => {
+      const next = e.deltaY < 0 ? prev + step : prev - step;
+      const clamped = Math.min(4, Math.max(1, Number(next.toFixed(2))));
+      if (clamped === 1) setCarouselPan({ x: 0, y: 0 });
+      return clamped;
+    });
+  };
+
+  const handlePhotoMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (carouselZoom <= 1 || e.button !== 0) return;
+    e.preventDefault();
+    setIsDraggingPhoto(true);
+    dragStartRef.current = {
+      x: e.clientX - carouselPan.x,
+      y: e.clientY - carouselPan.y,
+    };
+  };
+
+  const handlePhotoMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isDraggingPhoto || carouselZoom <= 1) return;
+    setCarouselPan({
+      x: e.clientX - dragStartRef.current.x,
+      y: e.clientY - dragStartRef.current.y,
+    });
+  };
+
+  const handlePhotoMouseUp = () => {
+    setIsDraggingPhoto(false);
   };
 
   const toggleAlbumCollapse = (albumName: string) => {
@@ -745,6 +843,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         driveUrl: photo.drive_url || '',
         fallbackUrl: photo.url || '',
         name: fileName,
+        download: '1',
       });
 
       const res = await fetch(`/api/drive-download?${params.toString()}`);
@@ -768,11 +867,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   };
 
   useEffect(() => {
-    if (isAnyPopupOpen) {
-      document.body.style.overflow = 'hidden';
-    } else {
-      document.body.style.overflow = '';
-    }
+    document.body.style.overflow = isAnyPopupOpen ? 'hidden' : '';
     return () => {
       document.body.style.overflow = '';
     };
@@ -1029,98 +1124,97 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   };
 
   const detectUploadLocation = useCallback(async () => {
-  if (typeof window === 'undefined' || !('geolocation' in navigator)) {
-    showToast('Browser ini tidak mendukung deteksi lokasi (GPS).');
-    return;
-  }
+    if (typeof window === 'undefined' || !('geolocation' in navigator)) {
+      showToast('Browser ini tidak mendukung deteksi lokasi (GPS).');
+      return;
+    }
 
-  setDetectingLocation(true);
+    setDetectingLocation(true);
 
-  const reverseGeocode = async (lat: number, lon: number, coordsStr: string) => {
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 7000);
-      const res = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=id`,
-        {
-          signal: controller.signal,
-          headers: { Accept: 'application/json' },
-        }
-      );
-      clearTimeout(timer);
-
-      if (!res.ok) throw new Error('Geocoding gagal');
-      const data = await res.json();
-      const addr = data?.address || {};
-      const area =
-        addr.suburb ||
-        addr.village ||
-        addr.city_district ||
-        addr.city ||
-        addr.town ||
-        addr.municipality ||
-        addr.county ||
-        '';
-      const city = addr.city || addr.town || addr.county || addr.state || '';
-      const locName =
-        [area, city && city !== area ? city : ''].filter(Boolean).join(', ') ||
-        addr.state ||
-        addr.country ||
-        coordsStr;
-
-      setForm((prev) => ({ ...prev, location: locName, coords: coordsStr }));
-      showToast(`Lokasi terdeteksi: ${locName}`);
-    } catch {
-      // Fallback kedua: BigDataCloud (gratis, tanpa API key & ramah CORS browser)
+    const reverseGeocode = async (lat: number, lon: number, coordsStr: string) => {
       try {
-        const res2 = await fetch(
-          `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=id`
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7000);
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}&accept-language=id`,
+          {
+            signal: controller.signal,
+            headers: { Accept: 'application/json' },
+          }
         );
-        if (res2.ok) {
-          const d = await res2.json();
-          const locName =
-            [d.locality || d.city, d.principalSubdivision || d.countryName]
-              .filter(Boolean)
-              .join(', ') || coordsStr;
-          setForm((prev) => ({ ...prev, location: locName, coords: coordsStr }));
-          showToast(`Lokasi terdeteksi: ${locName}`);
-          return;
-        }
-      } catch {
-        // Lanjut ke koordinat mentah
-      }
-      setForm((prev) => ({ ...prev, location: prev.location || coordsStr, coords: coordsStr }));
-      showToast('Alamat tidak ditemukan, koordinat GPS digunakan.');
-    }
-  };
+        clearTimeout(timer);
 
-  navigator.geolocation.getCurrentPosition(
-    async (pos) => {
-      const lat = pos.coords.latitude;
-      const lon = pos.coords.longitude;
-      const coordsStr = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? 'E' : 'W'}`;
-      await reverseGeocode(lat, lon, coordsStr);
-      setDetectingLocation(false);
-    },
-    (err) => {
-      setDetectingLocation(false);
-      if (err.code === err.PERMISSION_DENIED) {
-        showToast('Izin lokasi ditolak. Aktifkan izin lokasi di pengaturan browser.');
-      } else if (err.code === err.POSITION_UNAVAILABLE) {
-        showToast('Sinyal lokasi tidak tersedia di perangkat ini.');
-      } else if (err.code === err.TIMEOUT) {
-        showToast('Waktu deteksi lokasi habis. Coba klik "Deteksi GPS" lagi.');
-      } else {
-        showToast('Gagal mendeteksi lokasi.');
+        if (!res.ok) throw new Error('Geocoding gagal');
+        const data = await res.json();
+        const addr = data?.address || {};
+        const area =
+          addr.suburb ||
+          addr.village ||
+          addr.city_district ||
+          addr.city ||
+          addr.town ||
+          addr.municipality ||
+          addr.county ||
+          '';
+        const city = addr.city || addr.town || addr.county || addr.state || '';
+        const locName =
+          [area, city && city !== area ? city : ''].filter(Boolean).join(', ') ||
+          addr.state ||
+          addr.country ||
+          coordsStr;
+
+        setForm((prev) => ({ ...prev, location: locName, coords: coordsStr }));
+        showToast(`Lokasi terdeteksi: ${locName}`);
+      } catch {
+        try {
+          const res2 = await fetch(
+            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=id`
+          );
+          if (res2.ok) {
+            const d = await res2.json();
+            const locName =
+              [d.locality || d.city, d.principalSubdivision || d.countryName]
+                .filter(Boolean)
+                .join(', ') || coordsStr;
+            setForm((prev) => ({ ...prev, location: locName, coords: coordsStr }));
+            showToast(`Lokasi terdeteksi: ${locName}`);
+            return;
+          }
+        } catch {
+          // Lanjut ke koordinat mentah
+        }
+        setForm((prev) => ({ ...prev, location: prev.location || coordsStr, coords: coordsStr }));
+        showToast('Alamat tidak ditemukan, koordinat GPS digunakan.');
       }
-    },
-    {
-      enableHighAccuracy: true,
-      timeout: 12000,
-      maximumAge: 60000,
-    }
-  );
-}, []);
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        const coordsStr = `${Math.abs(lat).toFixed(4)}° ${lat >= 0 ? 'N' : 'S'}, ${Math.abs(lon).toFixed(4)}° ${lon >= 0 ? 'E' : 'W'}`;
+        await reverseGeocode(lat, lon, coordsStr);
+        setDetectingLocation(false);
+      },
+      (err) => {
+        setDetectingLocation(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          showToast('Izin lokasi ditolak. Aktifkan izin lokasi di pengaturan browser.');
+        } else if (err.code === err.POSITION_UNAVAILABLE) {
+          showToast('Sinyal lokasi tidak tersedia di perangkat ini.');
+        } else if (err.code === err.TIMEOUT) {
+          showToast('Waktu deteksi lokasi habis. Coba klik "Deteksi GPS" lagi.');
+        } else {
+          showToast('Gagal mendeteksi lokasi.');
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 12000,
+        maximumAge: 60000,
+      }
+    );
+  }, []);
 
   const syncDeletedDrivePhotos = useCallback(async (currentPhotos: Photo[], showFeedback = false) => {
     const driveItems = currentPhotos
@@ -1186,7 +1280,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setSyncingDrive(false);
   }, []);
 
-  // Tambahkan di bagian helper PixoraStudio.tsx (dekat syncDeletedDrivePhotos)
   const importPhotosFromDrive = useCallback(async (albumName?: string) => {
     setSyncingDrive(true);
     try {
@@ -1207,7 +1300,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           album: albumName && albumName !== 'Semua' && albumName !== 'Favorit' ? albumName : undefined,
         }),
       });
-
       const data = await res.json();
       if (!res.ok) {
         showToast(data?.error || 'Gagal mengimpor foto dari Google Drive.');
@@ -1374,17 +1466,21 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   }, [fetchPhotos, fetchSharedAlbums]);
 
   useEffect(() => {
-    const handleVisibility = () => {
-      if (document.visibilityState === 'visible') {
+    const runIfVisible = () => {
+      if (document.visibilityState === 'visible' && !isAnyPopupOpen && photosRef.current.length > 0) {
         const elapsed = Date.now() - lastSyncRef.current;
-        if (elapsed > 30000 && photosRef.current.length > 0) {
+        if (elapsed > 30000) {
           syncDeletedDrivePhotos(photosRef.current, false);
         }
       }
     };
-    document.addEventListener('visibilitychange', handleVisibility);
-    return () => document.removeEventListener('visibilitychange', handleVisibility);
-  }, [syncDeletedDrivePhotos]);
+    document.addEventListener('visibilitychange', runIfVisible);
+    const timer = setInterval(runIfVisible, 45000);
+    return () => {
+      document.removeEventListener('visibilitychange', runIfVisible);
+      clearInterval(timer);
+    };
+  }, [syncDeletedDrivePhotos, isAnyPopupOpen]);
 
   const uniqueLocations = useMemo(() => {
     return [...new Set(photos.map((p) => p.location).filter(Boolean))].sort();
@@ -1398,7 +1494,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   }, [photos]);
 
   const sevenDaysAgoStr = useMemo(() => {
-    const d = new Date(now);
+    const d = new Date();
     d.setDate(d.getDate() - 6);
     return `${d.getFullYear()}-${padZero(d.getMonth() + 1)}-${padZero(d.getDate())}`;
   }, []);
@@ -1429,16 +1525,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   }, [photos, driveFileNames, quickFilter, todayStr, sevenDaysAgoStr, selectedDate, selectedMonth, rangeStart, rangeEnd, selectedAlbum, selectedLocation, searchQuery, sortOrder]);
 
   useEffect(() => {
-    if (carouselIndex === null || filteredPhotos.length <= 1) return;
-    const timer = setInterval(() => {
-      setCarouselIndex((prev) => (prev === null ? null : (prev + 1) % filteredPhotos.length));
-      setCarouselZoom(1);
-      setCarouselPan({ x: 0, y: 0 });
-    }, 3500);
-    return () => clearInterval(timer);
-  }, [carouselIndex, filteredPhotos.length]);
-
-  useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (carouselIndex === null) return;
       const tag = (document.activeElement?.tagName || '').toLowerCase();
@@ -1456,6 +1542,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       } else if (!isTyping && filteredPhotos.length > 1) {
         if (e.key === 'ArrowLeft') {
           setCarouselIndex((prev) => (prev === null ? null : (prev - 1 + filteredPhotos.length) % filteredPhotos.length));
+          setActiveCommentPhotoId(null);
           setCarouselZoom(1);
           setCarouselPan({ x: 0, y: 0 });
           setActiveEmotePickerId(null);
@@ -1463,6 +1550,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           setShowMoreActionsMenu(false);
         } else if (e.key === 'ArrowRight') {
           setCarouselIndex((prev) => (prev === null ? null : (prev + 1) % filteredPhotos.length));
+          setActiveCommentPhotoId(null);
           setCarouselZoom(1);
           setCarouselPan({ x: 0, y: 0 });
           setActiveEmotePickerId(null);
@@ -1474,6 +1562,39 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [carouselIndex, filteredPhotos.length]);
+
+  const handleCarouselTouchStart = (e: React.TouchEvent) => {
+    if (carouselZoom > 1) return;
+    touchStartX.current = e.touches[0].clientX;
+  };
+
+  const handleCarouselTouchEnd = (e: React.TouchEvent) => {
+    if (carouselZoom > 1 || touchStartX.current === null || carouselIndex === null || filteredPhotos.length <= 1) return;
+    const diff = touchStartX.current - e.changedTouches[0].clientX;
+    if (Math.abs(diff) > 45) {
+      if (diff > 0) {
+        setCarouselIndex((carouselIndex + 1) % filteredPhotos.length);
+      } else {
+        setCarouselIndex((carouselIndex - 1 + filteredPhotos.length) % filteredPhotos.length);
+      }
+      setActiveCommentPhotoId(null);
+      setCarouselZoom(1);
+      setCarouselPan({ x: 0, y: 0 });
+      setActiveEmotePickerId(null);
+      setActiveShareMenuId(null);
+      setShowMoreActionsMenu(false);
+    }
+    touchStartX.current = null;
+  };
+
+  const handlePhotoDoubleTapReset = () => {
+    const nowTs = Date.now();
+    if (nowTs - lastTapRef.current < 320 && carouselZoom > 1) {
+      setCarouselZoom(1);
+      setCarouselPan({ x: 0, y: 0 });
+    }
+    lastTapRef.current = nowTs;
+  };
 
   const resetAllFilters = () => {
     setQuickFilter('all');
@@ -1544,7 +1665,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         description: '',
         url: ''
       });
-      detectUploadLocation();
     }
     setShowModal(true);
   };
@@ -1637,9 +1757,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       if (editingPhoto.drive_url) {
         setUploadProgress('Mengubah nama file di Google Drive...');
         const renamedDrive = await renameFileInGoogleDrive(editingPhoto.drive_url, cleanFileBase);
-        if (renamedDrive) {
-          finalDriveName = renamedDrive;
-        }
+        if (renamedDrive) finalDriveName = renamedDrive;
       }
 
       const manualTitleVal = form.title.trim();
@@ -1668,106 +1786,114 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       return;
     }
 
-    let driveConfig: { accessToken: string; folderId: string | null } | null = null;
-    let driveWarning = '';
-    if (filesToUpload.length > 0) {
-      setUploadProgress(`Menghubungkan folder album "${albumVal}" di Google Drive...`);
-      const tokenData = await fetchDriveTokenSafe();
-      if (tokenData.configured && tokenData.accessToken) {
-        const albumFolderId = await getOrCreateDriveAlbumFolder(
-          albumVal,
-          tokenData.accessToken,
-          tokenData.folderId
-        );
-        driveConfig = { accessToken: tokenData.accessToken, folderId: albumFolderId };
-      } else {
-        driveWarning = tokenData.reason || 'Token Google Drive belum aktif';
-      }
-    }
-
-    if (filesToUpload.length > 0) {
-      const recordsToInsert = [];
-      let driveSuccessCount = 0;
-
-      for (let i = 0; i < filesToUpload.length; i++) {
-        const file = filesToUpload[i];
-        const detectedPhotoDate = fileDates[i] || extractFileDateStr(file, form.date || todayStr);
-        let driveLink: string | null = null;
-        let driveFileName = file.name;
-
-        if (driveConfig) {
-          setUploadProgress(`[${i + 1}/${filesToUpload.length}] Mengunggah asli ke folder "${albumVal}" Google Drive...`);
-          const driveRes = await uploadOriginalToGoogleDrive(file, driveConfig.accessToken, driveConfig.folderId);
-          if (driveRes) {
-            driveLink = driveRes.url;
-            driveFileName = driveRes.name;
-            driveSuccessCount++;
-          } else if (!driveWarning) {
-            driveWarning = 'Gagal mengunggah file asli ke Google Drive';
-          }
-        }
-
-        setUploadProgress(`[${i + 1}/${filesToUpload.length}] Kompres WebP HD & unggah ke Supabase...`);
-        const { blob, ext, mime } = await compressImageForSupabase(file);
-        const filePath = `${profile.id}/${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
-
-        const { error: uploadErr } = await supabase.storage
-          .from('gallery-photos')
-          .upload(filePath, blob, { contentType: mime });
-
-        if (uploadErr) {
-          showToast(`Gagal mengunggah ${file.name}: ${uploadErr.message}`);
-          continue;
-        }
-        const { data: pub } = supabase.storage.from('gallery-photos').getPublicUrl(filePath);
-        const perPhotoTitle = (fileTitles[i] || '').trim();
-        const generalTitle = form.title.trim();
-
-        const finalTitle =
-          perPhotoTitle ||
-          (generalTitle
-            ? filesToUpload.length > 1
-              ? `${generalTitle} (${i + 1})`
-              : generalTitle
-            : '');
-
-        recordsToInsert.push({
-          uploaded_by: profile.id,
-          date: detectedPhotoDate,
-          title: finalTitle,
-          location: locationVal,
-          coords: coordsVal,
-          category: albumVal,
-          tone: form.tone,
-          camera: driveFileName,
-          exif: '',
-          description: form.description.trim(),
-          url: pub.publicUrl,
-          drive_url: driveLink
-        });
-      }
-
-      if (recordsToInsert.length > 0) {
-        const { error } = await supabase.from('photos').insert(recordsToInsert);
-        if (error) showToast('Gagal menyimpan ke database: ' + error.message);
-        else {
-          const driveNote =
-            driveSuccessCount > 0
-              ? ` (${driveSuccessCount} asli masuk ke folder "${albumVal}" Google Drive)`
-              : driveWarning
-              ? ` (Google Drive: ${driveWarning})`
-              : '';
-          showToast(`${recordsToInsert.length} foto masuk ke tanggalnya di folder "${albumVal}"${driveNote}!`);
-          setShowModal(false);
-          fetchPhotos(false);
-        }
-      }
-      setUploadProgress('');
+    if (filesToUpload.length === 0) {
+      showToast('Pilih minimal 1 file foto terlebih dahulu.');
       setUploading(false);
       return;
     }
 
-    showToast('Pilih minimal 1 file foto terlebih dahulu.');
+    let driveConfig: { accessToken: string; folderId: string | null } | null = null;
+    let driveWarning = '';
+    setUploadProgress(`Menghubungkan folder album "${albumVal}" di Google Drive...`);
+    const tokenData = await fetchDriveTokenSafe();
+    if (tokenData.configured && tokenData.accessToken) {
+      const albumFolderId = await getOrCreateDriveAlbumFolder(
+        albumVal,
+        tokenData.accessToken,
+        tokenData.folderId
+      );
+      driveConfig = { accessToken: tokenData.accessToken, folderId: albumFolderId };
+    } else {
+      driveWarning = tokenData.reason || 'Token Google Drive belum aktif';
+    }
+
+    const recordsToInsert = [];
+    let driveSuccessCount = 0;
+
+    for (let i = 0; i < filesToUpload.length; i++) {
+      const file = filesToUpload[i];
+      const detectedPhotoDate = fileDates[i] || extractFileDateStr(file, form.date || todayStr);
+      const perPhotoTitle = (fileTitles[i] || '').trim();
+      const generalTitle = form.title.trim();
+      const finalTitle =
+        perPhotoTitle ||
+        (generalTitle
+          ? filesToUpload.length > 1
+            ? `${generalTitle} (${i + 1})`
+            : generalTitle
+          : '');
+
+      setUploadProgress(`[${i + 1}/${filesToUpload.length}] Mengunggah ke Drive & mengompres foto...`);
+
+      const drivePromise = driveConfig
+        ? uploadOriginalToGoogleDrive(file, driveConfig.accessToken, driveConfig.folderId)
+        : Promise.resolve(null);
+      const compressedPromise = compressImageForSupabase(file);
+
+      const [driveSettled, compressedSettled] = await Promise.allSettled([drivePromise, compressedPromise]);
+
+      const driveRes = driveSettled.status === 'fulfilled' ? driveSettled.value : null;
+      const driveLink = driveRes?.url || null;
+      const driveFileName = driveRes?.name || file.name;
+      if (driveRes) driveSuccessCount++;
+      else if (driveConfig && !driveWarning) driveWarning = 'Gagal mengunggah file asli ke Google Drive';
+
+      let photoUrl = '';
+      if (compressedSettled.status === 'fulfilled') {
+        const { blob, ext, mime } = compressedSettled.value;
+        const filePath = `${profile.id}/${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}.${ext}`;
+        const { error: uploadErr } = await supabase.storage
+          .from('gallery-photos')
+          .upload(filePath, blob, { contentType: mime });
+
+        if (!uploadErr) {
+          const { data: pub } = supabase.storage.from('gallery-photos').getPublicUrl(filePath);
+          photoUrl = pub.publicUrl;
+        }
+      }
+
+      if (!photoUrl && driveLink) {
+        photoUrl = `/api/drive-download?driveUrl=${encodeURIComponent(driveLink)}&name=${encodeURIComponent(driveFileName)}`;
+      }
+
+      if (!photoUrl) {
+        showToast(`Gagal mengunggah ${file.name}.`);
+        continue;
+      }
+
+      recordsToInsert.push({
+        uploaded_by: profile.id,
+        date: detectedPhotoDate,
+        title: finalTitle,
+        location: locationVal,
+        coords: coordsVal,
+        category: albumVal,
+        tone: form.tone,
+        camera: driveFileName,
+        exif: '',
+        description: form.description.trim(),
+        url: photoUrl,
+        drive_url: driveLink
+      });
+    }
+
+    if (recordsToInsert.length > 0) {
+      const { error } = await supabase.from('photos').insert(recordsToInsert);
+      if (error) showToast('Gagal menyimpan ke database: ' + error.message);
+      else {
+        const driveNote =
+          driveSuccessCount > 0
+            ? ` (${driveSuccessCount} asli masuk ke folder "${albumVal}" Google Drive)`
+            : driveWarning
+            ? ` (Google Drive: ${driveWarning})`
+            : '';
+        showToast(`${recordsToInsert.length} foto masuk ke tanggalnya di folder "${albumVal}"${driveNote}!`);
+        setShowModal(false);
+        fetchPhotos(false);
+      }
+    }
+
+    setUploadProgress('');
     setUploading(false);
   };
 
@@ -1820,30 +1946,15 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setSelectedIds(new Set());
   };
 
-  const isAllFilteredSelected =
-    filteredPhotos.length > 0 &&
-    filteredPhotos.every((p) => selectedIds.has(p.id));
-
-  const toggleSelectAll = () => {
-    if (isAllFilteredSelected) {
-      exitSelection();
-    } else {
-      setSelectedIds(new Set(filteredPhotos.map((p) => p.id)));
-      setSelectionMode(true);
-    }
-  };
-
-  const bulkUpdate = async (updates: Partial<Photo>, successMsg: string) => {
+  const bulkUpdate = async (patch: Partial<Photo>, successMsg: string) => {
     const ids = Array.from(selectedIds);
     if (!ids.length) return;
-    const { error } = await supabase.from('photos').update(updates).in('id', ids);
+    const { error } = await supabase.from('photos').update(patch).in('id', ids);
     if (error) {
       showToast('Gagal memperbarui foto terpilih: ' + error.message);
       return;
     }
-    setPhotos((prev) =>
-      prev.map((p) => (selectedIds.has(p.id) ? { ...p, ...updates } : p))
-    );
+    setPhotos((prev) => prev.map((p) => (selectedIds.has(p.id) ? { ...p, ...patch } : p)));
     showToast(successMsg);
     exitSelection();
   };
@@ -1903,6 +2014,11 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const startOffset = (firstDay + 6) % 7;
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
 
+  const activeCarouselPhoto = carouselIndex !== null ? filteredPhotos[carouselIndex] : null;
+  const activeCommentList = activeCarouselPhoto ? photoComments[activeCarouselPhoto.id] || [] : [];
+  const isCommentFormOpen =
+    activeCarouselPhoto !== null && activeCommentPhotoId === activeCarouselPhoto.id;
+
   const groupedDates = useMemo(() => {
     const groups: Record<string, Photo[]> = {};
     filteredPhotos.forEach((p) => {
@@ -1928,7 +2044,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setCarouselZoom(1);
     setCarouselPan({ x: 0, y: 0 });
     setShowCarouselInfo(false);
-    setActiveCommentPhotoId(photo.id);
+    setActiveCommentPhotoId(null);
     setActiveEmotePickerId(null);
     setActiveShareMenuId(null);
     setShowMoreActionsMenu(false);
@@ -2051,8 +2167,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
           <section className="flex-1 w-full min-w-0 flex flex-col lg:h-full lg:overflow-hidden gap-2.5 sm:gap-4 lg:gap-5">
             {/* HEADER FILTER */}
-            <div className={`shrink-0 ${palette.bgCard} rounded-2xl sm:rounded-3xl border ${palette.border} p-3 sm:p-4 space-y-2.5 sm:space-y-3 shadow-sm`}>
-              {/* BARIS 1 */}
+            <div className={`shrink-0 ${palette.bgCard} rounded-2xl sm:rounded-3xl border ${palette.border} p-2.5 sm:p-4 space-y-2.5 sm:space-y-3 shadow-sm`}>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
                 <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 min-w-0 flex-1">
                   {filterAlbumPills.map((alb) => (
@@ -2096,8 +2211,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </div>
               </div>
 
-              {/* BARIS 2 */}
-              <div className={`flex flex-col sm:flex-row items-stretch sm:items-center sm:justify-end gap-2 pt-2.5 border-t ${palette.border}`}>
+              <div className={`flex flex-col sm:flex-row items-stretch sm:items-center sm:justify-end gap-2 pt-2 border-t ${palette.border}`}>
                 <div className="flex items-center w-full sm:w-auto sm:max-w-[240px] lg:max-w-[260px]">
                   <div className="relative flex-1 min-w-0">
                     <Search className={`w-3.5 h-3.5 ${palette.text} pointer-events-none z-10 absolute left-3 top-1/2 -translate-y-1/2`} />
@@ -2112,8 +2226,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   </div>
                 </div>
 
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
-                  <div className="relative shrink-0">
+                <div className="grid grid-cols-2 sm:flex sm:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
+                  <div className="relative min-w-0">
                     <select
                       value={selectedLocation}
                       onChange={(e) => setSelectedLocation(e.target.value)}
@@ -2172,44 +2286,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     </button>
                   )}
 
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
-                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent] ${
-                        selectionMode
-                          ? `${palette.bg} text-white border-transparent shadow-sm`
-                          : `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-90`
-                      }`}
-                    >
-                      <CheckSquare className={`w-3.5 h-3.5 ${selectionMode ? 'text-white' : palette.text}`} />
-                      <span>{selectionMode ? 'Batal' : 'Pilih'}</span>
-                    </button>
-
-                    {selectionMode && filteredPhotos.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={toggleSelectAll}
-                        className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent] ${
-                          isAllFilteredSelected
-                            ? `${palette.bg} text-white border-transparent shadow-sm`
-                            : `${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 ${palette.border}`
-                        }`}
-                      >
-                        {isAllFilteredSelected ? (
-                          <CheckSquare className="w-3.5 h-3.5 text-white" />
-                        ) : (
-                          <Square className={`w-3.5 h-3.5 ${palette.text}`} />
-                        )}
-                        <span>{isAllFilteredSelected ? 'Batal Semua' : 'Pilih Semua'}</span>
-                      </button>
-                    )}
-                  </div>
-
                   {hasActiveFilter && (
                     <button
                       onClick={resetAllFilters}
-                      className={`${neutralBtnClass} py-2 shrink-0`}
+                      className={`${neutralBtnClass} col-span-2 sm:col-span-1 justify-center py-2 shrink-0`}
                     >
                       <RotateCcw className={`w-3.5 h-3.5 ${palette.text}`} />
                       <span>Reset</span>
@@ -2220,7 +2300,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
             </div>
 
             <div
-              className={`flex-1 pr-0 sm:pr-1 pb-[calc(5.75rem+env(safe-area-inset-bottom))] lg:pb-12 min-h-0 overscroll-contain transform-gpu [-webkit-overflow-scrolling:touch] ${
+              className={`flex-1 pr-0 sm:pr-1 pb-[calc(6.25rem+env(safe-area-inset-bottom))] lg:pb-12 min-h-0 overscroll-contain transform-gpu [-webkit-overflow-scrolling:touch] ${
                 isAnyPopupOpen ? 'overflow-hidden' : 'lg:overflow-y-auto'
               }`}
             >
@@ -2603,7 +2683,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
         {selectedIds.size === 0 && !isAnyPopupOpen && (
           <nav className="lg:hidden fixed bottom-2 left-3 right-3 z-30 pb-[max(0.2rem,env(safe-area-inset-bottom))] pointer-events-none">
-            <div className="pointer-events-auto max-w-md mx-auto px-2 py-1.5 rounded-full bg-zinc-900/65 dark:bg-zinc-900/70 backdrop-blur-2xl border border-white/20 shadow-[0_12px_32px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.18)] grid grid-cols-5 items-center text-white [-webkit-tap-highlight-color:transparent]">
+            <div className="pointer-events-auto max-w-md mx-auto px-2 py-1.5 rounded-full bg-zinc-900/75 dark:bg-zinc-900/80 backdrop-blur-2xl border border-white/20 shadow-[0_12px_32px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.18)] grid grid-cols-5 items-center text-white [-webkit-tap-highlight-color:transparent]">
               <button
                 onClick={() => { setShowMobileCalendar(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
                 className={`flex flex-col items-center justify-center gap-0.5 py-1.5 px-2 rounded-full text-[10px] font-semibold cursor-pointer touch-manipulation transition ${
@@ -2662,27 +2742,21 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </nav>
         )}
 
-        {/* MODAL TAMBAH ALBUM BARU (Ramping Portrait & Tombol Sejajar) */}
+        {/* MODAL TAMBAH ALBUM BARU */}
         {showAddAlbumModal && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <div
-              className={`${palette.bgCard} rounded-2xl max-w-[280px] w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal flex flex-col`}
-            >
-              <div
-                className={`px-3.5 py-2.5 border-b ${palette.border} flex items-center justify-between gap-2 shrink-0`}
-              >
+            <div className={`${palette.bgCard} rounded-2xl max-w-[300px] w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal flex flex-col`}>
+              <div className={`px-3.5 py-2.5 border-b ${palette.border} flex items-center justify-between gap-2 shrink-0`}>
                 <div className="flex items-center gap-1.5 min-w-0">
                   <FolderPlus className={`w-4 h-4 ${palette.text} shrink-0`} />
-                  <h3 className="font-editorial font-bold text-sm truncate">
-                    Tambah Album Baru
-                  </h3>
+                  <h3 className="font-editorial font-bold text-sm truncate">Tambah Album Baru</h3>
                 </div>
                 <button
                   type="button"
                   onClick={() => setShowAddAlbumModal(false)}
-                  className="p-1 rounded-lg hover:opacity-80 shrink-0 cursor-pointer"
+                  className="p-1.5 rounded-lg hover:opacity-80 shrink-0 cursor-pointer"
                 >
-                  <X className={`w-3.5 h-3.5 ${palette.text}`} />
+                  <X className={`w-4 h-4 ${palette.text}`} />
                 </button>
               </div>
 
@@ -2699,9 +2773,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 className="p-3.5 space-y-3"
               >
                 <div>
-                  <label className="block text-[11px] font-semibold mb-1.5">
-                    Nama Album
-                  </label>
+                  <label className="block text-[11px] font-semibold mb-1.5">Nama Album</label>
                   <input
                     type="text"
                     required
@@ -2709,22 +2781,20 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     value={quickAlbumName}
                     onChange={(e) => setQuickAlbumName(e.target.value)}
                     placeholder="Masukkan nama album"
-                    className={`w-full h-9 px-3 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
+                    className={`w-full h-10 px-3 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
                   />
                 </div>
-
                 <div className={`pt-2.5 border-t ${palette.border} grid grid-cols-2 gap-2`}>
                   <button
                     type="button"
                     onClick={() => setShowAddAlbumModal(false)}
-                    className="w-full h-9 flex items-center justify-center rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]"
+                    className="w-full h-10 flex items-center justify-center rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]"
                   >
                     Batal
                   </button>
-
                   <button
                     type="submit"
-                    className={`w-full h-9 flex items-center justify-center rounded-xl text-xs font-semibold ${palette.bg} text-white hover:opacity-90 shadow-sm transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`}
+                    className={`w-full h-10 flex items-center justify-center rounded-xl text-xs font-semibold ${palette.bg} text-white hover:opacity-90 shadow-sm transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`}
                   >
                     Simpan
                   </button>
@@ -2764,29 +2834,17 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           stats={stats}
           syncingDrive={syncingDrive}
           onSyncDrive={() => syncDeletedDrivePhotos(photos, true)}
+          onImportDrive={() => importPhotosFromDrive(selectedAlbum)}
         />
 
         {selectedIds.size > 0 && (
-          <div className="fixed bottom-4 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-40 flex flex-wrap items-center justify-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-zinc-900/80 backdrop-blur-2xl text-white shadow-2xl border border-white/15 sm:max-w-[95vw] pb-[max(0.65rem,env(safe-area-inset-bottom))] animate-modal">
+          <div className="fixed bottom-3 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-40 flex flex-wrap items-center justify-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 rounded-2xl bg-zinc-900/90 backdrop-blur-2xl text-white shadow-2xl border border-white/15 sm:max-w-[95vw] pb-[max(0.65rem,env(safe-area-inset-bottom))] animate-modal">
             <div className="flex items-center gap-2 pr-2 border-r border-white/15">
               <span className={`w-6 h-6 rounded-full ${palette.bg} text-xs font-mono font-bold flex items-center justify-center`}>
                 {selectedIds.size}
               </span>
               <span className="text-xs font-semibold hidden sm:inline">Terpilih</span>
             </div>
-
-            <button
-              type="button"
-              onClick={toggleSelectAll}
-              className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-zinc-100 transition cursor-pointer"
-            >
-              {isAllFilteredSelected ? (
-                <CheckSquare className={`w-3.5 h-3.5 ${palette.text}`} />
-              ) : (
-                <Square className={`w-3.5 h-3.5 ${palette.text}`} />
-              )}
-              <span>{isAllFilteredSelected ? 'Batal Semua' : 'Pilih Semua'}</span>
-            </button>
 
             <button
               onClick={() => bulkUpdate({ favorite: true }, `${selectedIds.size} foto ditambahkan ke Album Favorit`)}
@@ -2867,6 +2925,321 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           uploadProgress={uploadProgress}
           onSubmit={handleSavePhoto}
         />
+
+        {/* MODAL PREVIEW FOTO */}
+        {carouselIndex !== null && activeCarouselPhoto && (
+          <div
+            className="fixed inset-0 z-[80] h-[100dvh] w-screen bg-black/65 backdrop-blur-2xl flex items-center justify-center p-2 sm:p-3 md:p-4 pt-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] overflow-hidden"
+            onClick={() => {
+              setCarouselIndex(null);
+              setCarouselZoom(1);
+              setCarouselPan({ x: 0, y: 0 });
+              setShowCarouselInfo(false);
+              setActiveCommentPhotoId(null);
+              setActiveEmotePickerId(null);
+              setActiveShareMenuId(null);
+              setShowMoreActionsMenu(false);
+            }}
+          >
+            {/* Ambient Blur Glass Layer */}
+            <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
+              <img
+                src={activeCarouselPhoto.url}
+                alt=""
+                aria-hidden="true"
+                className="w-full h-full object-cover scale-110 blur-[6px] opacity-90 saturate-125 transition-all duration-500"
+              />
+              <div className="absolute inset-0 bg-gradient-to-b from-black/35 via-black/20 to-black/45" />
+            </div>
+
+            {/* Top Bar: Counter + Reset Zoom + Close */}
+            <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-3 right-3 sm:left-4 sm:right-4 z-30 flex items-center justify-between gap-2 pointer-events-none">
+              <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/60 backdrop-blur-xl border border-white/15 text-white text-[11px] font-mono">
+                <span>
+                  {carouselIndex + 1} / {filteredPhotos.length}
+                </span>
+                {carouselZoom > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCarouselZoom(1);
+                      setCarouselPan({ x: 0, y: 0 });
+                    }}
+                    className="px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-[10px] cursor-pointer"
+                  >
+                    {Math.round(carouselZoom * 100)}% • Reset
+                  </button>
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setCarouselIndex(null);
+                  setCarouselZoom(1);
+                  setCarouselPan({ x: 0, y: 0 });
+                  setShowCarouselInfo(false);
+                  setActiveCommentPhotoId(null);
+                  setActiveEmotePickerId(null);
+                  setActiveShareMenuId(null);
+                  setShowMoreActionsMenu(false);
+                }}
+                className="pointer-events-auto w-10 h-10 flex items-center justify-center rounded-full bg-black/60 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer touch-manipulation"
+                title="Tutup"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Navigasi Prev / Next */}
+            {filteredPhotos.length > 1 && carouselZoom <= 1.05 && (
+              <>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const nextIdx = (carouselIndex - 1 + filteredPhotos.length) % filteredPhotos.length;
+                    setCarouselIndex(nextIdx);
+                    setActiveCommentPhotoId(null);
+                    setCarouselZoom(1);
+                    setCarouselPan({ x: 0, y: 0 });
+                    setActiveEmotePickerId(null);
+                    setActiveShareMenuId(null);
+                    setShowMoreActionsMenu(false);
+                  }}
+                  className="fixed left-2 sm:left-5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer touch-manipulation"
+                  title="Foto Sebelumnya"
+                >
+                  <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    const nextIdx = (carouselIndex + 1) % filteredPhotos.length;
+                    setCarouselIndex(nextIdx);
+                    setActiveCommentPhotoId(null);
+                    setCarouselZoom(1);
+                    setCarouselPan({ x: 0, y: 0 });
+                    setActiveEmotePickerId(null);
+                    setActiveShareMenuId(null);
+                    setShowMoreActionsMenu(false);
+                  }}
+                  className="fixed right-2 sm:right-5 top-1/2 -translate-y-1/2 z-30 w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer touch-manipulation"
+                  title="Foto Berikutnya"
+                >
+                  <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />
+                </button>
+              </>
+            )}
+
+            <div
+              className="relative z-10 flex flex-col md:flex-row items-stretch justify-center w-full md:w-auto max-w-[96vw] max-h-[88dvh] md:max-h-[94dvh] rounded-2xl overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.65)] ring-1 ring-white/15"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Frame Foto */}
+              <div
+                className="relative flex-1 min-h-0 flex items-center justify-center bg-black/35 select-none overflow-hidden"
+                onWheel={handleCarouselWheel}
+                onMouseDown={handlePhotoMouseDown}
+                onMouseMove={handlePhotoMouseMove}
+                onMouseUp={handlePhotoMouseUp}
+                onMouseLeave={handlePhotoMouseUp}
+                onTouchStart={handleCarouselTouchStart}
+                onTouchEnd={handleCarouselTouchEnd}
+              >
+                <img
+                  src={activeCarouselPhoto.url}
+                  alt={getManualPhotoTitle(activeCarouselPhoto, driveFileNames) || 'Foto'}
+                  draggable={false}
+                  onClick={handlePhotoDoubleTapReset}
+                  style={{
+                    transform: `translate(${carouselPan.x}px, ${carouselPan.y}px) scale(${carouselZoom})`,
+                  }}
+                  className={`w-auto h-auto max-w-full ${
+                    isCommentFormOpen
+                      ? 'max-h-[48dvh] md:max-h-[94dvh] md:max-w-[68vw]'
+                      : 'max-h-[82dvh] md:max-h-[94dvh] md:max-w-[94vw]'
+                  } object-contain transition-transform duration-150 tone-${activeCarouselPhoto.tone} ${
+                    carouselZoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''
+                  }`}
+                />
+
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black/65 via-black/20 to-transparent" />
+
+                <div
+                  className={`absolute right-2.5 sm:right-3 bottom-2.5 sm:bottom-3 z-20 origin-bottom-right transition-opacity duration-150 ${
+                    carouselZoom > 1.15 ? 'opacity-0 pointer-events-none' : 'opacity-100'
+                  }`}
+                >
+                  {renderPhotoActionDock(activeCarouselPhoto, false)}
+                </div>
+              </div>
+
+              {/* Kolom Komentar */}
+              {isCommentFormOpen && (
+                <aside
+                  className="w-full md:w-[340px] lg:w-[360px] shrink-0 bg-zinc-900/80 md:bg-zinc-900/45 backdrop-blur-2xl border-t md:border-t-0 md:border-l border-white/10 text-white flex flex-col self-stretch min-h-0 max-h-[38dvh] md:max-h-[94dvh]"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="px-3.5 sm:px-4 py-2.5 sm:py-3 border-b border-white/10 flex items-start justify-between gap-2 shrink-0">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <MessageCircle className="w-4 h-4 shrink-0 text-sky-400" />
+                        <h3 className="font-editorial font-bold text-sm text-white truncate">
+                          Komentar
+                        </h3>
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-white/10 text-zinc-200">
+                          {activeCommentList.length}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-zinc-300/80 truncate mt-0.5">
+                        {formatTanggalLengkap(activeCarouselPhoto.date)}
+                      </p>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-1 shrink-0 max-w-[150px]">
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase bg-white/10 text-zinc-200 truncate max-w-full">
+                        {activeCarouselPhoto.category || 'Album'}
+                      </span>
+                      {activeCarouselPhoto.location && (
+                        <p className="text-[10px] text-zinc-200/85 flex items-center gap-1 truncate max-w-full">
+                          <MapPin className="w-3 h-3 text-zinc-300 shrink-0" />
+                          <span className="truncate">{activeCarouselPhoto.location}</span>
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  {activeCarouselPhoto.description && (
+                    <div className="px-3.5 sm:px-4 py-2 border-b border-white/10 shrink-0">
+                      <p className="text-xs text-zinc-200/85 leading-relaxed line-clamp-2 whitespace-pre-line">
+                        {activeCarouselPhoto.description}
+                      </p>
+                    </div>
+                  )}
+
+                  <div className="flex-1 min-h-0 overflow-y-auto px-3.5 sm:px-4 py-2.5 space-y-2">
+                    {activeCommentList.length === 0 ? (
+                      <div className="h-full min-h-[72px] flex flex-col items-center justify-center text-center py-3">
+                        <MessageCircle className="w-5 h-5 text-zinc-400/80 mb-1" />
+                        <p className="text-xs text-zinc-200 font-medium">Belum ada komentar</p>
+                        <p className="text-[11px] text-zinc-300/75 mt-0.5">
+                          Tulis catatan pertama untuk momen ini.
+                        </p>
+                      </div>
+                    ) : (
+                      activeCommentList.map((c) => {
+                        const isEditing = editingCommentId === c.id;
+
+                        return (
+                          <div
+                            key={c.id}
+                            className="group p-2.5 rounded-2xl bg-white/[0.06] border border-white/10 text-xs space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-white truncate">{c.author}</span>
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                <span className="text-[10px] font-mono text-zinc-300/75">
+                                  {c.createdAt}
+                                </span>
+                                {!isEditing && (
+                                  <div className="flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                                    <button
+                                      type="button"
+                                      onClick={() => handleStartEditComment(c)}
+                                      title="Edit komentar"
+                                      className="p-1 rounded-lg hover:bg-white/15 text-zinc-300 hover:text-white transition cursor-pointer"
+                                    >
+                                      <Pencil className="w-3 h-3" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => handleDeleteComment(activeCarouselPhoto, c.id)}
+                                      title="Hapus komentar"
+                                      className="p-1 rounded-lg hover:bg-red-500/25 text-zinc-300 hover:text-red-300 transition cursor-pointer"
+                                    >
+                                      <Trash2 className="w-3 h-3" />
+                                    </button>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            {isEditing ? (
+                              <form
+                                onSubmit={(e) => handleSaveEditComment(activeCarouselPhoto, c.id, e)}
+                                className="flex items-center gap-1.5 pt-0.5"
+                              >
+                                <input
+                                  type="text"
+                                  autoFocus
+                                  value={editingCommentText}
+                                  onChange={(e) => setEditingCommentText(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Escape') {
+                                      setEditingCommentId(null);
+                                      setEditingCommentText('');
+                                    }
+                                  }}
+                                  className="flex-1 h-8 px-2.5 rounded-lg bg-white/[0.1] border border-white/20 text-xs text-white focus:outline-none focus:border-white/40"
+                                />
+                                <button
+                                  type="submit"
+                                  className={`h-8 px-2.5 rounded-lg text-[11px] font-semibold ${palette.bg} text-white hover:opacity-90 transition cursor-pointer shrink-0`}
+                                >
+                                  Simpan
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingCommentId(null);
+                                    setEditingCommentText('');
+                                  }}
+                                  className="h-8 px-2 rounded-lg text-[11px] font-semibold bg-white/10 text-zinc-200 hover:bg-white/20 transition cursor-pointer shrink-0"
+                                >
+                                  Batal
+                                </button>
+                              </form>
+                            ) : (
+                              <p className="text-zinc-100/90 leading-relaxed break-words">{c.text}</p>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+
+                  <form
+                    onSubmit={(e) => handleAddComment(activeCarouselPhoto, e)}
+                    className="mt-auto p-2.5 sm:p-3 flex items-center gap-2 shrink-0"
+                  >
+                    <input
+                      type="text"
+                      value={commentInput}
+                      onChange={(e) => setCommentInput(e.target.value)}
+                      placeholder="Tulis komentar..."
+                      className="flex-1 h-9 px-3 rounded-xl bg-white/[0.08] border border-white/15 text-xs text-white placeholder:text-zinc-300/60 focus:outline-none focus:border-white/30"
+                    />
+                    <button
+                      type="submit"
+                      className={`h-9 px-3.5 rounded-xl text-xs font-semibold border transition cursor-pointer shrink-0 active:scale-95 ${
+                        commentInput.trim()
+                          ? `${palette.bg} text-white border-transparent`
+                          : 'bg-white/10 text-zinc-200 border-white/15 hover:bg-white/15'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-1.5">
+                        <Send className="w-3.5 h-3.5" />
+                        <span>Kirim</span>
+                      </span>
+                    </button>
+                  </form>
+                </aside>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
