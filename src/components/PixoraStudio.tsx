@@ -1283,52 +1283,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setSyncingDrive(false);
   }, []);
 
-  const importPhotosFromDrive = useCallback(async (albumName?: string) => {
-    setSyncingDrive(true);
-    try {
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      const headers: HeadersInit = { 'Content-Type': 'application/json' };
-      if (session?.access_token) {
-        headers['Authorization'] = `Bearer ${session.access_token}`;
-      }
-
-      const res = await fetch('/api/drive-import', {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({
-          uploadedBy: profile.id,
-          album: albumName && albumName !== 'Semua' && albumName !== 'Favorit' ? albumName : undefined,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data?.error || 'Gagal mengimpor foto dari Google Drive.');
-        return;
-      }
-
-      if (Array.isArray(data.imported) && data.imported.length > 0) {
-        setPhotos((prev) => {
-          const existingIds = new Set(prev.map((p) => p.id));
-          const existingDriveUrls = new Set(prev.map((p) => p.drive_url).filter(Boolean));
-          const fresh = (data.imported as Photo[]).filter(
-            (p) => !existingIds.has(p.id) && (!p.drive_url || !existingDriveUrls.has(p.drive_url))
-          );
-          return [...fresh, ...prev].sort((a, b) => b.date.localeCompare(a.date));
-        });
-        showToast(`${data.imported.length} foto dari Google Drive berhasil dimasukkan ke Pixora.`);
-      } else {
-        showToast('Tidak ada foto baru di Google Drive yang perlu diimpor.');
-      }
-    } catch {
-      showToast('Terjadi kesalahan saat mengimpor dari Google Drive.');
-    } finally {
-      setSyncingDrive(false);
-    }
-  }, [profile.id]);
-
   const fetchPhotos = useCallback(async (runDriveSync = false) => {
     setLoading(true);
     await fetchSharedAlbums();
@@ -2134,7 +2088,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 className={`h-9 sm:h-10 w-9 sm:w-auto px-0 sm:px-3.5 flex items-center justify-center gap-1.5 text-xs font-semibold ${neutralHeaderBtnClass}`}
               >
                 <LogOut className={`w-4 h-4 ${palette.text} shrink-0`} />
-                <span className="hidden md:inline">Keluar</span>
+                <span className="hidden md:inline"></span>
               </button>
             </div>
           </div>
@@ -2931,10 +2885,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           onSubmit={handleSavePhoto}
         />
 
-        {/* MODAL PREVIEW FOTO (Carousel, Zoom/Pan, Like, Emote, Komen, Share, Download/Edit/Hapus) */}
+        {/* MODAL PREVIEW FOTO (Full Page di HP + Ambience, Carousel, Zoom/Pan, Like, Emote, Komen, Share, Download/Edit/Hapus) */}
         {carouselIndex !== null && activeCarouselPhoto && (
           <div
-            className="fixed inset-0 z-[80] h-[100dvh] w-screen bg-black/55 backdrop-blur-2xl flex items-center justify-center p-1.5 sm:p-3 md:p-4 overflow-hidden"
+            className="fixed inset-0 z-[80] h-[100dvh] w-screen bg-black/55 backdrop-blur-2xl flex items-center justify-center p-0 sm:p-3 md:p-4 overflow-hidden"
             onClick={() => {
               setCarouselIndex(null);
               setCarouselZoom(1);
@@ -2948,19 +2902,22 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               setShowMoreActionsMenu(false);
             }}
           >
-            {/* Ambient Blur Glass Layer */}
+            {/* Ambient Blur Glass Layer + Glow Palet + Vignette (aktif di HP & Desktop) */}
             <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
               <img
                 src={activeCarouselPhoto.url}
                 alt=""
                 aria-hidden="true"
-                className="w-full h-full object-cover scale-110 blur-[5px] opacity-100 saturate-125 transition-all duration-600"
+                className="w-full h-full object-cover scale-110 blur-[14px] sm:blur-[10px] opacity-100 saturate-125 transition-all duration-500"
               />
-              <div className="absolute inset-0 bg-gradient-to-b from-black/25 via-black/15 to-black/35" />
+              <div
+                className={`absolute -top-24 left-1/2 -translate-x-1/2 w-[420px] h-[240px] rounded-full ${palette.glow} blur-[110px] opacity-70`}
+              />
+              <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/25 to-black/75 sm:from-black/25 sm:via-black/15 sm:to-black/35" />
             </div>
 
             {/* Top Bar: Counter + Reset Zoom + Close */}
-            <div className="fixed top-4 left-4 right-4 z-30 flex items-center justify-between gap-2 pointer-events-none">
+            <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-30 flex items-center justify-between gap-2 pointer-events-none">
               <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white text-[11px] font-mono">
                 <span>
                   {carouselIndex + 1} / {filteredPhotos.length}
@@ -3018,7 +2975,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     setActiveShareMenuId(null);
                     setShowMoreActionsMenu(false);
                   }}
-                  className="fixed left-3 sm:left-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer"
+                  className="fixed left-2 sm:left-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer"
                   title="Foto Sebelumnya"
                 >
                   <ChevronLeft className="w-5 h-5" />
@@ -3038,7 +2995,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     setActiveShareMenuId(null);
                     setShowMoreActionsMenu(false);
                   }}
-                  className="fixed right-3 sm:right-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer"
+                  className="fixed right-2 sm:right-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer"
                   title="Foto Berikutnya"
                 >
                   <ChevronRight className="w-5 h-5" />
@@ -3046,14 +3003,14 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               </>
             )}
 
-            {/* Wadah Bersama: Frame Foto + Kolom Komentar Sejajar Persis */}
+            {/* Wadah Bersama: Frame Foto Full-Page di HP + Kolom Komentar */}
             <div
-              className="relative z-10 flex flex-col md:flex-row items-stretch justify-center w-auto max-w-[96vw] max-h-[96dvh] rounded-2xl overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.65)] ring-1 ring-white/15"
+              className="relative z-10 flex flex-col md:flex-row items-stretch justify-center w-full h-full md:w-auto md:h-auto max-w-none md:max-w-[96vw] max-h-[100dvh] md:max-h-[96dvh] rounded-none md:rounded-2xl overflow-hidden shadow-none md:shadow-[0_24px_80px_rgba(0,0,0,0.65)] ring-0 md:ring-1 md:ring-white/15"
               onClick={(e) => e.stopPropagation()}
             >
               {/* Frame Foto */}
               <div
-                className="relative flex items-center justify-center bg-black/30 select-none overflow-hidden min-w-0"
+                className="relative flex-1 md:flex-initial flex items-center justify-center bg-black/25 md:bg-black/30 select-none overflow-hidden min-w-0 min-h-0"
                 onWheel={handleCarouselWheel}
                 onMouseDown={handlePhotoMouseDown}
                 onMouseMove={handlePhotoMouseMove}
@@ -3069,19 +3026,38 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   style={{
                     transform: `translate(${carouselPan.x}px, ${carouselPan.y}px) scale(${carouselZoom})`,
                   }}
-                  className={`w-auto h-auto max-w-full ${
+                  className={`w-full h-full md:w-auto md:h-auto max-w-full ${
                     isCommentFormOpen
                       ? 'max-h-[60dvh] md:max-h-[94dvh] md:max-w-[68vw]'
-                      : 'max-h-[92dvh] md:max-h-[94dvh] md:max-w-[94vw]'
+                      : 'max-h-[100dvh] md:max-h-[94dvh] md:max-w-[94vw]'
                   } object-contain transition-transform duration-150 tone-${activeCarouselPhoto.tone} ${
                     carouselZoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''
                   }`}
                 />
 
-                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-black/65 via-black/20 to-transparent" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+
+                {/* Caption Ambience Bawah (khusus HP saat komentar tertutup & tidak zoom) */}
+                {!isCommentFormOpen && carouselZoom <= 1.15 && (
+                  <div className="pointer-events-none md:hidden absolute left-4 right-16 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 text-white">
+                    <p className="font-editorial font-bold text-sm truncate drop-shadow">
+                      {getManualPhotoTitle(activeCarouselPhoto, driveFileNames) || activeCarouselPhoto.location || 'Momen Pixora'}
+                    </p>
+                    <p className="text-[11px] font-mono text-zinc-200/90 flex items-center gap-1.5 mt-0.5 truncate drop-shadow">
+                      {activeCarouselPhoto.location && (
+                        <>
+                          <MapPin className={`w-3 h-3 shrink-0 ${palette.text}`} />
+                          <span className="truncate">{activeCarouselPhoto.location}</span>
+                          <span>•</span>
+                        </>
+                      )}
+                      <span className="shrink-0">{formatTanggalIndo(activeCarouselPhoto.date)}</span>
+                    </p>
+                  </div>
+                )}
 
                 <div
-                  className={`absolute right-3 bottom-3 z-20 scale-90 sm:scale-100 origin-bottom-right transition-opacity duration-150 ${
+                  className={`absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] md:bottom-3 z-20 scale-90 sm:scale-100 origin-bottom-right transition-opacity duration-150 ${
                     carouselZoom > 1.15 ? 'opacity-0 pointer-events-none' : 'opacity-100'
                   }`}
                 >
@@ -3092,10 +3068,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               {/* Kolom Komentar: hanya muncul saat ikon komentar diklik */}
               {isCommentFormOpen && (
                 <aside
-                  className="w-full md:w-[340px] lg:w-[360px] shrink-0 bg-zinc-900/35 backdrop-blur-2xl border-t md:border-t-0 md:border-l border-white/10 text-white flex flex-col self-stretch min-h-0 max-h-[38dvh] md:max-h-[94dvh]"
+                  className="w-full md:w-[340px] lg:w-[360px] shrink-0 bg-zinc-900/45 backdrop-blur-2xl border-t md:border-t-0 md:border-l border-white/10 text-white flex flex-col self-stretch min-h-0 max-h-[38dvh] md:max-h-[94dvh]"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  {/* Header: Judul Komentar + Tanggal | Nama Album + Lokasi */}
                   <div className="px-4 py-3 border-b border-white/10 flex items-start justify-between gap-2 shrink-0">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -3112,7 +3087,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       </p>
                     </div>
 
-                    {/* Nama Album & Lokasi di bawahnya (tanpa border) */}
                     <div className="flex flex-col items-end gap-1 shrink-0 max-w-[160px]">
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-mono uppercase bg-white/10 text-zinc-200">
                         {activeCarouselPhoto.category || 'Album'}
@@ -3126,7 +3100,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     </div>
                   </div>
 
-                  {/* Deskripsi (jika ada) */}
                   {activeCarouselPhoto.description && (
                     <div className="px-4 py-2 border-b border-white/10 shrink-0">
                       <p className="text-xs text-zinc-200/85 leading-relaxed line-clamp-2 whitespace-pre-line">
@@ -3135,7 +3108,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     </div>
                   )}
 
-                  {/* Daftar Komentar */}
                   <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-2.5">
                     {activeCommentList.length === 0 ? (
                       <div className="h-full min-h-[96px] flex flex-col items-center justify-center text-center py-4">
@@ -3227,7 +3199,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     )}
                   </div>
 
-                  {/* Form Input Komentar (tanpa border atas & tanpa background gelap) */}
                   <form
                     onSubmit={(e) => handleAddComment(activeCarouselPhoto, e)}
                     className="mt-auto p-3 flex items-center gap-2 shrink-0"
