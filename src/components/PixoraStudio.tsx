@@ -2711,6 +2711,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <span className="text-xs font-semibold hidden sm:inline">Terpilih</span>
             </div>
 
+            const [bulkUpdate, setBulkUpdate] = useState(false);
             <button
               onClick={() => bulkUpdate({ favorite: true }, `${selectedIds.size} foto ditambahkan ke Album Favorit`)}
               className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-zinc-100 transition cursor-pointer"

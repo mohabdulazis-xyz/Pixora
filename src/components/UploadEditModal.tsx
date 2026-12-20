@@ -15,8 +15,22 @@ import {
   FolderPlus,
 } from 'lucide-react';
 import { Photo } from '@/lib/supabase';
-import { ThemePalette } from '@/lib/studio-types';
 import { IndoDateInput } from './StudioControls';
+
+interface ThemePalette {
+  bgMain: string;
+  bgCard: string;
+  bgSoft: string;
+  border: string;
+  textPrimary: string;
+  textSecondary: string;
+  bg: string;
+  hover: string;
+  text: string;
+  softBg: string;
+  ring: string;
+  glow: string;
+}
 
 interface UploadEditModalProps {
   open: boolean;
