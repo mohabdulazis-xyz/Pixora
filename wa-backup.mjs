@@ -9,6 +9,29 @@ import fs from 'fs';
 import path from 'path';
 import { createClient } from '@supabase/supabase-js';
 
+// Muat .env.local secara otomatis jika ada
+const envPath = path.resolve(process.cwd(), '.env.local');
+if (fs.existsSync(envPath)) {
+  const lines = fs.readFileSync(envPath, 'utf8').split(/\r?\n/);
+  for (const line of lines) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const eqIndex = trimmed.indexOf('=');
+    if (eqIndex === -1) continue;
+    const key = trimmed.slice(0, eqIndex).trim();
+    let val = trimmed.slice(eqIndex + 1).trim();
+    if (
+      (val.startsWith('"') && val.endsWith('"')) ||
+      (val.startsWith("'") && val.endsWith("'"))
+    ) {
+      val = val.slice(1, -1);
+    }
+    if (!process.env[key]) {
+      process.env[key] = val;
+    }
+  }
+}
+
 // ============================================================
 // KONFIGURASI UTAMA
 // ============================================================
@@ -22,7 +45,7 @@ const SYNCED_IDS_FILE = './wa_synced_ids.json';
 const ALLOWED_CONTACTS = [
   {
     name: 'Trianah',
-    numbers: ['6282117281610'], // <-- Ganti dengan nomor WA Trianah
+    numbers: ['6282117281610'], // <-- Ganti/tambahkan nomor WA lainnya
     keywords: ['trianah'],
   },
 ];
@@ -54,6 +77,10 @@ if (fs.existsSync(SYNCED_IDS_FILE)) {
 function saveSyncedId(id) {
   syncedIds.add(id);
   fs.writeFileSync(SYNCED_IDS_FILE, JSON.stringify([...syncedIds], null, 2));
+}
+
+function sanitizeFileName(name) {
+  return (name || 'file').replace(/[<>:"/\\|?*]/g, '_').trim();
 }
 
 // ============================================================
@@ -195,34 +222,68 @@ async function upsertTextFileInDrive(accessToken, fileName, content, folderId) {
   return uploadBufferToDrive(accessToken, buffer, fileName, 'text/plain', folderId);
 }
 
+async function appendChatLog(accessToken, contactName, contactFolderId, senderLabel, timestamp, entryText) {
+  const timeStr = new Date((timestamp || Date.now() / 1000) * 1000).toLocaleString('id-ID');
+  const line = `[${timeStr}] ${senderLabel}: ${entryText}\n`;
+
+  const logFileName = `chat_${contactName}.txt`;
+  const logFilePath = path.join(CHAT_LOGS_DIR, logFileName);
+  fs.appendFileSync(logFilePath, line, 'utf-8');
+
+  const fullLog = fs.readFileSync(logFilePath, 'utf-8');
+  await upsertTextFileInDrive(accessToken, logFileName, fullLog, contactFolderId);
+  console.log(`💬 [WA-1] Log chat "${contactName}" diperbarui: ${entryText.slice(0, 60)}`);
+}
+
 // ============================================================
-// HELPER SUPABASE (TABEL ALBUMS & PHOTOS BARU)
+// HELPER SUPABASE (TABEL ALBUMS & PHOTOS)
 // ============================================================
 async function upsertWaAlbum(contactName, driveFolderId) {
-  const { data: existing } = await supabase
+  // 1. Cek apakah album dengan nama ini sudah ada (termasuk jika source sebelumnya bukan 'whatsapp')
+  const { data: existing, error: selectError } = await supabase
     .from('albums')
-    .select('id, drive_folder_id')
+    .select('id, drive_folder_id, source')
     .eq('name', contactName)
-    .eq('source', 'whatsapp')
     .maybeSingle();
 
+  if (selectError) {
+    throw new Error(`Gagal cek album "${contactName}": ${selectError.message}`);
+  }
+
   if (existing) {
+    const updates = {};
     if (existing.drive_folder_id !== driveFolderId) {
+      updates.drive_folder_id = driveFolderId;
+    }
+    if (Object.keys(updates).length > 0) {
       await supabase
         .from('albums')
-        .update({ drive_folder_id: driveFolderId })
+        .update(updates)
         .eq('id', existing.id);
     }
     return existing.id;
   }
 
-  const { data: inserted, error } = await supabase
+  // 2. Jika benar-benar belum ada, baru buat album baru
+  const { data: inserted, error: insertError } = await supabase
     .from('albums')
     .insert({ name: contactName, source: 'whatsapp', drive_folder_id: driveFolderId })
     .select('id')
     .single();
 
-  if (error) throw new Error(`Gagal buat album WA "${contactName}": ${error.message}`);
+  if (insertError) {
+    // Pengaman jika terjadi race condition (dua foto masuk bersamaan)
+    if (insertError.code === '23505') {
+      const { data: retryExisting } = await supabase
+        .from('albums')
+        .select('id')
+        .eq('name', contactName)
+        .maybeSingle();
+      if (retryExisting) return retryExisting.id;
+    }
+    throw new Error(`Gagal buat album WA "${contactName}": ${insertError.message}`);
+  }
+
   return inserted.id;
 }
 
@@ -239,7 +300,7 @@ function resolveContactName(msg) {
     const matchKeyword = contact.keywords.some((kw) => rawName.toLowerCase().includes(kw.toLowerCase()));
     if (matchNumber || matchKeyword) return contact.name;
   }
-  return null; // Abaikan kontak yang tidak masuk daftar
+  return null;
 }
 
 // ============================================================
@@ -269,12 +330,13 @@ async function startWA() {
       console.log('⚠️ [WA-1] Koneksi terputus. Reconnect:', shouldReconnect);
       if (shouldReconnect) startWA();
     } else if (connection === 'open') {
-      console.log('✅ [WA-1] Terhubung! Siap mem-backup chat & foto ke WhatsApp/[Kontak]...');
+      console.log('✅ [WA-1] Terhubung! Siap mem-backup semua chat, emote, stiker, foto, video, audio & dokumen...');
     }
   });
 
   sock.ev.on('messages.upsert', async ({ messages, type }) => {
-    if (type !== 'notify') return;
+    // Terima pesan real-time ('notify') dan pesan tertunda saat PC mati ('append')
+    if (type !== 'notify' && type !== 'append') return;
 
     for (const msg of messages) {
       if (!msg.message || !msg.key?.id) continue;
@@ -286,17 +348,23 @@ async function startWA() {
       const contactName = resolveContactName(msg);
       if (!contactName) continue;
 
+      const m = msg.message;
+      const senderLabel = msg.key.fromMe ? 'Saya' : contactName;
+      const timestamp = msg.messageTimestamp;
+
       try {
         const accessToken = await getGoogleAccessToken();
         const waRootId = await getOrCreateDriveFolder(accessToken, WA_SUB_ROOT_NAME, ROOT_DRIVE_FOLDER_ID);
         const contactFolderId = await getOrCreateDriveFolder(accessToken, contactName, waRootId);
 
-        // 1. CEK & BACKUP FOTO
-        const imageMessage = msg.message.imageMessage;
-        if (imageMessage) {
-          console.log(`📸 [WA-1] Foto masuk dari "${contactName}"...`);
+        let isProcessed = false;
+        const logParts = [];
+
+        // 1. FOTO (Drive + Supabase Pixora)
+        if (m.imageMessage) {
+          console.log(`📸 [WA-1] Foto ${type === 'append' ? 'tertunda' : 'masuk'} dari "${contactName}"...`);
           const buffer = await downloadMediaMessage(msg, 'buffer', {});
-          const mimeType = imageMessage.mimetype || 'image/jpeg';
+          const mimeType = m.imageMessage.mimetype || 'image/jpeg';
           const ext = mimeType.includes('png') ? 'png' : 'jpg';
           const fileName = `WA_${contactName}_${Date.now()}.${ext}`;
 
@@ -318,29 +386,112 @@ async function startWA() {
             console.error(`❌ [WA-1] Gagal simpan foto ke Supabase:`, insertError.message);
           } else {
             console.log(`✅ [WA-1] Foto sukses masuk album WA "${contactName}" di Drive & Supabase.`);
+            isProcessed = true;
           }
-          saveSyncedId(msg.key.id);
+          const caption = m.imageMessage.caption ? ` - ${m.imageMessage.caption.trim()}` : '';
+          logParts.push(`[FOTO: ${fileName}]${caption}`);
         }
 
-        // 2. CEK & BACKUP TEKS CHAT (termasuk caption foto)
+        // 2. STIKER WA (Drive subfolder Stickers saja agar galeri Pixora bersih)
+        if (m.stickerMessage) {
+          console.log(`💟 [WA-1] Stiker ${type === 'append' ? 'tertunda' : 'masuk'} dari "${contactName}"...`);
+          const buffer = await downloadMediaMessage(msg, 'buffer', {});
+          const stickerFolderId = await getOrCreateDriveFolder(accessToken, 'Stickers', contactFolderId);
+          const fileName = `STICKER_${contactName}_${Date.now()}.webp`;
+
+          await uploadBufferToDrive(accessToken, buffer, fileName, 'image/webp', stickerFolderId);
+          console.log(`✅ [WA-1] Stiker tersimpan di Drive: WhatsApp/${contactName}/Stickers/${fileName}`);
+          logParts.push(`[STIKER: Stickers/${fileName}]`);
+          isProcessed = true;
+        }
+
+        // 3. VIDEO (Drive subfolder Videos)
+        if (m.videoMessage) {
+          console.log(`🎥 [WA-1] Video ${type === 'append' ? 'tertunda' : 'masuk'} dari "${contactName}"...`);
+          const buffer = await downloadMediaMessage(msg, 'buffer', {});
+          const videoFolderId = await getOrCreateDriveFolder(accessToken, 'Videos', contactFolderId);
+          const mimeType = m.videoMessage.mimetype || 'video/mp4';
+          const fileName = `VIDEO_${contactName}_${Date.now()}.mp4`;
+
+          await uploadBufferToDrive(accessToken, buffer, fileName, mimeType, videoFolderId);
+          console.log(`✅ [WA-1] Video tersimpan di Drive: WhatsApp/${contactName}/Videos/${fileName}`);
+          const caption = m.videoMessage.caption ? ` - ${m.videoMessage.caption.trim()}` : '';
+          logParts.push(`[VIDEO: Videos/${fileName}]${caption}`);
+          isProcessed = true;
+        }
+
+        // 4. AUDIO / VOICE NOTE (Drive subfolder Audio)
+        if (m.audioMessage) {
+          console.log(`🎙️ [WA-1] Audio/VN ${type === 'append' ? 'tertunda' : 'masuk'} dari "${contactName}"...`);
+          const buffer = await downloadMediaMessage(msg, 'buffer', {});
+          const audioFolderId = await getOrCreateDriveFolder(accessToken, 'Audio', contactFolderId);
+          const mimeType = m.audioMessage.mimetype || 'audio/ogg; codecs=opus';
+          const ext = mimeType.includes('mp4') || mimeType.includes('m4a') ? 'm4a' : mimeType.includes('mpeg') ? 'mp3' : 'ogg';
+          const label = m.audioMessage.ptt ? 'VN' : 'AUDIO';
+          const fileName = `${label}_${contactName}_${Date.now()}.${ext}`;
+
+          await uploadBufferToDrive(accessToken, buffer, fileName, mimeType, audioFolderId);
+          console.log(`✅ [WA-1] ${label} tersimpan di Drive: WhatsApp/${contactName}/Audio/${fileName}`);
+          logParts.push(`[${label}: Audio/${fileName}]`);
+          isProcessed = true;
+        }
+
+        // 5. DOKUMEN / PDF / FILE LAIN (Drive subfolder Documents)
+        if (m.documentMessage) {
+          console.log(`📄 [WA-1] Dokumen ${type === 'append' ? 'tertunda' : 'masuk'} dari "${contactName}"...`);
+          const buffer = await downloadMediaMessage(msg, 'buffer', {});
+          const docFolderId = await getOrCreateDriveFolder(accessToken, 'Documents', contactFolderId);
+          const originalName = sanitizeFileName(m.documentMessage.fileName || `dokumen_${Date.now()}`);
+          const fileName = `${Date.now()}_${originalName}`;
+          const mimeType = m.documentMessage.mimetype || 'application/octet-stream';
+
+          await uploadBufferToDrive(accessToken, buffer, fileName, mimeType, docFolderId);
+          console.log(`✅ [WA-1] Dokumen tersimpan di Drive: WhatsApp/${contactName}/Documents/${fileName}`);
+          const caption = m.documentMessage.caption ? ` - ${m.documentMessage.caption.trim()}` : '';
+          logParts.push(`[DOKUMEN: Documents/${fileName}]${caption}`);
+          isProcessed = true;
+        }
+
+        // 6. REAKSI EMOJI (Emote pada pesan)
+        if (m.reactionMessage) {
+          const emoji = m.reactionMessage.text || '(reaksi dihapus)';
+          logParts.push(`[REAKSI EMOJI]: ${emoji}`);
+          isProcessed = true;
+        }
+
+        // 7. LOKASI
+        if (m.locationMessage) {
+          const lat = m.locationMessage.degreesLatitude;
+          const lng = m.locationMessage.degreesLongitude;
+          logParts.push(`[LOKASI]: https://maps.google.com/?q=${lat},${lng}`);
+          isProcessed = true;
+        }
+
+        // 8. KONTAK (vCard)
+        if (m.contactMessage) {
+          const cName = m.contactMessage.displayName || 'Tanpa Nama';
+          logParts.push(`[KONTAK]: ${cName}`);
+          isProcessed = true;
+        }
+
+        // 9. TEKS CHAT BIASA & EMOJI (termasuk pesan balasan / quoted)
         const text =
-          msg.message.conversation ||
-          msg.message.extendedTextMessage?.text ||
-          imageMessage?.caption ||
+          m.conversation ||
+          m.extendedTextMessage?.text ||
           '';
 
         if (text.trim()) {
-          const senderLabel = msg.key.fromMe ? 'Saya' : contactName;
-          const timeStr = new Date((msg.messageTimestamp || Date.now() / 1000) * 1000).toLocaleString('id-ID');
-          const line = `[${timeStr}] ${senderLabel}: ${text.trim()}\n`;
+          logParts.push(text.trim());
+          isProcessed = true;
+        }
 
-          const logFileName = `chat_${contactName}.txt`;
-          const logFilePath = path.join(CHAT_LOGS_DIR, logFileName);
-          fs.appendFileSync(logFilePath, line, 'utf-8');
+        // Tulis semua ringkasan pesan ke chat_[NamaKontak].txt di lokal & Google Drive
+        if (logParts.length > 0) {
+          await appendChatLog(accessToken, contactName, contactFolderId, senderLabel, timestamp, logParts.join(' | '));
+        }
 
-          const fullLog = fs.readFileSync(logFilePath, 'utf-8');
-          await upsertTextFileInDrive(accessToken, logFileName, fullLog, contactFolderId);
-          console.log(`💬 [WA-1] Teks chat "${contactName}" tersimpan ke ${logFileName}`);
+        // Simpan ID sekali saja di akhir agar tidak terjadi duplikat
+        if (isProcessed) {
           saveSyncedId(msg.key.id);
         }
       } catch (err) {

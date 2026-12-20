@@ -109,7 +109,7 @@ export default function SettingsModal({
         <div className="px-4 sm:px-6 pt-3.5 shrink-0">
           <div className={`grid grid-cols-4 gap-1 p-1 rounded-2xl ${palette.bgSoft} border ${palette.border}`}>
             {([
-              ['appearance', Palette, 'Palet'],
+              ['appearance', Palette, 'Tema'],
               ['profile', User, 'Profil'],
               ['albums', Folder, 'Album'],
               ['sync', RefreshCw, 'Sinkron'],
@@ -135,7 +135,7 @@ export default function SettingsModal({
           {settingsTab === 'appearance' && (
             <div>
               <label className={`block text-xs font-semibold ${palette.textSecondary} uppercase tracking-wider mb-2.5`}>
-                Pilihan Palet Tema Glass ({PALETTE_KEYS.length} Palet)
+                Pilihan Tema ({PALETTE_KEYS.length} Palet)
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 {PALETTE_KEYS.map((key) => {
@@ -191,10 +191,7 @@ export default function SettingsModal({
                 />
               </div>
 
-              <div className={`flex items-center justify-between pt-2 border-t ${palette.border}`}>
-                <button type="button" onClick={onLogout} className={neutralBtnClass}>
-                  <LogOut className={`w-3.5 h-3.5 ${palette.text}`} /> Keluar Akun
-                </button>
+              <div className={`flex items-center justify-end pt-2 border-t ${palette.border}`}>
                 <button
                   type="submit"
                   disabled={savingProfile}
@@ -325,7 +322,6 @@ export default function SettingsModal({
                   </span>
                 </div>
                 <p className={`text-[11px] ${palette.textSecondary} leading-relaxed`}>
-                  Sinkronisasi 2 arah aktif: menghapus foto atau album di Pixora otomatis menghapusnya di Google Drive, begitu pula sebaliknya saat kamu menghapus file di Google Drive.
                 </p>
               </div>
 
@@ -337,7 +333,7 @@ export default function SettingsModal({
                   className={`${neutralBtnClass} px-5 py-2.5 disabled:opacity-50`}
                 >
                   <RefreshCw className={`w-4 h-4 ${palette.text} ${syncingDrive ? 'animate-spin' : ''}`} />
-                  <span>{syncingDrive ? 'Menyinkronkan...' : 'Sinkronkan Google Drive Sekarang'}</span>
+                  <span>{syncingDrive ? 'Menyinkronkan...' : 'Sinkronkan Sekarang'}</span>
                 </button>
               </div>
             </div>

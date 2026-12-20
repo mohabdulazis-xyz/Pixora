@@ -1,40 +1,55 @@
 'use client';
 
-import type { RefObject } from 'react';
-import type { Photo } from '@/lib/supabase';
+import React, { useState, useRef, useEffect } from 'react';
 import {
-  CheckSquare,
-  FileImage,
-  Loader2,
-  LocateFixed,
-  UploadCloud,
   X,
+  Upload,
+  MapPin,
+  Loader2,
+  ChevronDown,
+  ImagePlus,
+  Trash2,
+  CheckSquare,
+  Square,
+  Pencil,
+  FolderPlus,
 } from 'lucide-react';
-import type { ThemePaletteSpec } from '@/lib/studio-types';
-import { extractFileDateStr } from '@/lib/studio-helpers';
-import { AlbumDropdown, IndoDateInput } from './StudioControls';
-
-export interface UploadFormState {
-  date: string;
-  title: string;
-  location: string;
-  coords: string;
-  category: string;
-  tone: Photo['tone'];
-  camera: string;
-  exif: string;
-  description: string;
-  url: string;
-}
+import { Photo } from '@/lib/supabase';
+import { ThemePalette } from '@/lib/studio-types';
+import { IndoDateInput } from './StudioControls';
 
 interface UploadEditModalProps {
   open: boolean;
   onClose: () => void;
-  palette: ThemePaletteSpec;
+  palette: ThemePalette;
   neutralBtnClass: string;
   editingPhoto: Photo | null;
-  form: UploadFormState;
-  setForm: React.Dispatch<React.SetStateAction<UploadFormState>>;
+  form: {
+    date: string;
+    title: string;
+    location: string;
+    coords: string;
+    category: string;
+    tone: Photo['tone'];
+    camera: string;
+    exif: string;
+    description: string;
+    url: string;
+  };
+  setForm: React.Dispatch<
+    React.SetStateAction<{
+      date: string;
+      title: string;
+      location: string;
+      coords: string;
+      category: string;
+      tone: Photo['tone'];
+      camera: string;
+      exif: string;
+      description: string;
+      url: string;
+    }>
+  >;
   filesToUpload: File[];
   setFilesToUpload: React.Dispatch<React.SetStateAction<File[]>>;
   fileTitles: string[];
@@ -45,9 +60,9 @@ interface UploadEditModalProps {
   setPreviewUrls: React.Dispatch<React.SetStateAction<string[]>>;
   allUploadSelected: boolean;
   setAllUploadSelected: React.Dispatch<React.SetStateAction<boolean>>;
-  uploadInputRef: RefObject<HTMLInputElement | null>;
+  uploadInputRef: React.RefObject<HTMLInputElement | null>;
   allAlbums: string[];
-  onAddAlbum: (name: string) => void;
+  onAddAlbum: (name: string) => Promise<void>;
   detectingLocation: boolean;
   onDetectLocation: () => void;
   onFilesSelected: (fileList: FileList | null) => void;
@@ -64,20 +79,14 @@ export default function UploadEditModal({
   open,
   onClose,
   palette,
-  neutralBtnClass,
   editingPhoto,
   form,
   setForm,
   filesToUpload,
-  setFilesToUpload,
   fileTitles,
-  setFileTitles,
   fileDates,
-  setFileDates,
   previewUrls,
-  setPreviewUrls,
   allUploadSelected,
-  setAllUploadSelected,
   uploadInputRef,
   allAlbums,
   onAddAlbum,
@@ -92,268 +101,414 @@ export default function UploadEditModal({
   uploadProgress,
   onSubmit,
 }: UploadEditModalProps) {
+  const [albumOpen, setAlbumOpen] = useState(false);
+  const [albumQuery, setAlbumQuery] = useState('');
+  const [addingAlbum, setAddingAlbum] = useState(false);
+  const albumBoxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (albumBoxRef.current && !albumBoxRef.current.contains(e.target as Node)) {
+        setAlbumOpen(false);
+        setAlbumQuery('');
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   if (!open) return null;
+
+  const isEdit = Boolean(editingPhoto);
+  const typedAlbum = albumQuery.trim();
+  const filteredAlbums = typedAlbum
+    ? allAlbums.filter((alb) =>
+        alb.toLowerCase().includes(typedAlbum.toLowerCase())
+      )
+    : allAlbums;
+  const albumExists = allAlbums.some(
+    (alb) => alb.toLowerCase() === typedAlbum.toLowerCase()
+  );
+
+  const handleQuickAddAlbum = async () => {
+    if (!typedAlbum || albumExists || addingAlbum) return;
+    setAddingAlbum(true);
+    try {
+      await onAddAlbum(typedAlbum);
+      setForm((prev) => ({ ...prev, category: typedAlbum }));
+      setAlbumQuery('');
+      setAlbumOpen(false);
+    } finally {
+      setAddingAlbum(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl max-w-xl w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}>
-        <div className={`px-4 sm:px-6 py-3.5 sm:py-4 border-b ${palette.border} flex items-center justify-between gap-3 shrink-0`}>
-          <div>
-            <h3 className="font-editorial font-bold text-base sm:text-xl">
-              {editingPhoto ? 'Edit Detail Momen' : 'Abadikan Momen Baru'}
-            </h3>
-            {!editingPhoto && (
-              <p className={`text-[10px] sm:text-[11px] ${palette.textSecondary} mt-0.5`}>
-                Otomatis masuk ke tanggal masing-masing foto • Tetap rapi dalam 1 folder album
-              </p>
+      <div
+        className={`${palette.bgCard} rounded-2xl w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[90dvh] flex flex-col ${
+          isEdit ? 'max-w-sm md:max-w-2xl' : 'max-w-sm'
+        }`}
+      >
+        {/* Header Modal */}
+        <div
+          className={`px-3.5 py-2.5 border-b ${palette.border} flex items-center justify-between gap-2 shrink-0`}
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            {isEdit ? (
+              <Pencil className={`w-4 h-4 ${palette.text} shrink-0`} />
+            ) : (
+              <Upload className={`w-4 h-4 ${palette.text} shrink-0`} />
             )}
+            <h3 className="font-editorial font-bold text-sm sm:text-base truncate">
+              {isEdit ? 'Edit Momen' : 'Upload Momen Baru'}
+            </h3>
           </div>
-          <button onClick={onClose} className="p-2 rounded-xl hover:opacity-80 shrink-0 cursor-pointer">
-            <X className={`w-5 h-5 ${palette.text}`} />
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={uploading}
+            className="p-1 rounded-lg hover:opacity-80 shrink-0 cursor-pointer disabled:opacity-50"
+          >
+            <X className={`w-4 h-4 ${palette.text}`} />
           </button>
         </div>
 
-        <form onSubmit={onSubmit} className="p-4 sm:p-6 space-y-3.5 sm:space-y-4 overflow-y-auto">
-          {editingPhoto ? (
-            <div className="space-y-3">
-              {previewUrls[0] && (
-                <div className={`w-full h-52 sm:h-72 rounded-2xl overflow-hidden border ${palette.border} ${palette.bgSoft}`}>
-                  <img
-                    src={previewUrls[0]}
-                    alt={form.title || 'Preview Foto'}
-                    className={`w-full h-full object-cover object-[50%_22%] tone-${form.tone}`}
-                  />
-                </div>
-              )}
-
-              <div>
-                <label className="flex items-center gap-1.5 text-xs font-semibold mb-1">
-                  <FileImage className={`w-3.5 h-3.5 ${palette.text}`} />
-                  <span>Nama File (Sinkron ke Supabase &amp; Google Drive)</span>
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="Masukkan nama file foto..."
-                  value={form.camera}
-                  onChange={(e) => setForm({ ...form, camera: e.target.value })}
-                  className={`w-full px-3.5 py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs font-mono focus:outline-none`}
-                />
-              </div>
-            </div>
-          ) : (
-            <>
+        {/* Form */}
+        <form
+          onSubmit={onSubmit}
+          className={`p-3 sm:p-3.5 flex-1 min-h-0 ${
+            isEdit
+              ? 'flex flex-col md:flex-row gap-3 overflow-y-auto md:overflow-hidden'
+              : 'space-y-2.5 overflow-y-auto'
+          }`}
+        >
+          {/* KIRI: Area Upload (Mode Tambah) / Preview Foto (Mode Edit) */}
+          {!isEdit ? (
+            <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className={`text-xs font-semibold ${palette.textPrimary}`}>
-                  {filesToUpload.length > 0
-                    ? `${filesToUpload.length} foto siap masuk ke tanggal filenya`
-                    : 'Pilih foto dari galeri / file HP'}
-                </span>
-                <button
-                  type="button"
-                  onClick={onSelectAllUploadFiles}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
-                    allUploadSelected && filesToUpload.length > 0
-                      ? `${palette.bg} text-white border-transparent shadow-sm`
-                      : `${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 ${palette.border}`
-                  }`}
-                >
-                  <CheckSquare className={`w-3.5 h-3.5 ${allUploadSelected && filesToUpload.length > 0 ? 'text-white' : palette.text}`} />
-                  <span>Pilih Semua</span>
-                </button>
+                <label className="text-[11px] font-semibold">
+                  Pilih Foto ({filesToUpload.length})
+                </label>
+                {filesToUpload.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={onSelectAllUploadFiles}
+                    className={`inline-flex items-center gap-1 text-[11px] font-semibold ${palette.text} cursor-pointer`}
+                  >
+                    {allUploadSelected ? (
+                      <CheckSquare className="w-3.5 h-3.5" />
+                    ) : (
+                      <Square className="w-3.5 h-3.5" />
+                    )}
+                    <span>{allUploadSelected ? 'Batal Pilih' : 'Pilih Semua'}</span>
+                  </button>
+                )}
               </div>
 
-              <label className={`flex flex-col items-center justify-center w-full h-24 sm:h-28 border-2 border-dashed ${palette.border} rounded-2xl cursor-pointer hover:opacity-90 transition`}>
-                <UploadCloud className={`w-6 h-6 ${palette.text} mb-1`} />
-                <span className="text-xs font-semibold text-center px-4">
-                  {filesToUpload.length > 0
-                    ? `${filesToUpload.length} foto dipilih — ketuk untuk menambah foto lainnya`
-                    : 'Ketuk untuk memilih banyak foto sekaligus dari HP'}
+              <input
+                ref={uploadInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={(e) => onFilesSelected(e.target.files)}
+                className="hidden"
+              />
+
+              <button
+                type="button"
+                onClick={() => uploadInputRef.current?.click()}
+                className={`w-full py-3.5 px-3 rounded-xl border border-dashed ${palette.border} ${palette.bgSoft} flex flex-col items-center justify-center gap-1 hover:opacity-90 transition cursor-pointer`}
+              >
+                <ImagePlus className={`w-5 h-5 ${palette.text}`} />
+                <span className="text-xs font-medium">
+                  Klik untuk memilih foto
                 </span>
-                <input
-                  ref={uploadInputRef}
-                  type="file"
-                  accept="image/*"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => onFilesSelected(e.target.files)}
-                />
-              </label>
+                <span className={`text-[10px] ${palette.textSecondary}`}>
+                  Bisa pilih foto sekaligus
+                </span>
+              </button>
 
-              {previewUrls.length > 0 && (
-                <div className="space-y-2">
-                  <div className={`flex items-center justify-between text-[11px] ${palette.textSecondary}`}>
-                    <span>Tanggal otomatis sesuai file ({filesToUpload.length} foto)</span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFilesToUpload([]);
-                        setFileTitles([]);
-                        setFileDates([]);
-                        setPreviewUrls([]);
-                        setAllUploadSelected(false);
-                      }}
-                      className={`${palette.text} hover:underline cursor-pointer shrink-0`}
+              {filesToUpload.length > 0 && (
+                <div className="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                  {filesToUpload.map((file, idx) => (
+                    <div
+                      key={`${file.name}-${idx}`}
+                      className={`p-1.5 rounded-xl ${palette.bgSoft} border ${palette.border} flex items-center gap-2`}
                     >
-                      Hapus semua
-                    </button>
-                  </div>
-                  <div className={`grid gap-2.5 ${previewUrls.length === 1 ? 'grid-cols-1' : 'grid-cols-2 sm:grid-cols-3'}`}>
-                    {previewUrls.map((src, idx) => (
-                      <div key={idx} className={`rounded-xl overflow-hidden border ${palette.border} ${palette.bgSoft} flex flex-col`}>
-                        <div className={`relative ${previewUrls.length === 1 ? 'h-44' : 'aspect-square'}`}>
-                          <img src={src} alt={`Preview ${idx + 1}`} className="w-full h-full object-cover object-[50%_22%]" />
-                          {filesToUpload.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => onRemoveSelectedFile(idx)}
-                              className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-black/90 text-white flex items-center justify-center transition cursor-pointer"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-
+                      <img
+                        src={previewUrls[idx]}
+                        alt={file.name}
+                        className={`w-10 h-10 rounded-lg object-cover shrink-0 tone-${form.tone}`}
+                      />
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <input
+                          type="text"
+                          value={fileTitles[idx] || ''}
+                          onChange={(e) => onUpdateIndividualTitle(idx, e.target.value)}
+                          placeholder="Judul foto (opsional)"
+                          className={`w-full h-6 px-2 rounded-lg ${palette.bgCard} border ${palette.border} ${palette.textPrimary} text-[10px] focus:outline-none`}
+                        />
                         <IndoDateInput
                           value={fileDates[idx] || form.date}
-                          onChange={(val) => onUpdateIndividualDate(idx, val)}
-                          showIcon={false}
-                          className={`w-full px-2.5 py-1.5 text-[10px] font-mono ${palette.textPrimary} border-t ${palette.border}`}
+                          iconClass={palette.text}
+                          onChange={(val) => {
+                            if (val) onUpdateIndividualDate(idx, val);
+                          }}
+                          className={`w-full h-6 px-2 rounded-lg ${palette.bgCard} border ${palette.border} ${palette.textPrimary} text-[10px]`}
                         />
-
-                        {filesToUpload.length > 1 && (
-                          <input
-                            type="text"
-                            value={fileTitles[idx] || ''}
-                            onChange={(e) => onUpdateIndividualTitle(idx, e.target.value)}
-                            placeholder="Judul momen (opsional)"
-                            className={`w-full px-2.5 py-1.5 bg-transparent text-[11px] border-t ${palette.border} focus:outline-none`}
-                          />
-                        )}
                       </div>
-                    ))}
-                  </div>
+                      <button
+                        type="button"
+                        onClick={() => onRemoveSelectedFile(idx)}
+                        className="p-1 rounded-lg hover:bg-red-500/15 text-red-500 cursor-pointer shrink-0"
+                        title="Hapus dari daftar"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
-            </>
+            </div>
+          ) : (
+            previewUrls[0] && (
+              <div
+                className={`md:w-[44%] shrink-0 rounded-xl overflow-hidden border ${palette.border} bg-black/30 flex items-center justify-center p-2`}
+              >
+                <img
+                  src={previewUrls[0]}
+                  alt={form.title || 'Preview'}
+                  className={`w-full max-h-44 md:max-h-[320px] object-contain rounded-lg tone-${form.tone}`}
+                />
+              </div>
+            )
           )}
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div>
-              <label className="block text-xs font-semibold mb-1">Tanggal File *</label>
-              <IndoDateInput
-                required
-                value={form.date}
-                iconClass={palette.text}
-                onChange={(val) => {
-                  setForm({ ...form, date: val });
-                  if (val && filesToUpload.length > 0) {
-                    setFileDates(filesToUpload.map((f) => extractFileDateStr(f, val)));
-                  }
-                }}
-                className={`w-full px-3 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs font-medium`}
-              />
-            </div>
-            <div className="sm:col-span-2 sm:col-start-2">
-              <label className="block text-xs font-semibold mb-1">Folder Album</label>
-              <AlbumDropdown
-                value={form.category}
-                albums={allAlbums}
-                palette={palette}
-                onAddAlbum={onAddAlbum}
-                onChange={(val) => setForm({ ...form, category: val })}
-              />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold mb-1">Tone</label>
-              <select
-                value={form.tone}
-                onChange={(e) => setForm({ ...form, tone: e.target.value as Photo['tone'] })}
-                className={`w-full px-3 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs`}
-              >
-                <option value="original" className="bg-zinc-900 text-zinc-100">Asli</option>
-                <option value="bw" className="bg-zinc-900 text-zinc-100">Hitam Putih</option>
-                <option value="vintage" className="bg-zinc-900 text-zinc-100">Vintage</option>
-                <option value="cinematic" className="bg-zinc-900 text-zinc-100">Sinematik</option>
-              </select>
-            </div>
-          </div>
+          {/* KANAN: Input Padat & Rapi */}
+          <div className="flex-1 min-w-0 flex flex-col justify-between gap-2.5">
+            <div className="space-y-2">
+              {/* Baris 1: Tanggal & Tone Warna */}
+              <div className="grid grid-cols-2 gap-2">
+                <div className="w-full">
+                  <label className="block text-[11px] font-semibold mb-1">Tanggal</label>
+                  <IndoDateInput
+                    value={form.date}
+                    iconClass={palette.text}
+                    onChange={(val) => {
+                      if (val) setForm((prev) => ({ ...prev, date: val }));
+                    }}
+                    className={`w-full h-8 px-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-[11px] font-medium`}
+                  />
+                </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-xs font-semibold mb-1">
-                {filesToUpload.length > 1 ? 'Judul Umum (Opsional)' : 'Judul Momen (Opsional)'}
-              </label>
-              <input
-                type="text"
-                placeholder="Kosongkan jika tanpa judul"
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-                className={`w-full px-3.5 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs`}
-              />
-            </div>
-
-            <div>
-              <div className="flex items-center justify-between mb-1">
-                <label className="block text-xs font-semibold">Lokasi Upload</label>
-                <button
-                  type="button"
-                  onClick={onDetectLocation}
-                  disabled={detectingLocation}
-                  className={`inline-flex items-center gap-1 text-[10px] font-semibold ${palette.text} hover:underline cursor-pointer disabled:opacity-50`}
-                >
-                  {detectingLocation ? (
-                    <>
-                      <Loader2 className="w-3 h-3 animate-spin" /> Mendeteksi...
-                    </>
-                  ) : (
-                    <>
-                      <LocateFixed className="w-3 h-3" /> Deteksi Lokasi
-                    </>
-                  )}
-                </button>
+                <div className="w-full">
+                  <label className="block text-[11px] font-semibold mb-1">Tone Warna</label>
+                  <div className="relative w-full">
+                    <select
+                      value={form.tone}
+                      onChange={(e) =>
+                        setForm((prev) => ({ ...prev, tone: e.target.value as Photo['tone'] }))
+                      }
+                      className={`appearance-none w-full h-8 pl-2.5 pr-7 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-[11px] font-medium cursor-pointer focus:outline-none transition`}
+                    >
+                      <option value="original" className="bg-zinc-900 text-zinc-100">
+                        Asli
+                      </option>
+                      <option value="bw" className="bg-zinc-900 text-zinc-100">
+                        Hitam Putih
+                      </option>
+                      <option value="vintage" className="bg-zinc-900 text-zinc-100">
+                        Vintage
+                      </option>
+                      <option value="cinematic" className="bg-zinc-900 text-zinc-100">
+                        Sinematik
+                      </option>
+                    </select>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 ${palette.text} pointer-events-none z-10 absolute right-2 top-1/2 -translate-y-1/2`}
+                    />
+                  </div>
+                </div>
               </div>
-              <input
-                type="text"
-                placeholder={detectingLocation ? 'Mendeteksi lokasi otomatis...' : 'Lokasi otomatis / ketik manual'}
-                value={form.location}
-                onChange={(e) => setForm({ ...form, location: e.target.value })}
-                className={`w-full px-3.5 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs`}
-              />
-              {form.coords && (
-                <p className={`text-[10px] font-mono ${palette.textSecondary} mt-1`}>
-                  Koordinat: {form.coords}
-                </p>
-              )}
+
+              {/* Baris 2: Nama Album */}
+              <div className="w-full relative" ref={albumBoxRef}>
+                <label className="block text-[11px] font-semibold mb-1">Nama Album</label>
+                <div className="relative w-full">
+                  <input
+                    type="text"
+                    value={albumOpen ? albumQuery : form.category}
+                    onFocus={() => {
+                      setAlbumQuery('');
+                      setAlbumOpen(true);
+                    }}
+                    onChange={(e) => {
+                      setAlbumQuery(e.target.value);
+                      setAlbumOpen(true);
+                    }}
+                    placeholder="Pilih atau buat album baru"
+                    className={`w-full h-8 pl-2.5 pr-7 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-xs font-medium focus:outline-none transition`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!albumOpen) setAlbumQuery('');
+                      setAlbumOpen((prev) => !prev);
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 cursor-pointer"
+                    tabIndex={-1}
+                  >
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 ${palette.text} transition-transform ${
+                        albumOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
+
+                {albumOpen && (
+                  <div
+                    className={`absolute left-0 right-0 mt-1 z-30 rounded-xl border ${palette.border} ${palette.bgCard} shadow-2xl overflow-hidden max-h-36 overflow-y-auto`}
+                  >
+                    {filteredAlbums.map((alb) => {
+                      const isSelected = alb.toLowerCase() === form.category.trim().toLowerCase();
+                      return (
+                        <button
+                          key={alb}
+                          type="button"
+                          onClick={() => {
+                            setForm((prev) => ({ ...prev, category: alb }));
+                            setAlbumQuery('');
+                            setAlbumOpen(false);
+                          }}
+                          className={`w-full px-3 py-1.5 text-left text-xs font-medium transition cursor-pointer flex items-center justify-between ${
+                            isSelected
+                              ? `${palette.bgSoft} ${palette.text}`
+                              : `${palette.textPrimary} hover:bg-white/10`
+                          }`}
+                        >
+                          <span className="truncate">{alb}</span>
+                        </button>
+                      );
+                    })}
+
+                    {typedAlbum && !albumExists && (
+                      <button
+                        type="button"
+                        disabled={addingAlbum}
+                        onClick={handleQuickAddAlbum}
+                        className={`w-full px-3 py-1.5 text-left text-xs font-semibold flex items-center gap-2 border-t ${palette.border} ${palette.text} hover:bg-white/10 transition cursor-pointer disabled:opacity-50`}
+                      >
+                        {addingAlbum ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                        ) : (
+                          <FolderPlus className="w-3.5 h-3.5 shrink-0" />
+                        )}
+                        <span className="truncate">Tambah folder &quot;{typedAlbum}&quot;</span>
+                      </button>
+                    )}
+
+                    {filteredAlbums.length === 0 && !typedAlbum && (
+                      <div className={`px-3 py-2 text-[11px] ${palette.textSecondary}`}>
+                        Belum ada folder. Ketik nama folder baru di atas.
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Baris 3: Judul Momen & Nama File (sejajar saat Edit) */}
+              <div className={isEdit ? 'grid grid-cols-1 sm:grid-cols-2 gap-2' : 'w-full'}>
+                <div className="w-full">
+                  <label className="block text-[11px] font-semibold mb-1">Judul Momen</label>
+                  <input
+                    type="text"
+                    value={form.title}
+                    onChange={(e) => setForm((prev) => ({ ...prev, title: e.target.value }))}
+                    placeholder="Masukan judul momen"
+                    className={`w-full h-8 px-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
+                  />
+                </div>
+
+                {isEdit && (
+                  <div className="w-full">
+                    <label className="block text-[11px] font-semibold mb-1">Nama File</label>
+                    <input
+                      type="text"
+                      value={form.camera}
+                      onChange={(e) => setForm((prev) => ({ ...prev, camera: e.target.value }))}
+                      placeholder="Nama file foto..."
+                      className={`w-full h-8 px-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
+                    />
+                  </div>
+                )}
+              </div>
+
+              {/* Baris 4: Lokasi */}
+              <div className="w-full">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-semibold">Lokasi</label>
+                  <button
+                    type="button"
+                    onClick={onDetectLocation}
+                    disabled={detectingLocation}
+                    className={`inline-flex items-center gap-1 text-[10px] font-semibold ${palette.text} cursor-pointer disabled:opacity-50`}
+                  >
+                    {detectingLocation ? (
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                    ) : (
+                      <MapPin className="w-3 h-3" />
+                    )}
+                    <span>{detectingLocation ? 'Mendeteksi...' : 'Deteksi GPS'}</span>
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={form.location}
+                  onChange={(e) => setForm((prev) => ({ ...prev, location: e.target.value }))}
+                  placeholder="Masukan lokasi momen"
+                  className={`w-full h-8 px-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
+                />
+              </div>
+
+              {/* Baris 5: Cerita Momen */}
+              <div className="w-full">
+                <label className="block text-[11px] font-semibold mb-1">Cerita Momen</label>
+                <textarea
+                  rows={2}
+                  value={form.description}
+                  onChange={(e) => setForm((prev) => ({ ...prev, description: e.target.value }))}
+                  placeholder="Tulis catatan singkat tentang momen ini..."
+                  className={`w-full px-2.5 py-1.5 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-xs leading-relaxed resize-none focus:outline-none transition`}
+                />
+              </div>
             </div>
-          </div>
 
-          <textarea
-            rows={3}
-            placeholder="Cerita di balik foto ini..."
-            value={form.description}
-            onChange={(e) => setForm({ ...form, description: e.target.value })}
-            className={`w-full px-3.5 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs`}
-          />
-
-          <div className="flex items-center justify-between gap-2 pt-2">
-            <span className={`text-xs font-mono ${palette.textSecondary} truncate`}>{uploadProgress}</span>
-            <div className="flex items-center gap-2 shrink-0">
-              <button type="button" onClick={onClose} className={neutralBtnClass}>
+            {/* Tombol Aksi: Sejajar Kiri (Batal) & Kanan (Upload / Simpan) */}
+            <div className={`pt-2.5 border-t ${palette.border} grid grid-cols-2 gap-2`}>
+              <button
+                type="button"
+                onClick={onClose}
+                disabled={uploading}
+                className="w-full h-9 flex items-center justify-center rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm transition cursor-pointer disabled:opacity-60 touch-manipulation [-webkit-tap-highlight-color:transparent]"
+              >
                 Batal
               </button>
+
               <button
                 type="submit"
                 disabled={uploading}
-                className={`${neutralBtnClass} px-5 py-2 disabled:opacity-50 ${uploading ? `${palette.bg} text-white border-transparent` : ''}`}
+                className={`w-full h-9 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold ${palette.bg} text-white hover:opacity-90 shadow-sm transition cursor-pointer disabled:opacity-60 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
               >
-                {uploading
-                  ? 'Menyimpan...'
-                  : editingPhoto
-                  ? 'Simpan Perubahan'
-                  : filesToUpload.length > 1
-                  ? `Upload ${filesToUpload.length} Foto`
-                  : 'Simpan ke Pixora'}
+                {uploading ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
+                    <span className="truncate">{uploadProgress || 'Menyimpan...'}</span>
+                  </>
+                ) : (
+                  <span>{isEdit ? 'Simpan' : 'Upload Foto'}</span>
+                )}
               </button>
             </div>
           </div>

@@ -6,9 +6,9 @@ import {
   Plus, ShieldCheck, LogOut, Sun, Moon,
   Calendar, Search, ArrowDownUp, LayoutGrid, Columns3,
   CalendarRange, Heart, Bookmark, MapPin, Pencil, Trash2, X, ChevronLeft,
-  ChevronRight, Play, Pause, ZoomIn, RotateCcw,
+  ChevronRight, RotateCcw,
   CheckSquare, Square, Download, CameraOff, Settings,
-  ChevronDown, FolderPlus, Loader2, Folder, Info, ThumbsUp,
+  ChevronDown, FolderPlus, Loader2, Folder, ThumbsUp,
   MessageCircle, Forward, Send, Copy, ExternalLink, MoreHorizontal
 } from 'lucide-react';
 import {
@@ -129,6 +129,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   const [carouselIndex, setCarouselIndex] = useState<number | null>(null);
   const [carouselZoom, setCarouselZoom] = useState<number>(1);
+  const [carouselPan, setCarouselPan] = useState({ x: 0, y: 0 });
+  const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
+  const dragStartRef = useRef({ x: 0, y: 0 });
+
   const [showCarouselInfo, setShowCarouselInfo] = useState(false);
   const [activeCommentPhotoId, setActiveCommentPhotoId] = useState<string | null>(null);
   const [activeEmotePickerId, setActiveEmotePickerId] = useState<string | null>(null);
@@ -139,7 +143,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const [userReactions, setUserReactions] = useState<Record<string, UserPhotoReaction>>({});
   const [photoComments, setPhotoComments] = useState<Record<string, PhotoCommentItem[]>>({});
   const [commentInput, setCommentInput] = useState('');
-  const [slideshow, setSlideshow] = useState(false);
   const [inlineSaved, setInlineSaved] = useState(false);
 
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -415,7 +418,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     const userReact = userReactions[getReactionKeyForUser(photo.id)];
     const isLikedByUser = Boolean(userReact);
     const commentsList = photoComments[photo.id] || [];
+    const hasComments = commentsList.length > 0;
     const isCommentOpen = activeCommentPhotoId === photo.id;
+    const isCommentHighlighted = isCommentOpen || hasComments;
     const isEmoteOpen = activeEmotePickerId === photo.id;
     const isShareOpen = activeShareMenuId === photo.id;
     const selectedEmoteObj = EMOTE_OPTIONS.find((em) => em.key === userReact?.emoteKey);
@@ -424,8 +429,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     return (
       <div
         onClick={(e) => e.stopPropagation()}
-        className="relative z-30 flex flex-col items-center gap-2 pb-1 shrink-0"
+        className="relative z-30 flex flex-col items-center gap-2.5 shrink-0"
       >
+        {/* LIKE & EMOTE */}
         <div
           className="relative flex flex-col items-center"
           onMouseEnter={() => {
@@ -441,7 +447,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           }}
         >
           {isEmoteOpen && (
-            <div className="absolute left-full ml-2 bottom-0 z-40 flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-zinc-900/90 backdrop-blur-2xl border border-white/15 shadow-2xl animate-modal">
+            <div className="absolute right-full mr-2.5 bottom-0 z-50 flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-zinc-900/95 backdrop-blur-2xl border border-white/15 shadow-2xl animate-modal">
               {EMOTE_OPTIONS.map((emo) => {
                 const count = emoteMap[emo.key] || 0;
                 const isCurrentChoice = userReact?.emoteKey === emo.key;
@@ -456,7 +462,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     }`}
                   >
                     <span className="text-lg sm:text-xl leading-none">{emo.emoji}</span>
-                    <span className="text-[9px] font-semibold text-zinc-200 mt-1 leading-none">
+                    <span className="text-[9px] font-semibold text-zinc-200 mt-1 leading-none whitespace-nowrap">
                       {emo.label}
                     </span>
                     {count > 0 && (
@@ -486,19 +492,26 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
             className="w-8 h-8 flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
           >
             {selectedEmoteObj && isLikedByUser && selectedEmoteObj.key !== 'like' ? (
-              <span className="text-base leading-none">{selectedEmoteObj.emoji}</span>
+              <span className="text-base leading-none drop-shadow">{selectedEmoteObj.emoji}</span>
             ) : (
               <ThumbsUp
                 strokeWidth={2.2}
-                className={`w-5 h-5 ${isLikedByUser ? `fill-current ${palette.text}` : palette.text}`}
+                className={`w-5 h-5 drop-shadow transition-colors ${
+                  isLikedByUser ? `fill-current ${palette.text}` : 'text-white'
+                }`}
               />
             )}
           </button>
-          <span className="text-[11px] font-mono font-bold text-white leading-none -mt-0.5 drop-shadow">
+          <span
+            className={`text-[11px] font-mono font-bold leading-none -mt-0.5 drop-shadow transition-colors ${
+              isLikedByUser ? palette.text : 'text-white'
+            }`}
+          >
             {formatCountBadge(likeDisplay)}
           </span>
         </div>
 
+        {/* KOMENTAR (otomatis berwarna tema jika ada komentar atau terbuka) */}
         <div className="flex flex-col items-center">
           <button
             type="button"
@@ -509,61 +522,89 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               setShowCarouselInfo(false);
               setActiveCommentPhotoId((prev) => (prev === photo.id ? null : photo.id));
             }}
-            title="Komentar"
+            title={hasComments ? `${commentsList.length} Komentar` : 'Komentar'}
             className="w-8 h-8 flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
           >
             <MessageCircle
               strokeWidth={2.2}
-              className={`w-5 h-5 ${isCommentOpen ? palette.text : 'text-white'}`}
+              className={`w-5 h-5 drop-shadow transition-colors ${
+                isCommentHighlighted ? palette.text : 'text-white'
+              } ${hasComments ? 'fill-current/20' : ''}`}
             />
           </button>
           <span
-            className={`text-[11px] font-mono font-bold leading-none mt-0.5 drop-shadow ${
-              isCommentOpen ? palette.text : 'text-white'
+            className={`text-[11px] font-mono font-bold leading-none mt-0.5 drop-shadow transition-colors ${
+              isCommentHighlighted ? palette.text : 'text-white'
             }`}
           >
             {formatCountBadge(commentsList.length)}
           </span>
         </div>
 
+        {/* SHARE */}
         <div className="relative flex flex-col items-center">
           {isShareOpen && (
-            <div className="absolute left-full ml-2 bottom-0 z-40 w-48 rounded-2xl bg-zinc-900/90 backdrop-blur-2xl border border-white/15 p-2 shadow-2xl space-y-1 animate-modal">
+            <div className="absolute right-full mr-2.5 bottom-0 z-50 w-52 rounded-2xl bg-zinc-900/95 backdrop-blur-2xl border border-white/15 p-2 shadow-2xl space-y-1 animate-modal">
               <div className="px-2.5 py-1 text-[10px] font-mono uppercase tracking-wider text-zinc-400">
                 Bagikan ke
               </div>
-              <button
-                type="button"
-                onClick={() => handleShareToSocial('whatsapp', photo)}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
-              >
-                <span>WhatsApp</span>
-                <ExternalLink className={`w-3.5 h-3.5 ${palette.text}`} />
-              </button>
-              <button
-                type="button"
-                onClick={() => handleShareToSocial('threads', photo)}
-                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
-              >
-                <span>Threads</span>
-                <ExternalLink className={`w-3.5 h-3.5 ${palette.text}`} />
-              </button>
+
               <button
                 type="button"
                 onClick={() => handleShareToSocial('facebook', photo)}
                 className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
               >
-                <span>Facebook</span>
+                <span className="flex items-center gap-2.5">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-[#1877F2] shrink-0" aria-hidden="true">
+                    <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
+                  </svg>
+                  <span>Facebook</span>
+                </span>
                 <ExternalLink className={`w-3.5 h-3.5 ${palette.text}`} />
               </button>
+
               <button
                 type="button"
                 onClick={() => handleShareToSocial('instagram', photo)}
                 className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
               >
-                <span>Instagram</span>
+                <span className="flex items-center gap-2.5">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-[#E4405F] shrink-0" aria-hidden="true">
+                    <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
+                  </svg>
+                  <span>Instagram</span>
+                </span>
                 <ExternalLink className={`w-3.5 h-3.5 ${palette.text}`} />
               </button>
+
+              <button
+                type="button"
+                onClick={() => handleShareToSocial('threads', photo)}
+                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white shrink-0" aria-hidden="true">
+                    <path d="M12.186 24h-.007c-3.581-.024-6.334-1.205-8.184-3.509C2.35 18.44 1.5 15.586 1.472 12.01v-.017c.03-3.579.879-6.43 2.525-8.482C5.845 1.205 8.6.024 12.18 0h.014c2.746.02 5.043.725 6.826 2.098 1.677 1.29 2.858 3.13 3.509 5.467l-2.04.569c-1.104-3.96-3.898-5.984-8.304-6.015-2.91.022-5.11.936-6.54 2.717C4.307 6.504 3.616 8.914 3.589 12c.027 3.086.718 5.496 2.057 7.164 1.43 1.783 3.631 2.698 6.54 2.717 2.623-.02 4.358-.631 5.8-2.045 1.647-1.613 1.618-3.593 1.09-4.798-.31-.71-.873-1.3-1.634-1.75-.192 1.352-.622 2.446-1.284 3.272-.886 1.102-2.14 1.704-3.73 1.79-1.202.065-2.361-.218-3.259-.801-1.063-.689-1.685-1.74-1.752-2.964-.065-1.19.408-2.285 1.33-3.082.88-.76 2.119-1.207 3.583-1.291a13.853 13.853 0 0 1 3.02.142c-.126-.742-.375-1.332-.75-1.757-.513-.586-1.308-.883-2.359-.89h-.029c-.844 0-1.992.232-2.721 1.32l-1.757-1.18c.98-1.454 2.568-2.256 4.478-2.256h.044c3.194.02 5.097 1.975 5.287 5.388.108.046.216.094.321.142 1.49.7 2.58 1.761 3.154 3.07.797 1.82.871 4.79-1.548 7.158-1.85 1.81-4.094 2.628-7.277 2.65Zm1.003-11.69c-.242 0-.487.007-.739.021-1.836.103-2.98.946-2.916 2.143.067 1.256 1.452 1.839 2.784 1.767 1.224-.065 2.818-.543 3.086-3.71a10.5 10.5 0 0 0-2.215-.221z" />
+                  </svg>
+                  <span>Threads</span>
+                </span>
+                <ExternalLink className={`w-3.5 h-3.5 ${palette.text}`} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => handleShareToSocial('whatsapp', photo)}
+                className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
+              >
+                <span className="flex items-center gap-2.5">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-[#25D366] shrink-0" aria-hidden="true">
+                    <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.01c-.24.68-1.42 1.31-1.95 1.38-.5.07-1.13.1-1.82-.12-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.94-4.38-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.26-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.89 2.15.07.15.12.32.02.51-.1.19-.15.32-.29.48-.15.17-.3.38-.43.51-.15.14-.3.3-.13.59.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.39-.24.65-.14.27.1 1.69.8 1.98.94.29.15.48.22.55.34.07.12.07.7-.17 1.38z" />
+                  </svg>
+                  <span>WhatsApp</span>
+                </span>
+                <ExternalLink className={`w-3.5 h-3.5 ${palette.text}`} />
+              </button>
+
               <div className="pt-1 mt-1 border-t border-white/10 flex items-center gap-1">
                 <button
                   type="button"
@@ -596,14 +637,20 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
             title="Bagikan Foto"
             className="w-8 h-8 flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
           >
-            <Forward strokeWidth={2.2} className={`w-5 h-5 ${palette.text}`} />
+            <Forward
+              strokeWidth={2.2}
+              className={`w-5 h-5 drop-shadow transition-colors ${
+                isShareOpen ? palette.text : 'text-white'
+              }`}
+            />
           </button>
         </div>
 
+        {/* TITIK 3 / OPSI LAINNYA */}
         {!compact && (
           <div className="relative flex flex-col items-center">
             {showMoreActionsMenu && (
-              <div className="absolute left-full ml-2 bottom-0 z-40 w-44 rounded-2xl bg-zinc-900/90 backdrop-blur-2xl border border-white/15 p-1.5 shadow-2xl space-y-1 animate-modal">
+              <div className="absolute right-full mr-2.5 bottom-0 z-50 w-44 rounded-2xl bg-zinc-900/95 backdrop-blur-2xl border border-white/15 p-1.5 shadow-2xl space-y-1 animate-modal">
                 <button
                   type="button"
                   disabled={downloadingId === photo.id}
@@ -629,6 +676,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         setShowMoreActionsMenu(false);
                         setCarouselIndex(null);
                         setCarouselZoom(1);
+                        setCarouselPan({ x: 0, y: 0 });
                         setShowCarouselInfo(false);
                         setActiveCommentPhotoId(null);
                         openModal(photo);
@@ -665,7 +713,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               title="Opsi Lainnya"
               className="w-8 h-8 flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
             >
-              <MoreHorizontal strokeWidth={2.2} className={`w-5 h-5 ${palette.text}`} />
+              <MoreHorizontal
+                strokeWidth={2.2}
+                className={`w-5 h-5 drop-shadow transition-colors ${
+                  showMoreActionsMenu ? palette.text : 'text-white'
+                }`}
+              />
             </button>
           </div>
         )}
@@ -673,8 +726,39 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     );
   };
 
-  const cycleCarouselZoom = () => {
-    setCarouselZoom((prev) => (prev >= 4 ? 1 : prev + 1));
+  const handleCarouselWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const step = 0.25;
+    setCarouselZoom((prev) => {
+      const next = e.deltaY < 0 ? prev + step : prev - step;
+      const clamped = Math.min(4, Math.max(1, Number(next.toFixed(2))));
+      if (clamped === 1) setCarouselPan({ x: 0, y: 0 });
+      return clamped;
+    });
+  };
+
+  const handlePhotoMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (carouselZoom <= 1 || e.button !== 0) return;
+    e.preventDefault();
+    setIsDraggingPhoto(true);
+    dragStartRef.current = {
+      x: e.clientX - carouselPan.x,
+      y: e.clientY - carouselPan.y,
+    };
+  };
+
+  const handlePhotoMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isDraggingPhoto || carouselZoom <= 1) return;
+    setCarouselPan({
+      x: e.clientX - dragStartRef.current.x,
+      y: e.clientY - dragStartRef.current.y,
+    });
+  };
+
+  const handlePhotoMouseUp = () => {
+    setIsDraggingPhoto(false);
   };
 
   const toggleAlbumCollapse = (albumName: string) => {
@@ -763,7 +847,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   }, []);
 
   const persistAlbums = useCallback((next: string[]) => {
-    const cleaned = next.filter((a: string) => a.toLowerCase() !== 'umum' && a.toLowerCase() !== 'publik');
+    const cleaned = next.filter((a) => a.toLowerCase() !== 'umum' && a.toLowerCase() !== 'publik');
     setAlbumList(cleaned);
     try {
       localStorage.setItem('pixora_albums_v3', JSON.stringify(cleaned));
@@ -1281,12 +1365,14 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   }, [photos, driveFileNames, quickFilter, todayStr, sevenDaysAgoStr, selectedDate, selectedMonth, rangeStart, rangeEnd, selectedAlbum, selectedLocation, searchQuery, sortOrder]);
 
   useEffect(() => {
-    if (!slideshow || carouselIndex === null || filteredPhotos.length <= 1) return;
+    if (carouselIndex === null || filteredPhotos.length <= 1) return;
     const timer = setInterval(() => {
       setCarouselIndex((prev) => (prev === null ? null : (prev + 1) % filteredPhotos.length));
+      setCarouselZoom(1);
+      setCarouselPan({ x: 0, y: 0 });
     }, 3500);
     return () => clearInterval(timer);
-  }, [slideshow, carouselIndex, filteredPhotos.length]);
+  }, [carouselIndex, filteredPhotos.length]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -1296,8 +1382,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
       if (e.key === 'Escape') {
         setCarouselIndex(null);
-        setSlideshow(false);
         setCarouselZoom(1);
+        setCarouselPan({ x: 0, y: 0 });
         setShowCarouselInfo(false);
         setActiveCommentPhotoId(null);
         setActiveEmotePickerId(null);
@@ -1307,12 +1393,14 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         if (e.key === 'ArrowLeft') {
           setCarouselIndex((prev) => (prev === null ? null : (prev - 1 + filteredPhotos.length) % filteredPhotos.length));
           setCarouselZoom(1);
+          setCarouselPan({ x: 0, y: 0 });
           setActiveEmotePickerId(null);
           setActiveShareMenuId(null);
           setShowMoreActionsMenu(false);
         } else if (e.key === 'ArrowRight') {
           setCarouselIndex((prev) => (prev === null ? null : (prev + 1) % filteredPhotos.length));
           setCarouselZoom(1);
+          setCarouselPan({ x: 0, y: 0 });
           setActiveEmotePickerId(null);
           setActiveShareMenuId(null);
           setShowMoreActionsMenu(false);
@@ -1338,6 +1426,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         setCarouselIndex((carouselIndex - 1 + filteredPhotos.length) % filteredPhotos.length);
       }
       setCarouselZoom(1);
+      setCarouselPan({ x: 0, y: 0 });
       setActiveEmotePickerId(null);
       setActiveShareMenuId(null);
       setShowMoreActionsMenu(false);
@@ -1664,8 +1753,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         await deleteFilesFromGoogleDrive([photo.drive_url]);
       }
       setCarouselIndex(null);
-      setSlideshow(false);
       setCarouselZoom(1);
+      setCarouselPan({ x: 0, y: 0 });
       setShowCarouselInfo(false);
       setActiveCommentPhotoId(null);
       setActiveEmotePickerId(null);
@@ -1690,15 +1779,16 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setSelectedIds(new Set());
   };
 
-  const bulkUpdate = async (updates: Partial<Photo>, successMsg: string) => {
-    const ids = Array.from(selectedIds);
-    if (!ids.length) return;
-    const { error } = await supabase.from('photos').update(updates).in('id', ids);
-    if (error) showToast('Beberapa foto gagal diperbarui (cek izin akses).');
-    else {
-      setPhotos((prev) => prev.map((p) => (selectedIds.has(p.id) ? { ...p, ...updates } : p)));
-      showToast(successMsg);
+  const isAllFilteredSelected =
+  filteredPhotos.length > 0 &&
+  filteredPhotos.every((p) => selectedIds.has(p.id));
+
+  const toggleSelectAll = () => {
+    if (isAllFilteredSelected) {
       exitSelection();
+    } else {
+      setSelectedIds(new Set(filteredPhotos.map((p) => p.id)));
+      setSelectionMode(true);
     }
   };
 
@@ -1758,15 +1848,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
 
   const activeCarouselPhoto = carouselIndex !== null ? filteredPhotos[carouselIndex] : null;
-  const prevCarouselPhoto =
-    carouselIndex !== null && filteredPhotos.length > 1
-      ? filteredPhotos[(carouselIndex - 1 + filteredPhotos.length) % filteredPhotos.length]
-      : null;
-  const nextCarouselPhoto =
-    carouselIndex !== null && filteredPhotos.length > 1
-      ? filteredPhotos[(carouselIndex + 1) % filteredPhotos.length]
-      : null;
-
   const activeCommentPhoto = activeCommentPhotoId
     ? photos.find((p) => p.id === activeCommentPhotoId) || activeCarouselPhoto
     : null;
@@ -1793,6 +1874,17 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   const hasActiveFilter = quickFilter !== 'all' || selectedAlbum !== 'Semua' || selectedLocation !== 'Semua' || searchQuery !== '';
 
+  const openPhotoPreview = (photo: Photo, idx: number) => {
+    setCarouselZoom(1);
+    setCarouselPan({ x: 0, y: 0 });
+    setShowCarouselInfo(false);
+    setActiveCommentPhotoId(photo.id);
+    setActiveEmotePickerId(null);
+    setActiveShareMenuId(null);
+    setShowMoreActionsMenu(false);
+    setCarouselIndex(idx);
+  };
+
   return (
     <div className={darkMode ? 'dark' : ''}>
       <div
@@ -1811,8 +1903,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </div>
         )}
 
+        {/* TOPBAR (Ukuran Tombol Proporsional) */}
         <header className={`relative shrink-0 sticky top-0 z-30 ${palette.bgCard} border-b ${palette.border} pt-[max(0.25rem,env(safe-area-inset-top))]`}>
-          <div className="w-full px-3 sm:px-6 h-13 sm:h-16 flex items-center justify-between gap-2">
+          <div className="w-full px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl overflow-hidden shadow-md ring-1 ring-white/20 shrink-0">
                 <img src="/icon.jpg" alt="Pixora" className="w-full h-full object-cover" />
@@ -1832,9 +1925,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 <button
                   onClick={onOpenAdmin}
                   title="Panel Admin"
-                  className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold ${neutralHeaderBtnClass}`}
+                  className={`h-9 sm:h-10 px-2.5 sm:px-3.5 flex items-center justify-center gap-1.5 text-xs font-semibold ${neutralHeaderBtnClass}`}
                 >
-                  <ShieldCheck className={`w-4 h-4 ${palette.text}`} />
+                  <ShieldCheck className={`w-4 h-4 ${palette.text} shrink-0`} />
                   <span className="hidden sm:inline">Admin</span>
                 </button>
               )}
@@ -1842,7 +1935,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <button
                 onClick={toggleTheme}
                 title={darkMode ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
-                className={`p-2 sm:p-2.5 ${neutralHeaderBtnClass}`}
+                className={`w-9 h-9 sm:w-10 sm:h-10 flex items-center justify-center ${neutralHeaderBtnClass}`}
               >
                 {darkMode ? (
                   <Sun className={`w-4 h-4 ${palette.text}`} />
@@ -1854,7 +1947,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <button
                 onClick={() => setShowSettings(true)}
                 title="Pengaturan Pixora"
-                className={`hidden lg:flex p-2.5 rounded-xl border transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
+                className={`hidden lg:flex w-10 h-10 items-center justify-center rounded-xl border transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                   showSettings
                     ? `${palette.bg} text-white border-transparent`
                     : `${palette.border} ${palette.bgCard} ${palette.text} hover:opacity-90`
@@ -1866,9 +1959,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <button
                 onClick={onLogout}
                 title="Keluar Akun"
-                className={`flex items-center gap-1.5 p-2 sm:px-3 sm:py-2.5 text-xs font-semibold ${neutralHeaderBtnClass}`}
+                className={`h-9 sm:h-10 w-9 sm:w-auto px-0 sm:px-3.5 flex items-center justify-center gap-1.5 text-xs font-semibold ${neutralHeaderBtnClass}`}
               >
-                <LogOut className={`w-4 h-4 ${palette.text}`} />
+                <LogOut className={`w-4 h-4 ${palette.text} shrink-0`} />
                 <span className="hidden md:inline">Keluar</span>
               </button>
             </div>
@@ -1907,38 +2000,27 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           />
 
           <section className="flex-1 w-full min-w-0 flex flex-col lg:h-full lg:overflow-hidden gap-2.5 sm:gap-4 lg:gap-5">
-            <div className={`shrink-0 ${palette.bgCard} rounded-2xl sm:rounded-3xl border ${palette.border} p-3 sm:p-5 space-y-2.5 sm:space-y-3.5 shadow-sm`}>
+            {/* HEADER FILTER (Rapi tanpa card bersarang) */}
+            <div className={`shrink-0 ${palette.bgCard} rounded-2xl sm:rounded-3xl border ${palette.border} p-3 sm:p-4 space-y-2.5 sm:space-y-3 shadow-sm`}>
+              {/* BARIS 1: Semua, Favorit, Trianah di KIRI ATAS + View Mode di KANAN ATAS */}
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
-                <div>
-                  <h2 className={`font-editorial font-bold text-base sm:text-[26px] ${palette.textPrimary} leading-tight`}>
-                    {quickFilter === 'date' && selectedDate
-                      ? formatTanggalLengkap(selectedDate)
-                      : quickFilter === 'today'
-                      ? `Hari Ini (${formatTanggalIndo(todayStr)})`
-                      : quickFilter === '7days'
-                      ? 'Momen 7 Hari Terakhir'
-                      : quickFilter === 'range'
-                      ? `${rangeStart ? formatTanggalIndo(rangeStart) : 'Awal'} — ${rangeEnd ? formatTanggalIndo(rangeEnd) : 'Sekarang'}`
-                      : quickFilter === 'month' && selectedMonth
-                      ? `Arsip ${NAMA_BULAN[Number(selectedMonth.split('-')[1]) - 1]} ${selectedMonth.split('-')[0]}`
-                      : selectedAlbum === 'Favorit'
-                      ? 'Album Favorit'
-                      : selectedAlbum !== 'Semua'
-                      ? `Album ${selectedAlbum}`
-                      : 'Semua Momen Bersama'}
-                  </h2>
-                  <p className={`text-[11px] sm:text-xs ${palette.textSecondary} mt-0.5 hidden sm:block`}>
-                    {viewMode === 'masonry'
-                      ? 'Masonry View — rasio asli foto tersusun dinamis tanpa terpotong.'
-                      : viewMode === 'grid'
-                      ? 'Uniform Grid — kotak seragam full-frame dengan komposisi proporsional.'
-                      : viewMode === 'timeline'
-                      ? 'Timeline View — jurnal kronologis berurutan.'
-                      : 'Album Hierarchy — struktur folder album yang dapat dibuka dan ditutup.'}
-                  </p>
+                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 min-w-0 flex-1">
+                  {filterAlbumPills.map((alb) => (
+                    <button
+                      key={alb}
+                      onClick={() => setSelectedAlbum(alb)}
+                      className={`px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
+                        selectedAlbum === alb
+                          ? `${palette.bg} text-white shadow-sm`
+                          : `${palette.bgSoft} ${palette.textSecondary} hover:opacity-85`
+                      }`}
+                    >
+                      {alb}
+                    </button>
+                  ))}
                 </div>
 
-                <div className={`${palette.bgSoft} p-1 rounded-xl grid grid-cols-4 sm:flex items-center justify-between sm:justify-start border ${palette.border} w-full sm:w-auto`}>
+                <div className={`${palette.bgSoft} p-1 rounded-xl grid grid-cols-4 sm:flex items-center justify-between sm:justify-start border ${palette.border} w-full sm:w-auto shrink-0`}>
                   {([
                     ['masonry', Columns3, 'Masonry'],
                     ['grid', LayoutGrid, 'Grid'],
@@ -1964,10 +2046,11 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 </div>
               </div>
 
-              <div className={`flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2.5 sm:pt-3 border-t ${palette.border}`}>
-                <div className="flex items-center gap-1.5 flex-1 min-w-0">
+              {/* BARIS 2: Search (kecil & rata kanan), Lokasi, Terbaru, Album, Tambah Momen, Pilih, Reset */}
+              <div className={`flex flex-col sm:flex-row items-stretch sm:items-center sm:justify-end gap-2 pt-2.5 border-t ${palette.border}`}>
+                <div className="flex items-center w-full sm:w-auto sm:max-w-[240px] lg:max-w-[260px]">
                   <div className="relative flex-1 min-w-0">
-                    <Search className={`w-3.5 h-3.5 ${palette.text} absolute left-3 top-1/2 -translate-y-1/2`} />
+                    <Search className={`w-3.5 h-3.5 ${palette.text} pointer-events-none z-10 absolute left-3 top-1/2 -translate-y-1/2`} />
                     <input
                       ref={searchInputRef}
                       type="text"
@@ -1977,32 +2060,33 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       className={`w-full pl-8 pr-3 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
                     />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => searchInputRef.current?.focus()}
-                    className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 border ${palette.border} transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
-                  >
-                    <Search className={`w-3.5 h-3.5 ${palette.text}`} />
-                    <span>Cari</span>
-                  </button>
                 </div>
 
-                <div className="grid grid-cols-3 sm:flex items-center gap-1.5 sm:gap-2 shrink-0">
-                  <select
-                    value={selectedLocation}
-                    onChange={(e) => setSelectedLocation(e.target.value)}
-                    className={`px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} cursor-pointer truncate sm:max-w-[170px]`}
-                  >
-                    <option value="Semua" className="bg-zinc-900 text-zinc-100">Lokasi ({uniqueLocations.length})</option>
-                    {uniqueLocations.map((loc) => (
-                      <option key={loc} value={loc} className="bg-zinc-900 text-zinc-100">{loc}</option>
-                    ))}
-                  </select>
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
+                  <div className="relative shrink-0">
+                    <select
+                      value={selectedLocation}
+                      onChange={(e) => setSelectedLocation(e.target.value)}
+                      className={`appearance-none w-full pl-2.5 sm:pl-3 pr-7 sm:pr-8 py-2 rounded-xl text-[11px] sm:text-xs font-semibold ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} cursor-pointer truncate sm:max-w-[160px] focus:outline-none`}
+                    >
+                      <option value="Semua" className="bg-zinc-900 text-zinc-100">
+                        Lokasi ({uniqueLocations.length})
+                      </option>
+                      {uniqueLocations.map((loc) => (
+                        <option key={loc} value={loc} className="bg-zinc-900 text-zinc-100">
+                          {loc}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown
+                      className={`w-3.5 h-3.5 ${palette.text} pointer-events-none z-10 absolute right-2 sm:right-2.5 top-1/2 -translate-y-1/2`}
+                    />
+                  </div>
 
                   <button
                     type="button"
                     onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
-                    className={`flex items-center justify-center gap-1 px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
+                    className={`flex items-center justify-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
                   >
                     <ArrowDownUp className={`w-3.5 h-3.5 ${palette.text}`} />
                     <span>{sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}</span>
@@ -2012,49 +2096,67 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     type="button"
                     onClick={() => { setQuickAlbumName(''); setShowAddAlbumModal(true); }}
                     title="Tambah Album Baru"
-                    className={`flex items-center justify-center gap-1 px-2 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold ${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 border ${palette.border} transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
-                  >
-                    <FolderPlus className={`w-3.5 h-3.5 ${palette.text}`} />
-                    <span>Album</span>
-                  </button>
-                </div>
-              </div>
-
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1">
-                  {filterAlbumPills.map((alb) => (
-                    <button
-                      key={alb}
-                      onClick={() => setSelectedAlbum(alb)}
-                      className={`px-3 py-1 rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
-                        selectedAlbum === alb
-                          ? `${palette.bg} text-white shadow-sm`
-                          : `${palette.bgSoft} ${palette.textSecondary} hover:opacity-85`
-                      }`}
-                    >
-                      {alb}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
-                    title="Pilih Foto (1 atau Massal)"
-                    className={`flex-1 sm:flex-initial flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
-                      selectionMode
+                    className={`flex items-center justify-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent] ${
+                      showAddAlbumModal
                         ? `${palette.bg} text-white border-transparent shadow-sm`
-                        : `${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 ${palette.border}`
+                        : `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-90`
                     }`}
                   >
-                    <CheckSquare className={`w-3.5 h-3.5 ${selectionMode ? 'text-white' : palette.text}`} />
-                    <span>Pilih</span>
+                    <FolderPlus className={`w-3.5 h-3.5 ${showAddAlbumModal ? 'text-white' : palette.text}`} />
+                    <span>Album</span>
                   </button>
+
+                  {(viewMode === 'masonry' || viewMode === 'grid') && (
+                    <button
+                      type="button"
+                      onClick={() => openModal(null)}
+                      title="Tambah Momen Baru"
+                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent] ${
+                        showModal
+                          ? `${palette.bg} text-white border-transparent shadow-sm`
+                          : `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-90`
+                      }`}
+                    >
+                      <Plus className={`w-3.5 h-3.5 ${showModal ? 'text-white' : palette.text}`} />
+                      <span>Tambah Momen</span>
+                    </button>
+                  )}
+
+                  <div className="flex items-center gap-2">
+                  {/* Tombol Pilih yang sudah ada sebelumnya */}
+                  <button
+                    type="button"
+                    onClick={() => (selectionMode ? exitSelection() : setSelectionMode(true))}
+                    className="..."
+                  >
+                    {/* ... ikon & teks Pilih / Batal ... */}
+                  </button>
+
+                  {/* <--- TEMPEL DI SINI (tepat di sebelah tombol Pilih) */}
+                  {selectionMode && filteredPhotos.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={toggleSelectAll}
+                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent] ${
+                        isAllFilteredSelected
+                          ? `${palette.bg} text-white border-transparent shadow-sm`
+                          : `${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 ${palette.border}`
+                      }`}
+                    >
+                      {isAllFilteredSelected ? (
+                        <CheckSquare className="w-3.5 h-3.5 text-white" />
+                      ) : (
+                        <Square className={`w-3.5 h-3.5 ${palette.text}`} />
+                      )}
+                      <span>{isAllFilteredSelected ? 'Batal Semua' : 'Pilih Semua'}</span>
+                    </button>
+                  )}
+                </div>
 
                   {hasActiveFilter && (
                     <button
                       onClick={resetAllFilters}
-                      className={`${neutralBtnClass} shrink-0`}
+                      className={`${neutralBtnClass} py-2 shrink-0`}
                     >
                       <RotateCcw className={`w-3.5 h-3.5 ${palette.text}`} />
                       <span>Reset</span>
@@ -2080,7 +2182,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     Tidak Ada Momen Ditemukan
                   </h3>
                   <p className={`text-xs sm:text-sm ${palette.textSecondary} max-w-md mx-auto mt-1.5`}>
-                    Belum ada foto pada tanggal atau filter ini. Kamu bisa langsung mengunggah momen baru di sini.
+                    Belum ada foto pada tanggal ini. Kamu bisa langsung mengunggah momen baru di sini.
                   </p>
                   <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
                     {hasActiveFilter && (
@@ -2094,9 +2196,13 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     )}
                     <button
                       onClick={() => openModal(null)}
-                      className={`${neutralBtnClass} px-4 py-2`}
+                      className={`flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
+                        showModal
+                          ? `${palette.bg} text-white border-transparent shadow-sm`
+                          : `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-90`
+                      }`}
                     >
-                      <Plus className={`w-3.5 h-3.5 ${palette.text}`} />
+                      <Plus className={`w-3.5 h-3.5 ${showModal ? 'text-white' : palette.text}`} />
                       <span>Tambah Momen</span>
                     </button>
                   </div>
@@ -2121,15 +2227,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         onSelect={() => toggleSelect(photo.id)}
                         onOpen={() => {
                           if (selectionMode) toggleSelect(photo.id);
-                          else {
-                            setCarouselZoom(1);
-                            setShowCarouselInfo(false);
-                            setActiveCommentPhotoId(null);
-                            setActiveEmotePickerId(null);
-                            setActiveShareMenuId(null);
-                            setShowMoreActionsMenu(false);
-                            setCarouselIndex(idx);
-                          }
+                          else openPhotoPreview(photo, idx);
                         }}
                         onEdit={() => openModal(photo)}
                         onDelete={() => deletePhoto(photo)}
@@ -2158,15 +2256,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       onSelect={() => toggleSelect(photo.id)}
                       onOpen={() => {
                         if (selectionMode) toggleSelect(photo.id);
-                        else {
-                          setCarouselZoom(1);
-                          setShowCarouselInfo(false);
-                          setActiveCommentPhotoId(null);
-                          setActiveEmotePickerId(null);
-                          setActiveShareMenuId(null);
-                          setShowMoreActionsMenu(false);
-                          setCarouselIndex(idx);
-                        }
+                        else openPhotoPreview(photo, idx);
                       }}
                       onEdit={() => openModal(photo)}
                       onDelete={() => deletePhoto(photo)}
@@ -2208,9 +2298,13 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
                           <button
                             onClick={() => openModal(null, dateStr)}
-                            className={`self-start sm:self-center ${neutralBtnClass}`}
+                            className={`self-start sm:self-center flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
+                              showModal
+                                ? `${palette.bg} text-white border-transparent shadow-sm`
+                                : `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-90`
+                            }`}
                           >
-                            <Plus className={`w-3.5 h-3.5 ${palette.text}`} />
+                            <Plus className={`w-3.5 h-3.5 ${showModal ? 'text-white' : palette.text}`} />
                             <span>Tambah Momen</span>
                           </button>
                         </div>
@@ -2231,15 +2325,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                                 onDragStart={(e) => e.dataTransfer.setData('text/plain', photo.id)}
                                 onClick={() => {
                                   if (selectionMode) toggleSelect(photo.id);
-                                  else {
-                                    setCarouselZoom(1);
-                                    setShowCarouselInfo(false);
-                                    setActiveCommentPhotoId(null);
-                                    setActiveEmotePickerId(null);
-                                    setActiveShareMenuId(null);
-                                    setShowMoreActionsMenu(false);
-                                    setCarouselIndex(filteredPhotos.findIndex((p) => p.id === photo.id));
-                                  }
+                                  else openPhotoPreview(photo, filteredPhotos.findIndex((p) => p.id === photo.id));
                                 }}
                                 className={`group ${palette.bgCard} rounded-2xl sm:rounded-3xl border overflow-hidden flex flex-col md:flex-row cursor-pointer shadow-xs hover:shadow-xl transition-all duration-200 touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                                   isSelected ? `ring-2 ${palette.ring} border-transparent` : palette.border
@@ -2330,8 +2416,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                                         <Heart className={`w-3 h-3 ${pLikedByMe ? `fill-current ${palette.text}` : palette.text}`} />
                                         <span>{formatCountBadge(pLikes)}</span>
                                       </span>
-                                      <span className="inline-flex items-center gap-1 font-mono text-[10px]">
-                                        <MessageCircle className={`w-3 h-3 ${palette.text}`} />
+                                      <span className={`inline-flex items-center gap-1 font-mono text-[10px] ${pComments > 0 ? palette.text : ''}`}>
+                                        <MessageCircle className={`w-3 h-3 ${pComments > 0 ? `${palette.text} fill-current/20` : palette.textSecondary}`} />
                                         <span>{formatCountBadge(pComments)}</span>
                                       </span>
                                     </div>
@@ -2359,15 +2445,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                                 onSelect={() => toggleSelect(photo.id)}
                                 onOpen={() => {
                                   if (selectionMode) toggleSelect(photo.id);
-                                  else {
-                                    setCarouselZoom(1);
-                                    setShowCarouselInfo(false);
-                                    setActiveCommentPhotoId(null);
-                                    setActiveEmotePickerId(null);
-                                    setActiveShareMenuId(null);
-                                    setShowMoreActionsMenu(false);
-                                    setCarouselIndex(filteredPhotos.findIndex((p) => p.id === photo.id));
-                                  }
+                                  else openPhotoPreview(photo, filteredPhotos.findIndex((p) => p.id === photo.id));
                                 }}
                                 onEdit={() => openModal(photo)}
                                 onDelete={() => deletePhoto(photo)}
@@ -2421,9 +2499,13 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                           <button
                             type="button"
                             onClick={() => openModal(null, undefined, albumName)}
-                            className={`${neutralBtnClass} shrink-0`}
+                            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer shrink-0 touch-manipulation [-webkit-tap-highlight-color:transparent] ${
+                              showModal
+                                ? `${palette.bg} text-white border-transparent shadow-sm`
+                                : `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-90`
+                            }`}
                           >
-                            <Plus className={`w-3.5 h-3.5 ${palette.text}`} />
+                            <Plus className={`w-3.5 h-3.5 ${showModal ? 'text-white' : palette.text}`} />
                             <span className="hidden sm:inline">Upload ke Album</span>
                           </button>
                         </div>
@@ -2448,15 +2530,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                                 onSelect={() => toggleSelect(photo.id)}
                                 onOpen={() => {
                                   if (selectionMode) toggleSelect(photo.id);
-                                  else {
-                                    setCarouselZoom(1);
-                                    setShowCarouselInfo(false);
-                                    setActiveCommentPhotoId(null);
-                                    setActiveEmotePickerId(null);
-                                    setActiveShareMenuId(null);
-                                    setShowMoreActionsMenu(false);
-                                    setCarouselIndex(filteredPhotos.findIndex((p) => p.id === photo.id));
-                                  }
+                                  else openPhotoPreview(photo, filteredPhotos.findIndex((p) => p.id === photo.id));
                                 }}
                                 onEdit={() => openModal(photo)}
                                 onDelete={() => deletePhoto(photo)}
@@ -2535,19 +2609,20 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           </nav>
         )}
 
+        {/* MODAL TAMBAH ALBUM BARU (Portrait Ringkas) */}
         {showAddAlbumModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl max-w-md w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}>
-              <div className={`px-4 sm:px-6 py-3.5 sm:py-4 border-b ${palette.border} flex items-center justify-between gap-3 shrink-0`}>
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div className={`${palette.bgCard} rounded-2xl max-w-xs w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal flex flex-col`}>
+              <div className={`px-4 py-3 border-b ${palette.border} flex items-center justify-between gap-2 shrink-0`}>
                 <div className="flex items-center gap-2">
-                  <FolderPlus className={`w-5 h-5 ${palette.text}`} />
-                  <h3 className="font-editorial font-bold text-base sm:text-xl">Tambah Album Baru</h3>
+                  <FolderPlus className={`w-4 h-4 ${palette.text}`} />
+                  <h3 className="font-editorial font-bold text-sm sm:text-base">Tambah Album Baru</h3>
                 </div>
                 <button
                   onClick={() => setShowAddAlbumModal(false)}
-                  className="p-2 rounded-xl hover:opacity-80 shrink-0 cursor-pointer"
+                  className="p-1.5 rounded-lg hover:opacity-80 shrink-0 cursor-pointer"
                 >
-                  <X className={`w-5 h-5 ${palette.text}`} />
+                  <X className={`w-4 h-4 ${palette.text}`} />
                 </button>
               </div>
 
@@ -2561,33 +2636,33 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   setQuickAlbumName('');
                   setShowAddAlbumModal(false);
                 }}
-                className="p-4 sm:p-6 space-y-4 overflow-y-auto"
+                className="p-4 space-y-3"
               >
                 <div>
-                  <label className="block text-xs font-semibold mb-1.5">Nama Album</label>
+                  <label className="block text-[11px] font-semibold mb-1">Nama Album</label>
                   <input
                     type="text"
                     required
                     autoFocus
                     value={quickAlbumName}
                     onChange={(e) => setQuickAlbumName(e.target.value)}
-                    placeholder="Misal: Liburan Bali, Wisuda, Keluarga..."
-                    className={`w-full px-3.5 py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs focus:outline-none`}
+                    placeholder="Masukkan nama album"
+                    className={`w-full px-3 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs focus:outline-none`}
                   />
                 </div>
-                <div className="flex items-center justify-end gap-2 pt-1">
+                <div className="flex flex-col gap-1.5 pt-1">
+                  <button
+                    type="submit"
+                    className={`w-full h-9 flex items-center justify-center rounded-xl text-xs font-semibold ${palette.bg} text-white hover:opacity-90 shadow-sm transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`}
+                  >
+                    Simpan Album
+                  </button>
                   <button
                     type="button"
                     onClick={() => setShowAddAlbumModal(false)}
-                    className={neutralBtnClass}
+                    className="w-full h-9 flex items-center justify-center rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]"
                   >
                     Batal
-                  </button>
-                  <button
-                    type="submit"
-                    className={`${neutralBtnClass} px-5 py-2`}
-                  >
-                    Simpan Album
                   </button>
                 </div>
               </form>
@@ -2716,351 +2791,90 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           onSubmit={handleSavePhoto}
         />
 
-        {activeCarouselPhoto && carouselIndex !== null && (
-          <div className="fixed inset-0 z-[70] bg-black/92 backdrop-blur-2xl flex flex-col h-[100dvh] w-full overflow-hidden animate-modal select-none">
-            <div className="shrink-0 flex items-center justify-between gap-2 px-3 sm:px-6 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 border-b border-white/10">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="px-2.5 py-1 rounded-xl bg-white/10 border border-white/15 text-white text-xs font-mono shrink-0">
-                  {carouselIndex + 1} / {filteredPhotos.length}
-                </span>
-                <div className="min-w-0 hidden sm:block">
-                  {getManualPhotoTitle(activeCarouselPhoto, driveFileNames) && (
-                    <p className="text-sm font-bold text-white truncate">
-                      {getManualPhotoTitle(activeCarouselPhoto, driveFileNames)}
-                    </p>
-                  )}
-                  <p className="text-[11px] text-zinc-400 truncate">
-                    {activeCarouselPhoto.location} • {formatTanggalIndo(activeCarouselPhoto.date)}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  onClick={() => setSlideshow(!slideshow)}
-                  title={slideshow ? 'Jeda Slideshow' : 'Mulai Slideshow'}
-                  className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                    slideshow
-                      ? `${palette.bg} text-white border-transparent`
-                      : 'bg-white/10 hover:bg-white/20 text-white border-white/15'
-                  }`}
-                >
-                  {slideshow ? (
-                    <Pause className="w-3.5 h-3.5 text-white" />
-                  ) : (
-                    <Play className={`w-3.5 h-3.5 ${palette.text}`} />
-                  )}
-                  <span className="hidden sm:inline">{slideshow ? 'Jeda' : 'Slideshow'}</span>
-                </button>
-
-                <button
-                  onClick={cycleCarouselZoom}
-                  title="Zoom 1x hingga 4x"
-                  className={`flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-mono border transition cursor-pointer ${
-                    carouselZoom > 1
-                      ? `${palette.bg} text-white border-transparent`
-                      : 'bg-white/10 hover:bg-white/20 text-white border-white/15'
-                  }`}
-                >
-                  <ZoomIn className={`w-3.5 h-3.5 ${carouselZoom > 1 ? 'text-white' : palette.text}`} /> {carouselZoom}x
-                </button>
-
-                <button
-                  onClick={() => {
-                    setShowCarouselInfo(!showCarouselInfo);
-                    if (!showCarouselInfo) setActiveCommentPhotoId(null);
-                  }}
-                  title="Info & Edit Detail"
-                  className={`flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold border transition cursor-pointer ${
-                    showCarouselInfo
-                      ? `${palette.bg} text-white border-transparent`
-                      : 'bg-white/10 hover:bg-white/20 text-white border-white/15'
-                  }`}
-                >
-                  <Info className={`w-3.5 h-3.5 ${showCarouselInfo ? 'text-white' : palette.text}`} />
-                  <span className="hidden sm:inline">Info</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setCarouselIndex(null);
-                    setSlideshow(false);
-                    setCarouselZoom(1);
-                    setShowCarouselInfo(false);
-                    setActiveCommentPhotoId(null);
-                    setActiveEmotePickerId(null);
-                    setActiveShareMenuId(null);
-                    setShowMoreActionsMenu(false);
-                  }}
-                  title="Tutup (Esc)"
-                  className="p-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 transition cursor-pointer"
-                >
-                  <X className={`w-4 h-4 ${palette.text}`} />
-                </button>
-              </div>
-            </div>
-
-            <div className="flex-1 flex flex-col lg:flex-row min-h-0 overflow-hidden relative">
+        {/* MODAL TAMBAH ALBUM BARU (Ramping Portrait & Tombol Sejajar) */}
+        {showAddAlbumModal && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <div
+              className={`${palette.bgCard} rounded-2xl max-w-[280px] w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal flex flex-col`}
+            >
+              {/* Header Ramping */}
               <div
-                onTouchStart={handleCarouselTouchStart}
-                onTouchEnd={handleCarouselTouchEnd}
-                className="relative flex-1 flex items-center justify-center gap-2 sm:gap-5 px-2 sm:px-8 py-2.5 sm:py-4 overflow-hidden min-h-0"
+                className={`px-3.5 py-2.5 border-b ${palette.border} flex items-center justify-between gap-2 shrink-0`}
               >
-                {prevCarouselPhoto && carouselZoom === 1 && !activeCommentPhoto && !showCarouselInfo && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCarouselIndex((carouselIndex - 1 + filteredPhotos.length) % filteredPhotos.length);
-                      setCarouselZoom(1);
-                    }}
-                    className="hidden xl:block w-24 h-[44vh] rounded-2xl overflow-hidden opacity-25 hover:opacity-60 scale-95 hover:scale-100 transition-all duration-300 shrink-0 cursor-pointer border border-white/10"
-                  >
-                    <img
-                      src={prevCarouselPhoto.url}
-                      alt=""
-                      className={`w-full h-full object-cover object-[50%_22%] tone-${prevCarouselPhoto.tone}`}
-                    />
-                  </button>
-                )}
-
-                <div className="relative h-full max-w-full flex items-end justify-center gap-1.5 sm:gap-3.5 min-w-0">
-                  <div className={`relative h-full flex items-center justify-center min-w-0 ${carouselZoom > 1 ? 'overflow-auto' : 'overflow-hidden'}`}>
-                    <img
-                      key={activeCarouselPhoto.id}
-                      src={activeCarouselPhoto.url}
-                      alt={getManualPhotoTitle(activeCarouselPhoto, driveFileNames) || 'Foto'}
-                      onClick={cycleCarouselZoom}
-                      style={{ transform: `scale(${carouselZoom})`, transformOrigin: 'center center' }}
-                      className={`max-h-[56dvh] sm:max-h-full max-w-full w-auto h-auto object-contain rounded-2xl transition-all duration-300 tone-${activeCarouselPhoto.tone} ${
-                        carouselZoom >= 4 ? 'cursor-zoom-out' : 'cursor-zoom-in'
-                      }`}
-                    />
-
-                    {filteredPhotos.length > 1 && (
-                      <>
-                        <button
-                          onClick={() => {
-                            setCarouselIndex((carouselIndex - 1 + filteredPhotos.length) % filteredPhotos.length);
-                            setCarouselZoom(1);
-                          }}
-                          className="absolute left-1.5 top-1/2 -translate-y-1/2 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-black/55 backdrop-blur-md hover:bg-black/80 border border-white/15 flex items-center justify-center transition cursor-pointer z-20"
-                        >
-                          <ChevronLeft className={`w-4 h-4 sm:w-5 sm:h-5 ${palette.text}`} />
-                        </button>
-                        <button
-                          onClick={() => {
-                            setCarouselIndex((carouselIndex + 1) % filteredPhotos.length);
-                            setCarouselZoom(1);
-                          }}
-                          className="hidden sm:flex absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/55 backdrop-blur-md hover:bg-black/80 border border-white/15 flex items-center justify-center transition cursor-pointer z-20"
-                        >
-                          <ChevronRight className={`w-5 h-5 ${palette.text}`} />
-                        </button>
-                      </>
-                    )}
-                  </div>
-
-                  {renderPhotoActionDock(activeCarouselPhoto, false)}
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <FolderPlus className={`w-4 h-4 ${palette.text} shrink-0`} />
+                  <h3 className="font-editorial font-bold text-sm truncate">
+                    Tambah Album Baru
+                  </h3>
                 </div>
-
-                {nextCarouselPhoto && carouselZoom === 1 && !activeCommentPhoto && !showCarouselInfo && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setCarouselIndex((carouselIndex + 1) % filteredPhotos.length);
-                      setCarouselZoom(1);
-                    }}
-                    className="hidden xl:block w-24 h-[44vh] rounded-2xl overflow-hidden opacity-25 hover:opacity-60 scale-95 hover:scale-100 transition-all duration-300 shrink-0 cursor-pointer border border-white/10"
-                  >
-                    <img
-                      src={nextCarouselPhoto.url}
-                      alt=""
-                      className={`w-full h-full object-cover object-[50%_22%] tone-${nextCarouselPhoto.tone}`}
-                    />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setShowAddAlbumModal(false)}
+                  className="p-1 rounded-lg hover:opacity-80 shrink-0 cursor-pointer"
+                >
+                  <X className={`w-3.5 h-3.5 ${palette.text}`} />
+                </button>
               </div>
 
-              {activeCommentPhoto && carouselIndex !== null && (
-                <aside className="w-full lg:w-[370px] shrink-0 bg-zinc-950/80 backdrop-blur-2xl text-zinc-100 border-t lg:border-t-0 lg:border-l border-white/10 flex flex-col max-h-[42dvh] lg:max-h-full">
-                  <div className="px-4 sm:px-5 py-3 border-b border-white/10 flex items-center justify-between shrink-0">
-                    <div className="flex items-center gap-2">
-                      <MessageCircle className={`w-4 h-4 ${palette.text}`} />
-                      <h4 className="font-bold text-sm text-white">
-                        Komentar ({activeCommentList.length})
-                      </h4>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveCommentPhotoId(null)}
-                      className="p-1.5 rounded-xl hover:bg-white/10 transition cursor-pointer"
-                    >
-                      <X className={`w-4 h-4 ${palette.text}`} />
-                    </button>
-                  </div>
+              <button
+                type="button"
+                onClick={toggleSelectAll}
+                className="flex items-center gap-1 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-semibold bg-white/10 hover:bg-white/20 text-zinc-100 transition cursor-pointer"
+              >
+                {isAllFilteredSelected ? (
+                  <CheckSquare className={`w-3.5 h-3.5 ${palette.text}`} />
+                ) : (
+                  <Square className={`w-3.5 h-3.5 ${palette.text}`} />
+                )}
+                <span>{isAllFilteredSelected ? 'Batal Semua' : 'Pilih Semua'}</span>
+              </button>
 
-                  <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-3">
-                    {activeCommentList.length === 0 ? (
-                      <div className="text-center py-8 text-xs text-zinc-400">
-                        Belum ada komentar untuk foto ini. Tulis komentar pertama di bawah.
-                      </div>
-                    ) : (
-                      activeCommentList.map((c) => (
-                        <div
-                          key={c.id}
-                          className="p-3 rounded-2xl bg-white/5 border border-white/10 space-y-1"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-white truncate">{c.author}</span>
-                            <span className="text-[10px] font-mono text-zinc-400 shrink-0">{c.createdAt}</span>
-                          </div>
-                          <p className="text-xs text-zinc-200 leading-relaxed break-words">{c.text}</p>
-                        </div>
-                      ))
-                    )}
-                  </div>
+              {/* Form Portrait */}
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const clean = quickAlbumName.trim();
+                  if (!clean) return;
+                  await handleAddAlbum(clean);
+                  setSelectedAlbum(clean);
+                  setQuickAlbumName('');
+                  setShowAddAlbumModal(false);
+                }}
+                className="p-3.5 space-y-3"
+              >
+                <div>
+                  <label className="block text-[11px] font-semibold mb-1.5">
+                    Nama Album
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    autoFocus
+                    value={quickAlbumName}
+                    onChange={(e) => setQuickAlbumName(e.target.value)}
+                    placeholder="Masukkan nama album"
+                    className={`w-full h-9 px-3 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
+                  />
+                </div>
 
-                  <form
-                    onSubmit={(e) => handleAddComment(activeCommentPhoto, e)}
-                    className="p-3 sm:p-4 border-t border-white/10 bg-black/30 flex items-center gap-2 shrink-0"
+                {/* Tombol Sejajar Kiri (Batal) & Kanan (Simpan) */}
+                <div className={`pt-2.5 border-t ${palette.border} grid grid-cols-2 gap-2`}>
+                  <button
+                    type="button"
+                    onClick={() => setShowAddAlbumModal(false)}
+                    className="w-full h-9 flex items-center justify-center rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]"
                   >
-                    <input
-                      type="text"
-                      value={commentInput}
-                      onChange={(e) => setCommentInput(e.target.value)}
-                      placeholder="Tulis komentar..."
-                      className="flex-1 px-3.5 py-2 rounded-xl bg-white/5 border border-white/15 text-xs text-white placeholder:text-zinc-400 focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      title="Kirim Komentar"
-                      className={`p-2.5 rounded-xl border transition cursor-pointer ${
-                        commentInput.trim()
-                          ? `${palette.bg} text-white border-transparent`
-                          : 'bg-white/5 border-white/15 text-zinc-300 hover:bg-white/15'
-                      }`}
-                    >
-                      <Send className={`w-4 h-4 ${commentInput.trim() ? 'text-white' : palette.text}`} />
-                    </button>
-                  </form>
-                </aside>
-              )}
+                    Batal
+                  </button>
 
-              {showCarouselInfo && !activeCommentPhoto && (
-                <aside className="w-full lg:w-[360px] shrink-0 bg-zinc-950/80 backdrop-blur-2xl text-zinc-100 border-t lg:border-t-0 lg:border-l border-white/10 p-4 sm:p-6 overflow-y-auto max-h-[42dvh] lg:max-h-full space-y-4">
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <IndoDateInput
-                      disabled={!canModify(activeCarouselPhoto)}
-                      value={activeCarouselPhoto.date}
-                      iconClass={palette.text}
-                      onChange={(val) => {
-                        if (val) updatePhotoField(activeCarouselPhoto, 'date', val);
-                      }}
-                      className="px-3 py-1 rounded-xl bg-white/5 border border-white/15 text-zinc-200 text-xs font-semibold"
-                    />
-                    <span className="px-2.5 py-0.5 rounded-xl bg-white/10 text-[10px] font-mono font-semibold uppercase text-zinc-200">
-                      Album: {activeCarouselPhoto.category || 'Album'}
-                    </span>
-                  </div>
-
-                  <div>
-                    {getManualPhotoTitle(activeCarouselPhoto, driveFileNames) && (
-                      <h3 className="font-editorial font-bold text-xl leading-snug text-white">
-                        {getManualPhotoTitle(activeCarouselPhoto, driveFileNames)}
-                      </h3>
-                    )}
-                    <p className="text-xs text-zinc-400 flex items-center gap-1.5 mt-1">
-                      <MapPin className={`w-3.5 h-3.5 ${palette.text} shrink-0`} />
-                      <span>{activeCarouselPhoto.location}</span>
-                    </p>
-                  </div>
-
-                  <div>
-                    <span className="block text-[10px] font-mono uppercase text-zinc-400 mb-1.5">Tone Warna</span>
-                    <div className="grid grid-cols-4 gap-1.5">
-                      {(['original', 'bw', 'vintage', 'cinematic'] as const).map((t) => (
-                        <button
-                          key={t}
-                          onClick={() => updatePhotoField(activeCarouselPhoto, 'tone', t)}
-                          className={`py-1.5 text-[11px] font-semibold transition cursor-pointer ${
-                            activeCarouselPhoto.tone === t
-                              ? `${palette.text} underline underline-offset-4`
-                              : 'text-zinc-400 hover:text-white'
-                          }`}
-                        >
-                          {t === 'original' ? 'Asli' : t === 'bw' ? 'B&W' : t === 'vintage' ? 'Vintage' : 'Cinema'}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-mono uppercase text-zinc-400">
-                        Cerita Momen {canModify(activeCarouselPhoto) ? '(Edit Langsung)' : ''}
-                      </span>
-                      {inlineSaved && <span className={`text-[10px] font-mono ${palette.text}`}>Tersimpan ✓</span>}
-                    </div>
-                    <textarea
-                      rows={3}
-                      disabled={!canModify(activeCarouselPhoto)}
-                      defaultValue={activeCarouselPhoto.description}
-                      key={activeCarouselPhoto.id}
-                      onBlur={(e) => {
-                        if (e.target.value !== activeCarouselPhoto.description) {
-                          updatePhotoField(activeCarouselPhoto, 'description', e.target.value);
-                        }
-                      }}
-                      className="w-full p-2.5 rounded-xl bg-white/5 border border-white/15 text-xs text-zinc-200 leading-relaxed resize-none focus:outline-none"
-                    />
-                  </div>
-
-                  {activeCarouselPhoto.coords && (
-                    <div className="p-3 rounded-2xl bg-white/5 border border-white/10 text-xs font-mono">
-                      <div className="flex justify-between gap-3">
-                        <span className="text-zinc-400 shrink-0">Koordinat</span>
-                        <span className="truncate text-zinc-300">{activeCarouselPhoto.coords}</span>
-                      </div>
-                    </div>
-                  )}
-                </aside>
-              )}
-            </div>
-
-            <div className="shrink-0 px-3 sm:px-6 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))] space-y-2">
-              <div className="flex items-center justify-center max-w-4xl mx-auto">
-                <div className="inline-flex items-center justify-center gap-2.5 sm:gap-3 py-0.5 flex-wrap">
-                  {(['original', 'bw', 'vintage', 'cinematic'] as const).map((t) => (
-                    <button
-                      key={t}
-                      onClick={() => updatePhotoField(activeCarouselPhoto, 'tone', t)}
-                      className={`px-2 py-1 text-[11px] sm:text-xs font-semibold transition cursor-pointer ${
-                        activeCarouselPhoto.tone === t
-                          ? `${palette.text} underline underline-offset-4`
-                          : 'text-zinc-300 hover:text-white'
-                      }`}
-                    >
-                      {t === 'original' ? 'Asli' : t === 'bw' ? 'Hitam Putih' : t === 'vintage' ? 'Vintage' : 'Sinematik'}
-                    </button>
-                  ))}
+                  <button
+                    type="submit"
+                    className={`w-full h-9 flex items-center justify-center rounded-xl text-xs font-semibold ${palette.bg} text-white hover:opacity-90 shadow-sm transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`}
+                  >
+                    Simpan
+                  </button>
                 </div>
-              </div>
-
-              {filteredPhotos.length > 1 && (
-                <div className="flex items-center justify-start sm:justify-center gap-2 overflow-x-auto no-scrollbar py-0.5">
-                  {filteredPhotos.map((item, idx) => (
-                    <button
-                      key={item.id}
-                      onClick={() => { setCarouselIndex(idx); setCarouselZoom(1); }}
-                      className={`relative w-12 h-8 sm:w-14 sm:h-10 rounded-lg overflow-hidden shrink-0 transition cursor-pointer ${
-                        idx === carouselIndex ? `ring-2 ${palette.ring} scale-105 opacity-100` : 'opacity-40 hover:opacity-80'
-                      }`}
-                    >
-                      <img src={item.url} alt="" decoding="async" className={`w-full h-full object-cover object-[50%_22%] tone-${item.tone}`} />
-                    </button>
-                  ))}
-                </div>
-              )}
+              </form>
             </div>
           </div>
         )}

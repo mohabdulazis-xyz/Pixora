@@ -962,7 +962,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
             <nav className={`hidden md:flex items-center gap-7 text-xs font-semibold ${palette.textSecondary}`}>
               <a href="#home" className="hover:opacity-80 transition">Beranda</a>
               <a href="#sorotan" className="hover:opacity-80 transition">Sorotan</a>
-              <a href="#fitur" className="hover:opacity-80 transition">Fitur</a>
               <a href="#cara-kerja" className="hover:opacity-80 transition">Cara Kerja</a>
             </nav>
 
@@ -985,7 +984,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 }`}
               >
                 <UserPlus className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${palette.text}`} />
-                <span>Ajukan Akses</span>
               </button>
               <button
                 onClick={() => handleOpenAuthMode('login')}
@@ -995,7 +993,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               >
                 <LogIn className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${palette.text}`} />
                 <span className="sm:hidden">Masuk</span>
-                <span className="hidden sm:inline">Masuk Akun</span>
               </button>
             </div>
           </div>
@@ -1010,11 +1007,12 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
             <div className="max-w-3xl mx-auto text-center">
               <h1 className={`animate-fade-up animate-delay-1 font-editorial font-bold text-[28px] sm:text-5xl lg:text-[56px] tracking-tight leading-[1.12] ${palette.textPrimary}`}>
                 Abadikan Momen.{' '}
-                <span className={`block ${palette.text}`}>Susun dalam Kronologi.</span>
+                <span className={`block ${palette.text}`}>Susun Jadi Cerita.</span>
               </h1>
 
               <p className={`animate-fade-up animate-delay-2 mt-3 sm:mt-4 text-xs sm:text-sm lg:text-base max-w-xl mx-auto leading-relaxed ${palette.textSecondary}`}>
-                Pixora menyatukan kalender visual interaktif, sinkronisasi album otomatis ke Google Drive,
+                Pixora menyatukan kalender visual interaktif, sinkronisasi album otomatis,
+                <br />
                 dan kontrol akses privat—agar setiap kenangan tersimpan rapi dan aman.
               </p>
             </div>
@@ -1120,7 +1118,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                       {loadingPhotos ? 'Memuat Koleksi Galeri...' : 'Belum Ada Foto di Galeri'}
                     </h3>
                     <p className={`text-xs sm:text-sm max-w-md mt-1.5 ${palette.textSecondary}`}>
-                      Masuk ke akun Pixora untuk mulai mengunggah foto dan menyusun album bersama.
+                      Masuk ke Pixora untuk mulai mengunggah foto dan album bersama.
                     </p>
                   </div>
                 )}
@@ -1281,68 +1279,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
           </div>
         )}
 
-        {/* 4. KEUNGGULAN / FITUR UTAMA */}
-        <section
-          id="fitur"
-          className={`relative z-10 scroll-mt-14 sm:scroll-mt-16 py-12 sm:py-20 px-3.5 sm:px-6 lg:px-8 backdrop-blur-2xl ${palette.bgSoft}`}
-        >
-          <div className="max-w-7xl mx-auto">
-            <div className="max-w-2xl mb-6 sm:mb-10">
-              <span className={`text-[11px] sm:text-xs font-mono uppercase tracking-widest ${palette.text}`}>Fitur Utama</span>
-              <h2 className={`font-editorial font-bold text-2xl sm:text-3xl lg:text-4xl mt-1.5 leading-tight ${palette.textPrimary}`}>
-                Dirancang khusus untuk merawat setiap cerita visual.
-              </h2>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5 lg:gap-6">
-              {[
-                {
-                  icon: Calendar,
-                  title: 'Kalender Editorial & Heatmap',
-                  desc: 'Jelajahi foto berdasarkan tanggal, rentang kustom, atau peta aktivitas tahunan. Seret kartu foto ke tanggal kalender untuk memindahkan jadwalnya.'
-                },
-                {
-                  icon: UploadCloud,
-                  title: 'Upload Massal & Backup Google Drive',
-                  desc: 'Unggah banyak foto sekaligus. File asli tersimpan rapi per folder album di Google Drive, sementara versi WebP Full HD tampil ngebut di galeri.'
-                },
-                {
-                  icon: Layers,
-                  title: 'Album Pintar & 4 Mode Tampilan',
-                  desc: 'Kelola album dengan mudah dan nikmati galeri dalam mode Masonry, Grid, Timeline, atau Album Hierarchy.'
-                },
-                {
-                  icon: Sliders,
-                  title: 'Carousel View & Zoom 4x',
-                  desc: 'Putar slideshow otomatis, zoom hingga 4x, ubah tone warna (Asli, Hitam Putih, Vintage, Sinematik), dan unduh langsung tanpa ribet.'
-                },
-                {
-                  icon: ShieldCheck,
-                  title: 'Persetujuan Admin Ketat',
-                  desc: 'Tidak semua orang bisa masuk. Pendaftar baru otomatis masuk ruang tunggu sampai disetujui langsung oleh Admin.'
-                },
-                {
-                  icon: Sparkles,
-                  title: '11 Palet Tema Glass',
-                  desc: 'Sesuaikan suasana galeri dengan 11 pilihan palet tema glass yang langsung sinkron di seluruh halaman.'
-                }
-              ].map((item) => (
-                <div
-                  key={item.title}
-                  className={`rounded-2xl sm:rounded-3xl ${glassCardClass} p-5 sm:p-6 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 flex flex-col justify-between`}
-                >
-                  <div>
-                    <div className={`w-10 h-10 rounded-2xl border ${palette.softBg} ${palette.border} ${palette.text} flex items-center justify-center mb-3.5`}>
-                      <item.icon className="w-5 h-5" />
-                    </div>
-                    <h3 className={`font-bold text-sm sm:text-lg ${palette.textPrimary}`}>{item.title}</h3>
-                    <p className={`text-xs sm:text-sm mt-1.5 leading-relaxed ${palette.textSecondary}`}>{item.desc}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
 
         {/* 5. CARA KERJA */}
         <section
@@ -1402,19 +1338,19 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
             <div className="relative z-10">
               <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full ${palette.softBg} ${palette.text} border ${palette.border} text-xs font-semibold mb-4`}>
-                <CheckCircle2 className="w-3.5 h-3.5" /> Keamanan Tingkat Database (RLS)
+                <CheckCircle2 className="w-3.5 h-3.5" /> Tingkat Keamanan Database (RLS)
               </div>
               <h2 className={`font-editorial font-bold text-2xl sm:text-3xl lg:text-4xl ${palette.textPrimary}`}>
                 Siap Menyimpan Kenangan Bersama?
               </h2>
               <p className={`text-xs sm:text-sm max-w-xl mx-auto mt-2.5 sm:mt-3 leading-relaxed ${palette.textSecondary}`}>
-                Seluruh foto tersimpan aman di cloud dan hanya dapat diakses oleh anggota yang telah disetujui secara resmi oleh Admin Pixora.
+                Seluruh foto tersimpan aman di cloud dan hanya dapat diakses oleh anggota resmi Pixora.
               </p>
               <div className="mt-6 sm:mt-8 grid grid-cols-2 sm:inline-flex items-center justify-center gap-2.5 sm:gap-3 w-full max-w-[330px] sm:max-w-none mx-auto">
                 <button
                   onClick={() => handleOpenAuthMode('register')}
-                  className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 sm:py- rounded-xl sm:rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 ${
-                    activeAuth === 'login' ? primaryBtnClass : neutralBtnClass
+                  className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 ${
+                    activeAuth === 'register' ? primaryBtnClass : neutralBtnClass
                   }`}
                 >
                   <UserPlus className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${palette.text}`} />
@@ -1422,7 +1358,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 </button>
                 <button
                   onClick={() => handleOpenAuthMode('login')}
-                  className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 sm:py- rounded-xl sm:rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 ${
+                  className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 ${
                     activeAuth === 'login' ? primaryBtnClass : neutralBtnClass
                   }`}
                 >
