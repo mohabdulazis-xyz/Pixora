@@ -415,6 +415,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
   const [previewZoom, setPreviewZoom] = useState(1);
   const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 });
+  const [swipeOffsetX, setSwipeOffsetX] = useState(0);
   const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
   const dragStartRef = useRef({ x: 0, y: 0 });
   const touchStateRef = useRef<{
@@ -423,6 +424,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
     lastX: number;
     lastY: number;
     swipeStartX: number;
+    swipeStartY: number;
     isPinching: boolean;
   }>({
     initialDistance: 0,
@@ -430,6 +432,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
     lastX: 0,
     lastY: 0,
     swipeStartX: 0,
+    swipeStartY: 0,
     isPinching: false,
   });
 
@@ -646,6 +649,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
   const openPreviewWithList = (list: Photo[], index: number) => {
     setPreviewZoom(1);
     setPreviewPan({ x: 0, y: 0 });
+    setSwipeOffsetX(0);
     setIsDraggingPhoto(false);
     setPreviewList(list);
     setPreviewIndex(index);
@@ -656,6 +660,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
     setPreviewList([]);
     setPreviewZoom(1);
     setPreviewPan({ x: 0, y: 0 });
+    setSwipeOffsetX(0);
     setIsDraggingPhoto(false);
   }, []);
 
@@ -663,6 +668,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
     if (previewList.length <= 1) return;
     setPreviewZoom(1);
     setPreviewPan({ x: 0, y: 0 });
+    setSwipeOffsetX(0);
     setIsDraggingPhoto(false);
     setPreviewIndex((prev) => (prev - 1 + previewList.length) % previewList.length);
   }, [previewList.length]);
@@ -671,6 +677,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
     if (previewList.length <= 1) return;
     setPreviewZoom(1);
     setPreviewPan({ x: 0, y: 0 });
+    setSwipeOffsetX(0);
     setIsDraggingPhoto(false);
     setPreviewIndex((prev) => (prev + 1) % previewList.length);
   }, [previewList.length]);
@@ -721,11 +728,13 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
       touchStateRef.current.isPinching = true;
       touchStateRef.current.initialDistance = getTouchDistance(e.touches);
       touchStateRef.current.initialZoom = previewZoom;
+      setSwipeOffsetX(0);
     } else if (e.touches.length === 1) {
       touchStateRef.current.isPinching = false;
       touchStateRef.current.lastX = e.touches[0].clientX;
       touchStateRef.current.lastY = e.touches[0].clientY;
       touchStateRef.current.swipeStartX = e.touches[0].clientX;
+      touchStateRef.current.swipeStartY = e.touches[0].clientY;
     }
   };
 
@@ -736,12 +745,20 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
       const nextZoom = Math.min(4, Math.max(1, Number((touchStateRef.current.initialZoom * scaleFactor).toFixed(2))));
       setPreviewZoom(nextZoom);
       if (nextZoom <= 1) setPreviewPan({ x: 0, y: 0 });
-    } else if (e.touches.length === 1 && previewZoom > 1 && !touchStateRef.current.isPinching) {
-      const dx = e.touches[0].clientX - touchStateRef.current.lastX;
-      const dy = e.touches[0].clientY - touchStateRef.current.lastY;
-      touchStateRef.current.lastX = e.touches[0].clientX;
-      touchStateRef.current.lastY = e.touches[0].clientY;
-      setPreviewPan((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
+    } else if (e.touches.length === 1 && !touchStateRef.current.isPinching) {
+      if (previewZoom > 1) {
+        const dx = e.touches[0].clientX - touchStateRef.current.lastX;
+        const dy = e.touches[0].clientY - touchStateRef.current.lastY;
+        touchStateRef.current.lastX = e.touches[0].clientX;
+        touchStateRef.current.lastY = e.touches[0].clientY;
+        setPreviewPan((prev) => ({ x: prev.x + dx, y: prev.y + dy }));
+      } else if (previewList.length > 1) {
+        const dx = e.touches[0].clientX - touchStateRef.current.swipeStartX;
+        const dy = e.touches[0].clientY - touchStateRef.current.swipeStartY;
+        if (Math.abs(dx) > Math.abs(dy)) {
+          setSwipeOffsetX(Math.max(-120, Math.min(120, dx * 0.45)));
+        }
+      }
     }
   };
 
@@ -753,11 +770,13 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
       previewList.length > 1
     ) {
       const diffX = e.changedTouches[0].clientX - touchStateRef.current.swipeStartX;
-      if (Math.abs(diffX) > 45) {
-        if (diffX > 0) handlePrevPhoto();
-        else handleNextPhoto();
+      const diffY = e.changedTouches[0].clientY - touchStateRef.current.swipeStartY;
+      if (Math.abs(diffX) > 50 && Math.abs(diffX) > Math.abs(diffY) * 1.15) {
+        if (diffX > 0) handlePrevPhoto(); // Geser kanan -> sebelumnya
+        else handleNextPhoto(); // Geser kiri -> berikutnya
       }
     }
+    setSwipeOffsetX(0);
     if (e.touches.length < 2) {
       touchStateRef.current.isPinching = false;
       touchStateRef.current.initialDistance = 0;
@@ -1156,57 +1175,62 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         <header
           className={`fixed top-0 left-0 right-0 z-50 w-full ${palette.bgCard} border-b ${palette.border} pt-[env(safe-area-inset-top)]`}
         >
-          <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-13 sm:h-16 flex items-center justify-between gap-2">
-            <a href="#home" className="flex items-center gap-2 sm:gap-2.5 min-w-0 [-webkit-tap-highlight-color:transparent]">
+          <div className="max-w-7xl mx-auto px-2.5 sm:px-5 lg:px-8 h-13 sm:h-16 flex items-center justify-between gap-1.5 sm:gap-4">
+            <a href="#home" className="flex items-center gap-1.5 sm:gap-2.5 shrink-0 [-webkit-tap-highlight-color:transparent]">
               <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl overflow-hidden shadow-md shrink-0 ring-1 ring-white/20">
                 <img src="/icon.jpg" alt="Pixora" className="w-full h-full object-cover" />
               </div>
-              <span className={`font-editorial font-bold text-base sm:text-xl tracking-tight truncate ${palette.textPrimary}`}>
+              <span className={`hidden sm:inline font-editorial font-bold text-lg lg:text-xl tracking-tight ${palette.textPrimary}`}>
                 Pixora
               </span>
             </a>
 
-            <nav className={`hidden md:flex items-center gap-7 text-xs font-semibold ${palette.textSecondary}`}>
-              <a href="#home" className="hover:opacity-80 transition">Beranda</a>
-              <a href="#sorotan" className="hover:opacity-80 transition">Sorotan</a>
-              <a href="#cara-kerja" className="hover:opacity-80 transition">Cara Kerja</a>
+            <nav
+              aria-label="Navigasi utama"
+              className={`flex items-center gap-2.5 sm:gap-4 lg:gap-7 text-[10px] sm:text-[11px] lg:text-xs font-semibold whitespace-nowrap overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${palette.textSecondary}`}
+            >
+              <a href="#home" className="hover:opacity-80 transition shrink-0">Beranda</a>
+              <a href="#sorotan" className="hover:opacity-80 transition shrink-0">Sorotan</a>
+              <a href="#cara-kerja" className="hover:opacity-80 transition shrink-0">Cara Kerja</a>
             </nav>
 
-            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <div className="flex items-center gap-1 sm:gap-1.5 lg:gap-2 shrink-0">
               <button
                 type="button"
                 onClick={toggleTheme}
                 title={darkMode ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
                 aria-label={darkMode ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}
-                className={`p-2 rounded-xl ${neutralBtnClass}`}
+                className={`p-1.5 sm:p-2 rounded-xl ${neutralBtnClass}`}
               >
                 {darkMode ? (
-                  <Sun className={`w-4 h-4 ${palette.text}`} />
+                  <Sun className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${palette.text}`} />
                 ) : (
-                  <Moon className={`w-4 h-4 ${palette.text}`} />
+                  <Moon className={`w-3.5 h-3.5 sm:w-4 sm:h-4 ${palette.text}`} />
                 )}
               </button>
               <button
                 type="button"
                 onClick={() => handleOpenAuthMode('register')}
-                aria-label="Buat Akun"
-                title="Buat Akun"
-                className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold ${
+                aria-label="Daftar"
+                title="Daftar"
+                className={`inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-2 lg:px-3 rounded-xl text-[11px] lg:text-xs font-semibold whitespace-nowrap ${
                   activeAuth === 'register' ? primaryBtnClass : neutralBtnClass
                 }`}
               >
-                <UserPlus className={`w-4 h-4 shrink-0 ${palette.text}`} />
+                <UserPlus className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${palette.text}`} />
                 <span className="hidden sm:inline">Daftar</span>
               </button>
               <button
                 type="button"
                 onClick={() => handleOpenAuthMode('login')}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold ${
+                aria-label="Masuk"
+                title="Masuk"
+                className={`inline-flex items-center gap-1.5 p-1.5 sm:px-2.5 sm:py-2 lg:px-3 rounded-xl text-[11px] lg:text-xs font-semibold whitespace-nowrap ${
                   activeAuth === 'login' ? primaryBtnClass : neutralBtnClass
                 }`}
               >
-                <LogIn className={`w-4 h-4 shrink-0 ${palette.text}`} />
-                <span>Masuk</span>
+                <LogIn className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${palette.text}`} />
+                <span className="hidden sm:inline">Masuk</span>
               </button>
             </div>
           </div>
@@ -1219,7 +1243,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         >
           <div className="max-w-7xl mx-auto">
             <div className="max-w-3xl mx-auto text-center">
-              <h1 className={`animate-fade-up animate-delay-1 font-editorial font-bold text-[26px] sm:text-5xl lg:text-[56px] tracking-tight leading-[1.14] ${palette.textPrimary}`}>
+              <h1 className={`animate-fade-up animate-delay-1 font-editorial font-bold text-[26px] sm:text-4xl lg:text-[56px] tracking-tight leading-[1.14] ${palette.textPrimary}`}>
                 Abadikan Momen.{' '}
                 <span className={`block ${palette.text}`}>Susun Jadi Cerita.</span>
               </h1>
@@ -1230,8 +1254,8 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
             </div>
 
             {/* BENTO SHOWCASE: KALENDER + 2 THUMBNAIL */}
-            <div className="animate-fade-up animate-delay-3 mt-6 sm:mt-12 grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-6 items-stretch">
-              <div className={`order-2 lg:order-1 lg:col-span-5 rounded-2xl sm:rounded-3xl ${glassCardClass} p-4 sm:p-6 flex flex-col justify-between shadow-2xl`}>
+            <div className="animate-fade-up animate-delay-3 mt-6 sm:mt-10 lg:mt-12 grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-5 lg:gap-6 items-stretch">
+              <div className={`order-2 lg:order-1 lg:col-span-5 rounded-2xl sm:rounded-3xl ${glassCardClass} p-4 sm:p-5 lg:p-6 flex flex-col justify-between shadow-2xl`}>
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-3 sm:mb-4">
                     <div>
@@ -1239,7 +1263,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                         Kalender Arsip
                       </span>
                       <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className={`font-editorial font-bold text-base sm:text-xl ${palette.textPrimary}`}>
+                        <span className={`font-editorial font-bold text-base sm:text-lg lg:text-xl ${palette.textPrimary}`}>
                           {NAMA_BULAN[viewMonth]} {viewYear}
                         </span>
                       </div>
@@ -1315,14 +1339,14 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 </div>
               </div>
 
-              <div className="order-1 lg:order-2 lg:col-span-7 grid grid-cols-2 gap-3 sm:gap-6">
+              <div className="order-1 lg:order-2 lg:col-span-7 grid grid-cols-2 gap-3 sm:gap-5 lg:gap-6">
                 {leftThumb && rightThumb ? (
                   <>
                     {renderShowcaseCard(leftThumb)}
                     {renderShowcaseCard(rightThumb)}
                   </>
                 ) : (
-                  <div className={`col-span-2 rounded-2xl sm:rounded-3xl ${glassCardClass} p-6 sm:p-12 flex flex-col items-center justify-center text-center shadow-xl min-h-[200px] sm:min-h-[360px]`}>
+                  <div className={`col-span-2 rounded-2xl sm:rounded-3xl ${glassCardClass} p-6 sm:p-12 flex flex-col items-center justify-center text-center shadow-xl min-h-[200px] sm:min-h-[340px] lg:min-h-[380px]`}>
                     <div className={`w-11 h-11 sm:w-14 sm:h-14 rounded-2xl border flex items-center justify-center mb-3 ${palette.bgSoft} ${palette.border}`}>
                       <Camera className={`w-5 h-5 sm:w-7 sm:h-7 ${palette.text}`} />
                     </div>
@@ -1341,7 +1365,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
         {/* 3. SOROTAN KENANGAN PILIHAN */}
         {polaroidFourFrames.length > 0 && (
-          <section id="sorotan" className="relative z-10 py-8 sm:py-16 lg:py-20 px-3.5 sm:px-6 lg:px-8 scroll-mt-16">
+          <section id="sorotan" className="relative z-10 py-8 sm:py-14 lg:py-20 px-3.5 sm:px-6 lg:px-8 scroll-mt-16">
             <div className="max-w-7xl mx-auto">
               <div className="text-center max-w-xl mx-auto mb-5 sm:mb-10">
                 <span className={`text-[10px] sm:text-xs font-mono uppercase tracking-widest ${palette.text}`}>
@@ -1351,7 +1375,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 </h2>
               </div>
 
-              <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 overflow-x-auto sm:overflow-visible snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-3 px-3.5 -mx-3.5 sm:px-0 sm:mx-0">
+              <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-5 lg:gap-6 overflow-x-auto sm:overflow-visible snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-3 px-3.5 -mx-3.5 sm:px-0 sm:mx-0">
                 {polaroidFourFrames.map((photo, idx) => {
                   const tiltClass = POLAROID_TILTS[idx % POLAROID_TILTS.length];
                   const labelText = formatLandingLabel(photo);
@@ -1394,7 +1418,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
           </section>
         )}
 
-        {/* MODAL AUTENTIKASI (Bottom-sheet di HP, Centered Modal di Desktop) */}
+        {/* MODAL AUTENTIKASI */}
         {authModalOpen && (
           <div
             onClick={handleCloseAuthModal}
@@ -1404,7 +1428,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               onClick={(e) => e.stopPropagation()}
               className={`w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl ${glassCardClass} px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-7 shadow-2xl space-y-4 sm:space-y-5 max-h-[92dvh] overflow-y-auto`}
             >
-              {/* Handle Bar khusus HP */}
               <div className="sm:hidden flex justify-center pt-0.5 pb-1">
                 <div className="w-10 h-1 rounded-full bg-white/25" />
               </div>
@@ -1416,10 +1439,10 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   </span>
                   <h2 className={`font-editorial font-bold text-xl sm:text-2xl mt-0.5 ${palette.textPrimary}`}>
                     {activeAuth === 'register'
-                      ? 'Buat Akun'
+                      ? 'Daftar Pixora'
                       : activeAuth === 'reset'
                       ? 'Reset Password'
-                      : 'Masuk ke Akun'}
+                      : 'Masuk Pixora'}
                   </h2>
                 </div>
                 <button
@@ -1593,13 +1616,12 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
           </div>
         )}
 
-        {/* MODAL PREVIEW FOTO (Ambient Blur Glass, Full-screen di HP, Carousel & Zoom/Pan) */}
+        {/* MODAL PREVIEW FOTO (HP: swipe gesture tanpa tombol Prev/Next; Tablet & Desktop: tombol Prev/Next tetap ada) */}
         {previewPhoto && (
           <div
             onClick={handleClosePreview}
             className="fixed inset-0 z-[80] h-[100dvh] w-screen bg-black/55 backdrop-blur-2xl flex items-center justify-center p-0 sm:p-3 md:p-4 overflow-hidden"
           >
-            {/* Ambient Blur Glass Layer + Glow Palet + Vignette */}
             <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
               <img
                 src={previewPhoto.url}
@@ -1613,7 +1635,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/25 to-black/75 sm:from-black/25 sm:via-black/15 sm:to-black/35" />
             </div>
 
-            {/* Top Bar */}
             <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-30 flex items-center justify-between gap-2 pointer-events-none">
               <div
                 onClick={(e) => e.stopPropagation()}
@@ -1647,7 +1668,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               </button>
             </div>
 
-            {/* Navigasi Prev / Next */}
             {previewList.length > 1 && (
               <>
                 <button
@@ -1656,7 +1676,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                     e.stopPropagation();
                     handlePrevPhoto();
                   }}
-                  className="fixed left-2 sm:left-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer"
+                  className="hidden sm:flex items-center justify-center fixed sm:left-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer"
                   title="Foto Sebelumnya"
                   aria-label="Foto sebelumnya"
                 >
@@ -1668,7 +1688,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                     e.stopPropagation();
                     handleNextPhoto();
                   }}
-                  className="fixed right-2 sm:right-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer"
+                  className="hidden sm:flex items-center justify-center fixed sm:right-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer"
                   title="Foto Berikutnya"
                   aria-label="Foto berikutnya"
                 >
@@ -1677,7 +1697,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               </>
             )}
 
-            {/* Wadah Frame Foto */}
             <div
               className="relative z-10 flex items-center justify-center w-full h-full md:w-auto md:h-auto max-w-none md:max-w-[96vw] max-h-[100dvh] md:max-h-[96dvh] rounded-none md:rounded-2xl overflow-hidden shadow-none md:shadow-[0_24px_80px_rgba(0,0,0,0.65)] ring-0 md:ring-1 md:ring-white/15"
               onClick={(e) => e.stopPropagation()}
@@ -1698,7 +1717,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   alt={formatLandingLabel(previewPhoto)}
                   draggable={false}
                   style={{
-                    transform: `translate(${previewPan.x}px, ${previewPan.y}px) scale(${previewZoom})`,
+                    transform: `translate(${previewPan.x + swipeOffsetX}px, ${previewPan.y}px) scale(${previewZoom})`,
                   }}
                   className={`w-full h-full md:w-auto md:h-auto max-w-full max-h-[100dvh] md:max-h-[94dvh] md:max-w-[94vw] object-contain transition-transform duration-150 tone-${previewPhoto.tone} ${
                     previewZoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''
@@ -1707,7 +1726,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
 
-                {/* Caption Ambience Bawah (khusus HP saat tidak zoom) */}
                 {previewZoom <= 1.15 && (
                   <div className="pointer-events-none md:hidden absolute left-4 right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 text-white">
                     <p className="font-editorial font-bold text-sm truncate drop-shadow">
@@ -1733,7 +1751,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         {/* 5. CARA KERJA */}
         <section
           id="cara-kerja"
-          className={`relative z-10 scroll-mt-14 sm:scroll-mt-16 py-10 sm:py-20 px-3.5 sm:px-6 lg:px-8 backdrop-blur-2xl ${palette.bgSoft}`}
+          className={`relative z-10 scroll-mt-14 sm:scroll-mt-16 py-10 sm:py-16 lg:py-20 px-3.5 sm:px-6 lg:px-8 backdrop-blur-2xl ${palette.bgSoft}`}
         >
           <div className="max-w-7xl mx-auto">
             <div className="text-center max-w-xl mx-auto mb-6 sm:mb-10">
@@ -1747,7 +1765,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               {[
                 {
                   step: '01',
-                  title: 'Daftar Akun',
+                  title: 'Daftar Pixora',
                   desc: 'Isi nama lengkap, email, dan password melalui tombol Daftar.'
                 },
                 {
@@ -1781,7 +1799,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         {/* 6. AJAKAN PENUTUP */}
         <section
           id="privasi"
-          className={`relative z-10 scroll-mt-14 sm:scroll-mt-16 py-10 sm:py-20 px-3.5 sm:px-6 lg:px-8 backdrop-blur-2xl ${palette.bgSoft}`}
+          className={`relative z-10 scroll-mt-14 sm:scroll-mt-16 py-10 sm:py-16 lg:py-20 px-3.5 sm:px-6 lg:px-8 backdrop-blur-2xl ${palette.bgSoft}`}
         >
           <div className={`relative max-w-5xl mx-auto rounded-2xl sm:rounded-3xl ${glassCardClass} overflow-hidden p-5 sm:p-10 lg:p-14 text-center shadow-2xl`}>
             <div className={`pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[420px] h-[220px] rounded-full ${palette.glow} blur-[90px] opacity-70`} />
@@ -1805,7 +1823,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   }`}
                 >
                   <UserPlus className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${palette.text}`} />
-                  <span>Buat Akun</span>
+                  <span>Daftar Pixora</span>
                 </button>
                 <button
                   type="button"
@@ -1815,7 +1833,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   }`}
                 >
                   <LogIn className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${palette.text}`} />
-                  <span>Masuk ke Akun</span>
+                  <span>Masuk Pixora</span>
                 </button>
               </div>
             </div>
