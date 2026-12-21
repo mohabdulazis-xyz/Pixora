@@ -4,8 +4,8 @@ import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { supabase, Photo, Profile } from '@/lib/supabase';
 import {
   Plus, ShieldCheck, LogOut, Sun, Moon,
-  Search, ArrowDownUp, LayoutGrid, Columns3,
-  CalendarRange, Heart, Bookmark, MapPin, Pencil, Trash2, RotateCcw,
+  Search, ArrowDownUp,
+  Heart, Bookmark, MapPin, Pencil, Trash2, RotateCcw,
   CheckSquare, Square, CameraOff, Settings,
   ChevronDown, FolderPlus, Folder, MessageCircle
 } from 'lucide-react';
@@ -45,6 +45,7 @@ import AddAlbumModal from './AddAlbumModal';
 import MobileBottomNav from './MobileBottomNav';
 import BulkActionBar from './BulkActionBar';
 import PhotoPreviewModal, { StudioCommentItem } from './PhotoPreviewModal';
+import GalleryFilterHeader from './GalleryFilterHeader';
 
 interface PixoraStudioProps {
   profile: Profile;
@@ -158,7 +159,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingCommentText, setEditingCommentText] = useState('');
 
-  // Popup notifikasi dinonaktifkan (kosong agar tidak error di pemanggilan lama)
   const showToast = (_msg: string) => {};
 
   const scrollGalleryToTop = useCallback(() => {
@@ -1522,7 +1522,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setUploading(false);
   };
 
-  // Dikembalikan agar tidak error TS2304 pada onToggleFav
   const updatePhotoField = async (photo: Photo, field: keyof Photo, value: string | boolean) => {
     setPhotos((prev) => prev.map((p) => (p.id === photo.id ? { ...p, [field]: value } : p)));
     await supabase.from('photos').update({ [field]: value }).eq('id', photo.id);
@@ -1764,50 +1763,14 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
           <section className="flex-1 w-full min-w-0 flex flex-col lg:h-full lg:overflow-hidden gap-2.5 sm:gap-4 lg:gap-5">
             {/* HEADER FILTER */}
-            <div className={`shrink-0 ${palette.bgCard} rounded-2xl sm:rounded-3xl border ${palette.border} p-3 sm:p-4 space-y-2.5 sm:space-y-3 shadow-sm`}>
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3">
-                <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 min-w-0 flex-1">
-                  {filterAlbumPills.map((alb) => (
-                    <button
-                      key={alb}
-                      onClick={() => setSelectedAlbum(alb)}
-                      className={`px-3 py-1.5 rounded-xl text-[11px] sm:text-xs font-semibold whitespace-nowrap transition cursor-pointer touch-manipulation ${
-                        selectedAlbum === alb
-                          ? `${palette.bg} text-white shadow-sm`
-                          : `${palette.bgSoft} ${palette.textSecondary} hover:opacity-85`
-                      }`}
-                    >
-                      {alb}
-                    </button>
-                  ))}
-                </div>
-
-                <div className={`${palette.bgSoft} p-1 rounded-xl grid grid-cols-4 sm:flex items-center justify-between sm:justify-start border ${palette.border} w-full sm:w-auto shrink-0`}>
-                  {([
-                    ['masonry', Columns3, 'Masonry'],
-                    ['grid', LayoutGrid, 'Grid'],
-                    ['timeline', CalendarRange, 'Timeline'],
-                    ['hierarchy', Folder, 'Album']
-                  ] as const).map(([mode, Icon, label]) => {
-                    const active = viewMode === mode;
-                    return (
-                      <button
-                        key={mode}
-                        onClick={() => setViewMode(mode)}
-                        className={`flex-1 sm:flex-initial flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-lg text-[10px] sm:text-xs font-semibold transition cursor-pointer touch-manipulation ${
-                          active
-                            ? `${palette.bg} text-white shadow-sm`
-                            : `${palette.textSecondary} hover:opacity-85`
-                        }`}
-                      >
-                        <Icon className={`w-3.5 h-3.5 ${active ? 'text-white' : palette.text}`} />
-                        <span>{label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
+            <GalleryFilterHeader
+              filterAlbumPills={filterAlbumPills}
+              selectedAlbum={selectedAlbum}
+              onSelectAlbum={setSelectedAlbum}
+              viewMode={viewMode}
+              onChangeViewMode={setViewMode}
+              palette={palette}
+            >
               <div className={`flex flex-col sm:flex-row items-stretch sm:items-center sm:justify-end gap-2 pt-2.5 border-t ${palette.border}`}>
                 <div className="flex items-center w-full sm:w-auto sm:max-w-[240px] lg:max-w-[260px]">
                   <div className="relative flex-1 min-w-0">
@@ -1894,7 +1857,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   )}
                 </div>
               </div>
-            </div>
+            </GalleryFilterHeader>
 
             <div
               ref={galleryScrollRef}
