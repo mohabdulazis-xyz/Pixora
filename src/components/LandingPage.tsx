@@ -1161,7 +1161,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 }`}
               >
                 <LogIn className={`w-4 h-4 shrink-0 ${palette.text}`} />
-                <span>Masuk</span>
+                <span></span>
               </button>
             </div>
           </div>

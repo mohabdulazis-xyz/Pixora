@@ -1616,25 +1616,11 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
         setShowMoreActionsMenu(false);
       } else if (!isTyping && filteredPhotos.length > 1) {
         if (e.key === 'ArrowLeft') {
-          setCarouselIndex((prev) => (prev === null ? null : (prev - 1 + filteredPhotos.length) % filteredPhotos.length));
-          setActiveCommentPhotoId(null);
-          setEditingCommentId(null);
-          setEditingCommentText('');
-          setCarouselZoom(1);
-          setCarouselPan({ x: 0, y: 0 });
-          setActiveEmotePickerId(null);
-          setActiveShareMenuId(null);
-          setShowMoreActionsMenu(false);
+          const nextIdx = (carouselIndex - 1 + filteredPhotos.length) % filteredPhotos.length;
+          navigateCarouselTo(nextIdx);
         } else if (e.key === 'ArrowRight') {
-          setCarouselIndex((prev) => (prev === null ? null : (prev + 1) % filteredPhotos.length));
-          setActiveCommentPhotoId(null);
-          setEditingCommentId(null);
-          setEditingCommentText('');
-          setCarouselZoom(1);
-          setCarouselPan({ x: 0, y: 0 });
-          setActiveEmotePickerId(null);
-          setActiveShareMenuId(null);
-          setShowMoreActionsMenu(false);
+          const nextIdx = (carouselIndex + 1) % filteredPhotos.length;
+          navigateCarouselTo(nextIdx);
         }
       }
     };
@@ -2114,11 +2100,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   const hasActiveFilter = quickFilter !== 'all' || selectedAlbum !== 'Semua' || selectedLocation !== 'Semua' || searchQuery !== '';
 
-  const openPhotoPreview = (photo: Photo, idx: number) => {
+const openPhotoPreview = (photo: Photo, idx: number) => {
+    const hasExistingComments = (photoComments[photo.id] || []).length > 0;
     setCarouselZoom(1);
     setCarouselPan({ x: 0, y: 0 });
     setShowCarouselInfo(false);
-    setActiveCommentPhotoId(null);
+    setActiveCommentPhotoId(hasExistingComments ? photo.id : null);
     setEditingCommentId(null);
     setEditingCommentText('');
     setActiveEmotePickerId(null);
@@ -2126,6 +2113,26 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setShowMoreActionsMenu(false);
     setCarouselIndex(idx);
   };
+
+  const navigateCarouselTo = useCallback(
+    (nextIdx: number) => {
+      const targetPhoto = filteredPhotos[nextIdx];
+      const hasExistingComments = targetPhoto
+        ? (photoComments[targetPhoto.id] || []).length > 0
+        : false;
+
+      setCarouselIndex(nextIdx);
+      setActiveCommentPhotoId(hasExistingComments && targetPhoto ? targetPhoto.id : null);
+      setEditingCommentId(null);
+      setEditingCommentText('');
+      setCarouselZoom(1);
+      setCarouselPan({ x: 0, y: 0 });
+      setActiveEmotePickerId(null);
+      setActiveShareMenuId(null);
+      setShowMoreActionsMenu(false);
+    },
+    [filteredPhotos, photoComments]
+  );
 
   return (
     <div className={darkMode ? 'dark' : ''}>
