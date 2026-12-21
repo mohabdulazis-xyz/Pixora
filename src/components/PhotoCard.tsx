@@ -40,6 +40,11 @@ export default function PhotoCard({
   onEdit,
   onDelete,
 }: PhotoCardProps) {
+  const cleanAlt =
+    manualTitle && !/^WA_/i.test(manualTitle) && !/^WhatsApp Image/i.test(manualTitle)
+      ? manualTitle
+      : photo.location || 'Momen Pixora';
+
   return (
     <article
       draggable
@@ -51,11 +56,11 @@ export default function PhotoCard({
     >
       <img
         src={photo.url}
-        alt={manualTitle || photo.location || 'Momen Pixora'}
+        alt={cleanAlt}
         loading="lazy"
         decoding="async"
         className={`block w-full ${
-          isUniform ? 'h-full object-cover object-[50%_22%]' : 'h-auto object-cover'
+          isUniform ? 'h-full object-cover object-center' : 'h-auto object-cover'
         } tone-${photo.tone} group-hover:scale-105 transition-transform duration-500`}
       />
 

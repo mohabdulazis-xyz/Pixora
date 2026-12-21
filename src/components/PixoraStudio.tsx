@@ -5,9 +5,9 @@ import { supabase, Photo, Profile } from '@/lib/supabase';
 import {
   Plus, ShieldCheck, LogOut, Sun, Moon,
   Search, ArrowDownUp,
-  Heart, Bookmark, MapPin, Pencil, Trash2, RotateCcw,
-  CheckSquare, Square, CameraOff, Settings,
-  ChevronDown, FolderPlus, Folder, MessageCircle
+  MapPin, RotateCcw,
+  CameraOff, Settings,
+  ChevronDown, FolderPlus, Folder
 } from 'lucide-react';
 import {
   ThemePaletteKey,
@@ -21,7 +21,6 @@ import {
 import {
   padZero,
   extractFileDateStr,
-  formatCountBadge,
   formatTanggalIndo,
   formatTanggalLengkap,
   getManualPhotoTitle,
@@ -158,6 +157,17 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const [commentInput, setCommentInput] = useState('');
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingCommentText, setEditingCommentText] = useState('');
+
+  // Sembunyikan judul otomatis seperti WA_Trianah_1797838200253 di kartu foto
+  const getDisplayPhotoTitle = useCallback(
+    (photo: Photo): string => {
+      const raw = getManualPhotoTitle(photo, driveFileNames).trim();
+      if (!raw) return '';
+      if (/^WA_/i.test(raw) || /^WhatsApp Image/i.test(raw)) return '';
+      return raw;
+    },
+    [driveFileNames]
+  );
 
   const showToast = (_msg: string) => {};
 
@@ -469,7 +479,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       typeof window !== 'undefined'
         ? `${window.location.origin}/?photo=${encodeURIComponent(photo.id)}`
         : photo.url;
-    const manualTitle = getManualPhotoTitle(photo, driveFileNames);
+    const manualTitle = getDisplayPhotoTitle(photo);
     const shareText = manualTitle
       ? `${manualTitle} — ${photo.location || 'Pixora'}`
       : `Momen di ${photo.location || 'Pixora'}`;
@@ -1283,7 +1293,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       setPreviewUrls([photo.url]);
       setForm({
         date: photo.date,
-        title: getManualPhotoTitle(photo, driveFileNames),
+        title: getDisplayPhotoTitle(photo),
         location: photo.location,
         coords: photo.coords || '',
         category: photo.category,
@@ -1528,7 +1538,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   };
 
   const deletePhoto = async (photo: Photo) => {
-    const label = getManualPhotoTitle(photo, driveFileNames) || 'momen ini';
+    const label = getDisplayPhotoTitle(photo) || 'momen ini';
     if (!confirm(`Hapus "${label}"? File aslinya di Google Drive juga akan ikut dihapus.`)) return;
     const { error } = await supabase.from('photos').delete().eq('id', photo.id);
     if (!error) {
@@ -1907,7 +1917,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     <div key={photo.id} className="break-inside-avoid mb-2.5 sm:mb-5">
                       <PhotoCard
                         photo={photo}
-                        manualTitle={getManualPhotoTitle(photo, driveFileNames)}
+                        manualTitle={getDisplayPhotoTitle(photo)}
                         likeCount={getPhotoLikeCount(photo)}
                         commentCount={(photoComments[photo.id] || []).length}
                         isLikedByUser={Boolean(userReactions[getReactionKeyForUser(photo.id)])}
@@ -1936,7 +1946,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     <PhotoCard
                       key={photo.id}
                       photo={photo}
-                      manualTitle={getManualPhotoTitle(photo, driveFileNames)}
+                      manualTitle={getDisplayPhotoTitle(photo)}
                       likeCount={getPhotoLikeCount(photo)}
                       commentCount={(photoComments[photo.id] || []).length}
                       isLikedByUser={Boolean(userReactions[getReactionKeyForUser(photo.id)])}
@@ -1965,7 +1975,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     const parts = dateStr.split('-').map(Number);
                     const dayNum = parts[2] || '';
                     const monthShort = parts[1] ? BULAN_SINGKAT[parts[1] - 1] : '';
-                    const isSingle = items.length === 1;
 
                     return (
                       <div key={dateStr} className="relative space-y-3 sm:space-y-4">
@@ -2003,149 +2012,34 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                           </button>
                         </div>
 
-                        {isSingle ? (
-                          (() => {
-                            const photo = items[0];
-                            const isSelected = selectedIds.has(photo.id);
-                            const editable = canModify(photo);
-                            const manualTitle = getManualPhotoTitle(photo, driveFileNames);
-                            const pLikes = getPhotoLikeCount(photo);
-                            const pComments = (photoComments[photo.id] || []).length;
-                            const pLikedByMe = Boolean(userReactions[getReactionKeyForUser(photo.id)]);
-
-                            return (
-                              <article
-                                draggable
-                                onDragStart={(e) => e.dataTransfer.setData('text/plain', photo.id)}
-                                onClick={() => {
-                                  if (selectionMode) toggleSelect(photo.id);
-                                  else openPhotoPreview(photo, filteredPhotos.findIndex((p) => p.id === photo.id));
-                                }}
-                                className={`group ${palette.bgCard} rounded-2xl sm:rounded-3xl border overflow-hidden flex flex-col md:flex-row cursor-pointer shadow-xs hover:shadow-xl transition-all duration-200 touch-manipulation ${
-                                  isSelected ? `ring-2 ${palette.ring} border-transparent` : palette.border
-                                }`}
-                              >
-                                <div className="relative aspect-[4/3] md:aspect-auto md:w-[46%] md:min-h-[260px] shrink-0 overflow-hidden">
-                                  <img
-                                    src={photo.url}
-                                    alt={manualTitle || photo.location || 'Momen'}
-                                    loading="lazy"
-                                    decoding="async"
-                                    className={`w-full h-full object-cover object-[50%_22%] tone-${photo.tone} group-hover:scale-105 transition-transform duration-500`}
-                                  />
-
-                                  <button
-                                    onClick={(e) => { e.stopPropagation(); toggleSelect(photo.id); }}
-                                    title="Pilih Foto"
-                                    className={`absolute top-2.5 left-2.5 z-10 p-1 flex items-center justify-center transition-opacity cursor-pointer ${
-                                      selectionMode || isSelected ? 'opacity-100' : 'opacity-80 sm:opacity-0 sm:group-hover:opacity-100'
-                                    }`}
-                                  >
-                                    {isSelected ? (
-                                      <CheckSquare className={`w-5 h-5 ${palette.text} drop-shadow`} />
-                                    ) : (
-                                      <Square className={`w-5 h-5 ${palette.text} drop-shadow`} />
-                                    )}
-                                  </button>
-                                </div>
-
-                                <div className="flex-1 p-3.5 sm:p-6 flex flex-col justify-between min-w-0">
-                                  <div className="space-y-2">
-                                    <div className="flex items-center justify-end gap-2">
-                                      {editable && (
-                                        <div className="flex items-center gap-2">
-                                          <button
-                                            onClick={(e) => { e.stopPropagation(); openModal(photo); }}
-                                            title="Edit Momen"
-                                            className="p-1 flex items-center justify-center transition cursor-pointer"
-                                          >
-                                            <Pencil className={`w-4 h-4 ${palette.text}`} />
-                                          </button>
-                                          <button
-                                            onClick={(e) => { e.stopPropagation(); deletePhoto(photo); }}
-                                            title="Hapus Momen"
-                                            className="p-1 flex items-center justify-center transition cursor-pointer"
-                                          >
-                                            <Trash2 className={`w-4 h-4 ${palette.text}`} />
-                                          </button>
-                                        </div>
-                                      )}
-                                    </div>
-
-                                    {manualTitle && (
-                                      <h4 className={`font-editorial font-bold text-base sm:text-2xl ${palette.textPrimary} leading-snug`}>
-                                        {manualTitle}
-                                      </h4>
-                                    )}
-
-                                    {photo.description && (
-                                      <p className={`text-xs sm:text-sm ${palette.textSecondary} leading-relaxed whitespace-pre-line`}>
-                                        {photo.description}
-                                      </p>
-                                    )}
-                                  </div>
-
-                                  <div className={`pt-2.5 mt-3 border-t ${palette.border} flex items-center justify-between gap-2 text-[11px] ${palette.textSecondary}`}>
-                                    <span className="flex items-center gap-1 truncate min-w-0">
-                                      {photo.location && (
-                                        <>
-                                          <MapPin className={`w-3 h-3 ${palette.text} shrink-0`} />
-                                          <span className="truncate">{photo.location}</span>
-                                        </>
-                                      )}
-                                    </span>
-                                    <div className="flex items-center gap-2.5 shrink-0">
-                                      <button
-                                        type="button"
-                                        onClick={(e) => { e.stopPropagation(); updatePhotoField(photo, 'favorite', !photo.favorite); }}
-                                        title="Tag Foto Favorit"
-                                        className="inline-flex items-center p-0.5 cursor-pointer"
-                                      >
-                                        <Bookmark className={`w-3.5 h-3.5 ${photo.favorite ? `fill-current ${palette.text}` : palette.text}`} />
-                                      </button>
-                                      <span className="inline-flex items-center gap-1 font-mono text-[10px]">
-                                        <Heart className={`w-3 h-3 ${pLikedByMe ? `fill-current ${palette.text}` : palette.text}`} />
-                                        <span>{formatCountBadge(pLikes)}</span>
-                                      </span>
-                                      <span className={`inline-flex items-center gap-1 font-mono text-[10px] ${pComments > 0 ? palette.text : ''}`}>
-                                        <MessageCircle className={`w-3 h-3 ${pComments > 0 ? `${palette.text} fill-current/20` : palette.textSecondary}`} />
-                                        <span>{formatCountBadge(pComments)}</span>
-                                      </span>
-                                    </div>
-                                  </div>
-                                </div>
-                              </article>
-                            );
-                          })()
-                        ) : (
-                          <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-2.5 sm:gap-4">
-                            {items.map((photo) => (
-                              <PhotoCard
-                                key={photo.id}
-                                photo={photo}
-                                manualTitle={getManualPhotoTitle(photo, driveFileNames)}
-                                likeCount={getPhotoLikeCount(photo)}
-                                commentCount={(photoComments[photo.id] || []).length}
-                                isLikedByUser={Boolean(userReactions[getReactionKeyForUser(photo.id)])}
-                                palette={palette}
-                                showDate={false}
-                                isUniform
-                                photoFirstMobile
-                                selectionMode={selectionMode}
-                                isSelected={selectedIds.has(photo.id)}
-                                canEdit={canModify(photo)}
-                                onSelect={() => toggleSelect(photo.id)}
-                                onOpen={() => {
-                                  if (selectionMode) toggleSelect(photo.id);
-                                  else openPhotoPreview(photo, filteredPhotos.findIndex((p) => p.id === photo.id));
-                                }}
-                                onEdit={() => openModal(photo)}
-                                onDelete={() => deletePhoto(photo)}
-                                onToggleFav={() => updatePhotoField(photo, 'favorite', !photo.favorite)}
-                              />
-                            ))}
-                          </div>
-                        )}
+                        {/* Seragam: selalu pakai grid PhotoCard baik 1 foto maupun banyak foto */}
+                        <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-2.5 sm:gap-4">
+                          {items.map((photo) => (
+                            <PhotoCard
+                              key={photo.id}
+                              photo={photo}
+                              manualTitle={getDisplayPhotoTitle(photo)}
+                              likeCount={getPhotoLikeCount(photo)}
+                              commentCount={(photoComments[photo.id] || []).length}
+                              isLikedByUser={Boolean(userReactions[getReactionKeyForUser(photo.id)])}
+                              palette={palette}
+                              showDate={false}
+                              isUniform
+                              photoFirstMobile
+                              selectionMode={selectionMode}
+                              isSelected={selectedIds.has(photo.id)}
+                              canEdit={canModify(photo)}
+                              onSelect={() => toggleSelect(photo.id)}
+                              onOpen={() => {
+                                if (selectionMode) toggleSelect(photo.id);
+                                else openPhotoPreview(photo, filteredPhotos.findIndex((p) => p.id === photo.id));
+                              }}
+                              onEdit={() => openModal(photo)}
+                              onDelete={() => deletePhoto(photo)}
+                              onToggleFav={() => updatePhotoField(photo, 'favorite', !photo.favorite)}
+                            />
+                          ))}
+                        </div>
                       </div>
                     );
                   })}
@@ -2208,7 +2102,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                               <PhotoCard
                                 key={photo.id}
                                 photo={photo}
-                                manualTitle={getManualPhotoTitle(photo, driveFileNames)}
+                                manualTitle={getDisplayPhotoTitle(photo)}
                                 likeCount={getPhotoLikeCount(photo)}
                                 commentCount={(photoComments[photo.id] || []).length}
                                 isLikedByUser={Boolean(userReactions[getReactionKeyForUser(photo.id)])}
