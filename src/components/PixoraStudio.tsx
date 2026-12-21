@@ -91,6 +91,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const touchStartX = useRef<number | null>(null);
   const lastSyncRef = useRef<number>(0);
   const photosRef = useRef<Photo[]>([]);
+  const activeCarouselPhotoRef = useRef<Photo | null>(null);
+  const manuallyClosedCommentPhotoIdRef = useRef<string | null>(null);
 
   const [albumList, setAlbumList] = useState<string[]>(INITIAL_ALBUMS);
   const [collapsedAlbums, setCollapsedAlbums] = useState<Set<string>>(new Set());
@@ -398,6 +400,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       'Anggota Pixora'
     ).trim();
 
+    manuallyClosedCommentPhotoIdRef.current = null;
     setActiveCommentPhotoId(photo.id);
     setCommentInput('');
 
@@ -684,7 +687,14 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               setShowCarouselInfo(false);
               setEditingCommentId(null);
               setEditingCommentText('');
-              setActiveCommentPhotoId((prev) => (prev === photo.id ? null : photo.id));
+              setActiveCommentPhotoId((prev) => {
+                if (prev === photo.id) {
+                  manuallyClosedCommentPhotoIdRef.current = photo.id;
+                  return null;
+                }
+                manuallyClosedCommentPhotoIdRef.current = null;
+                return photo.id;
+              });
             }}
             title={hasComments ? `${commentsList.length} Komentar` : 'Komentar'}
             className="w-8 h-8 flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
@@ -1526,7 +1536,33 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       )
       .on(
         'postgres_changes',
-        { event: '*', schema: 'public', table: 'photo_comments' },
+        { event: 'INSERT', schema: 'public', table: 'photo_comments' },
+        (payload) => {
+          const inserted = payload.new as PhotoCommentRow | undefined;
+          fetchSharedComments();
+
+          const activePhoto = activeCarouselPhotoRef.current;
+          if (!inserted?.photo_id || !activePhoto) return;
+
+          if (
+            inserted.photo_id === activePhoto.id &&
+            inserted.user_id !== profile.id &&
+            manuallyClosedCommentPhotoIdRef.current !== activePhoto.id
+          ) {
+            setActiveCommentPhotoId(activePhoto.id);
+          }
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'UPDATE', schema: 'public', table: 'photo_comments' },
+        () => {
+          fetchSharedComments();
+        }
+      )
+      .on(
+        'postgres_changes',
+        { event: 'DELETE', schema: 'public', table: 'photo_comments' },
         () => {
           fetchSharedComments();
         }
@@ -1536,7 +1572,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [fetchPhotos, fetchSharedAlbums, fetchSharedReactions, fetchSharedComments]);
+  }, [fetchPhotos, fetchSharedAlbums, fetchSharedReactions, fetchSharedComments, profile.id]);
 
   useEffect(() => {
     const runIfVisible = () => {
@@ -1597,6 +1633,36 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
       .sort((a, b) => (sortOrder === 'desc' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date)));
   }, [photos, driveFileNames, quickFilter, todayStr, sevenDaysAgoStr, selectedDate, selectedMonth, rangeStart, rangeEnd, selectedAlbum, selectedLocation, searchQuery, sortOrder]);
 
+  const activeCarouselPhoto = carouselIndex !== null ? filteredPhotos[carouselIndex] : null;
+  const activeCommentList = activeCarouselPhoto ? photoComments[activeCarouselPhoto.id] || [] : [];
+  const isCommentFormOpen =
+    activeCarouselPhoto !== null && activeCommentPhotoId === activeCarouselPhoto.id;
+
+  useEffect(() => {
+    activeCarouselPhotoRef.current = activeCarouselPhoto;
+  }, [activeCarouselPhoto]);
+
+  const navigateCarouselTo = useCallback(
+    (nextIdx: number) => {
+      const targetPhoto = filteredPhotos[nextIdx];
+      const hasExistingComments = targetPhoto
+        ? (photoComments[targetPhoto.id] || []).length > 0
+        : false;
+
+      manuallyClosedCommentPhotoIdRef.current = null;
+      setCarouselIndex(nextIdx);
+      setActiveCommentPhotoId(hasExistingComments && targetPhoto ? targetPhoto.id : null);
+      setEditingCommentId(null);
+      setEditingCommentText('');
+      setCarouselZoom(1);
+      setCarouselPan({ x: 0, y: 0 });
+      setActiveEmotePickerId(null);
+      setActiveShareMenuId(null);
+      setShowMoreActionsMenu(false);
+    },
+    [filteredPhotos, photoComments]
+  );
+
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (carouselIndex === null) return;
@@ -1626,7 +1692,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [carouselIndex, filteredPhotos.length]);
+  }, [carouselIndex, filteredPhotos.length, navigateCarouselTo]);
 
   const handleCarouselTouchStart = (e: React.TouchEvent) => {
     if (carouselZoom > 1) return;
@@ -1637,19 +1703,11 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     if (carouselZoom > 1 || touchStartX.current === null || carouselIndex === null || filteredPhotos.length <= 1) return;
     const diff = touchStartX.current - e.changedTouches[0].clientX;
     if (Math.abs(diff) > 45) {
-      if (diff > 0) {
-        setCarouselIndex((carouselIndex + 1) % filteredPhotos.length);
-      } else {
-        setCarouselIndex((carouselIndex - 1 + filteredPhotos.length) % filteredPhotos.length);
-      }
-      setActiveCommentPhotoId(null);
-      setEditingCommentId(null);
-      setEditingCommentText('');
-      setCarouselZoom(1);
-      setCarouselPan({ x: 0, y: 0 });
-      setActiveEmotePickerId(null);
-      setActiveShareMenuId(null);
-      setShowMoreActionsMenu(false);
+      const nextIdx =
+        diff > 0
+          ? (carouselIndex + 1) % filteredPhotos.length
+          : (carouselIndex - 1 + filteredPhotos.length) % filteredPhotos.length;
+      navigateCarouselTo(nextIdx);
     }
     touchStartX.current = null;
   };
@@ -2074,11 +2132,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const startOffset = (firstDay + 6) % 7;
   const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
 
-  const activeCarouselPhoto = carouselIndex !== null ? filteredPhotos[carouselIndex] : null;
-  const activeCommentList = activeCarouselPhoto ? photoComments[activeCarouselPhoto.id] || [] : [];
-  const isCommentFormOpen =
-    activeCarouselPhoto !== null && activeCommentPhotoId === activeCarouselPhoto.id;
-
   const groupedDates = useMemo(() => {
     const groups: Record<string, Photo[]> = {};
     filteredPhotos.forEach((p) => {
@@ -2100,8 +2153,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   const hasActiveFilter = quickFilter !== 'all' || selectedAlbum !== 'Semua' || selectedLocation !== 'Semua' || searchQuery !== '';
 
-const openPhotoPreview = (photo: Photo, idx: number) => {
+  const openPhotoPreview = (photo: Photo, idx: number) => {
     const hasExistingComments = (photoComments[photo.id] || []).length > 0;
+    manuallyClosedCommentPhotoIdRef.current = null;
     setCarouselZoom(1);
     setCarouselPan({ x: 0, y: 0 });
     setShowCarouselInfo(false);
@@ -2113,26 +2167,6 @@ const openPhotoPreview = (photo: Photo, idx: number) => {
     setShowMoreActionsMenu(false);
     setCarouselIndex(idx);
   };
-
-  const navigateCarouselTo = useCallback(
-    (nextIdx: number) => {
-      const targetPhoto = filteredPhotos[nextIdx];
-      const hasExistingComments = targetPhoto
-        ? (photoComments[targetPhoto.id] || []).length > 0
-        : false;
-
-      setCarouselIndex(nextIdx);
-      setActiveCommentPhotoId(hasExistingComments && targetPhoto ? targetPhoto.id : null);
-      setEditingCommentId(null);
-      setEditingCommentText('');
-      setCarouselZoom(1);
-      setCarouselPan({ x: 0, y: 0 });
-      setActiveEmotePickerId(null);
-      setActiveShareMenuId(null);
-      setShowMoreActionsMenu(false);
-    },
-    [filteredPhotos, photoComments]
-  );
 
   return (
     <div className={darkMode ? 'dark' : ''}>
@@ -3088,15 +3122,7 @@ const openPhotoPreview = (photo: Photo, idx: number) => {
                   onClick={(e) => {
                     e.stopPropagation();
                     const nextIdx = (carouselIndex - 1 + filteredPhotos.length) % filteredPhotos.length;
-                    setCarouselIndex(nextIdx);
-                    setActiveCommentPhotoId(null);
-                    setEditingCommentId(null);
-                    setEditingCommentText('');
-                    setCarouselZoom(1);
-                    setCarouselPan({ x: 0, y: 0 });
-                    setActiveEmotePickerId(null);
-                    setActiveShareMenuId(null);
-                    setShowMoreActionsMenu(false);
+                    navigateCarouselTo(nextIdx);
                   }}
                   className="fixed left-2 sm:left-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer"
                   title="Foto Sebelumnya"
@@ -3108,15 +3134,7 @@ const openPhotoPreview = (photo: Photo, idx: number) => {
                   onClick={(e) => {
                     e.stopPropagation();
                     const nextIdx = (carouselIndex + 1) % filteredPhotos.length;
-                    setCarouselIndex(nextIdx);
-                    setActiveCommentPhotoId(null);
-                    setEditingCommentId(null);
-                    setEditingCommentText('');
-                    setCarouselZoom(1);
-                    setCarouselPan({ x: 0, y: 0 });
-                    setActiveEmotePickerId(null);
-                    setActiveShareMenuId(null);
-                    setShowMoreActionsMenu(false);
+                    navigateCarouselTo(nextIdx);
                   }}
                   className="fixed right-2 sm:right-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer"
                   title="Foto Berikutnya"
@@ -3188,7 +3206,7 @@ const openPhotoPreview = (photo: Photo, idx: number) => {
                 </div>
               </div>
 
-              {/* Kolom Komentar: hanya muncul saat ikon komentar diklik */}
+              {/* Kolom Komentar: hanya muncul saat ikon komentar diklik atau ada komentar */}
               {isCommentFormOpen && (
                 <aside
                   className="w-full md:w-[340px] lg:w-[360px] shrink-0 bg-zinc-900/45 backdrop-blur-2xl border-t md:border-t-0 md:border-l border-white/10 text-white flex flex-col self-stretch min-h-0 max-h-[38dvh] md:max-h-[94dvh]"

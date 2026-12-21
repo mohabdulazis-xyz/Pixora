@@ -3,7 +3,7 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react';
 import { supabase, Photo } from '@/lib/supabase';
 import {
-  MapPin, CheckCircle2, X, Sun, Moon, ZoomIn, User,
+  MapPin, CheckCircle2, X, Sun, Moon, User,
   Camera, Folder, FileImage, UserPlus, LogIn, ChevronLeft, ChevronRight,
   Mail, Lock, Eye, EyeOff, KeyRound, Loader2
 } from 'lucide-react';
@@ -415,6 +415,8 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
   const [previewZoom, setPreviewZoom] = useState(1);
   const [previewPan, setPreviewPan] = useState({ x: 0, y: 0 });
+  const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
+  const dragStartRef = useRef({ x: 0, y: 0 });
   const touchStateRef = useRef<{
     initialDistance: number;
     initialZoom: number;
@@ -433,9 +435,9 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
   const palette = THEME_PALETTES[paletteKey] ?? THEME_PALETTES.obsidian_dark;
 
-  const neutralBtnClass = `${palette.bgSoft} ${palette.textPrimary} border ${palette.border} hover:opacity-90 transition-all duration-200 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`;
+  const neutralBtnClass = `${palette.bgSoft} ${palette.textPrimary} border ${palette.border} hover:opacity-90 active:scale-[0.98] transition-all duration-200 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`;
 
-  const primaryBtnClass = `${palette.softBg} ${palette.text} backdrop-blur-xl border ${palette.border} hover:brightness-110 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-all duration-200 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`;
+  const primaryBtnClass = `${palette.softBg} ${palette.text} backdrop-blur-xl border ${palette.border} hover:brightness-110 active:scale-[0.98] shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition-all duration-200 cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent]`;
 
   const glassCardClass = `${palette.bgCard} border ${palette.border}`;
 
@@ -644,6 +646,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
   const openPreviewWithList = (list: Photo[], index: number) => {
     setPreviewZoom(1);
     setPreviewPan({ x: 0, y: 0 });
+    setIsDraggingPhoto(false);
     setPreviewList(list);
     setPreviewIndex(index);
   };
@@ -653,12 +656,14 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
     setPreviewList([]);
     setPreviewZoom(1);
     setPreviewPan({ x: 0, y: 0 });
+    setIsDraggingPhoto(false);
   }, []);
 
   const handlePrevPhoto = useCallback(() => {
     if (previewList.length <= 1) return;
     setPreviewZoom(1);
     setPreviewPan({ x: 0, y: 0 });
+    setIsDraggingPhoto(false);
     setPreviewIndex((prev) => (prev - 1 + previewList.length) % previewList.length);
   }, [previewList.length]);
 
@@ -666,8 +671,44 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
     if (previewList.length <= 1) return;
     setPreviewZoom(1);
     setPreviewPan({ x: 0, y: 0 });
+    setIsDraggingPhoto(false);
     setPreviewIndex((prev) => (prev + 1) % previewList.length);
   }, [previewList.length]);
+
+  const handlePreviewWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.stopPropagation();
+
+    const step = 0.25;
+    setPreviewZoom((prev) => {
+      const next = e.deltaY < 0 ? prev + step : prev - step;
+      const clamped = Math.min(4, Math.max(1, Number(next.toFixed(2))));
+      if (clamped === 1) setPreviewPan({ x: 0, y: 0 });
+      return clamped;
+    });
+  };
+
+  const handlePhotoMouseDown = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (previewZoom <= 1 || e.button !== 0) return;
+    e.preventDefault();
+    setIsDraggingPhoto(true);
+    dragStartRef.current = {
+      x: e.clientX - previewPan.x,
+      y: e.clientY - previewPan.y,
+    };
+  };
+
+  const handlePhotoMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!isDraggingPhoto || previewZoom <= 1) return;
+    setPreviewPan({
+      x: e.clientX - dragStartRef.current.x,
+      y: e.clientY - dragStartRef.current.y,
+    });
+  };
+
+  const handlePhotoMouseUp = () => {
+    setIsDraggingPhoto(false);
+  };
 
   const getTouchDistance = (touches: React.TouchList) => {
     const dx = touches[0].clientX - touches[1].clientX;
@@ -712,7 +753,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
       previewList.length > 1
     ) {
       const diffX = e.changedTouches[0].clientX - touchStateRef.current.swipeStartX;
-      if (Math.abs(diffX) > 60) {
+      if (Math.abs(diffX) > 45) {
         if (diffX > 0) handlePrevPhoto();
         else handleNextPhoto();
       }
@@ -1011,7 +1052,11 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
   const renderShowcaseCard = (slot: ShowcaseSlot) => (
     <div
-      className={`relative aspect-[4/3] min-h-[215px] sm:aspect-auto sm:min-h-[340px] lg:min-h-[380px] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xl ${glassCardClass} select-none cursor-default`}
+      onClick={() => {
+        const idx = photos.findIndex((p) => p.id === slot.fitted.photo.id);
+        openPreviewWithList(photos.length > 0 ? photos : [slot.fitted.photo], idx >= 0 ? idx : 0);
+      }}
+      className={`relative aspect-[3/4] sm:aspect-auto sm:min-h-[340px] lg:min-h-[380px] rounded-2xl sm:rounded-3xl overflow-hidden shadow-xl ${glassCardClass} select-none cursor-pointer active:scale-[0.99] transition-transform`}
     >
       <img
         key={slot.fitted.photo.id}
@@ -1022,25 +1067,25 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
 
-      <div className="absolute bottom-3 left-3 sm:bottom-5 sm:left-5 z-10 max-w-[66%] flex flex-col items-start text-left space-y-1">
-        <div className="flex items-center gap-1.5 text-white text-[11px] font-bold truncate w-full">
-          <Folder className={`w-3 h-3 ${palette.text} shrink-0`} />
-          <span className="truncate">{slot.albumName}</span>
-        </div>
-        <div className="flex items-center gap-1.5 text-[11px] font-mono text-zinc-200 truncate w-full">
-          <FileImage className={`w-3 h-3 ${palette.text} shrink-0`} />
-          <span className="truncate">{slot.fileName8}</span>
-        </div>
-        {slot.fitted.photo.location && (
-          <div className="flex items-center gap-1.5 text-[11px] text-zinc-300 truncate w-full">
-            <MapPin className={`w-3 h-3 ${palette.text} shrink-0`} />
-            <span className="truncate">{slot.fitted.photo.location}</span>
+      <div className="absolute bottom-2.5 left-2.5 right-2.5 sm:bottom-5 sm:left-5 sm:right-5 z-10 flex items-end justify-between gap-2">
+        <div className="min-w-0 flex flex-col items-start text-left space-y-0.5 sm:space-y-1">
+          <div className="flex items-center gap-1 sm:gap-1.5 text-white text-[10px] sm:text-[11px] font-bold truncate w-full">
+            <Folder className={`w-3 h-3 ${palette.text} shrink-0`} />
+            <span className="truncate">{slot.albumName}</span>
           </div>
-        )}
-      </div>
+          <div className="flex items-center gap-1 sm:gap-1.5 text-[10px] sm:text-[11px] font-mono text-zinc-200 truncate w-full">
+            <FileImage className={`w-3 h-3 ${palette.text} shrink-0`} />
+            <span className="truncate">{slot.fileName8}</span>
+          </div>
+          {slot.fitted.photo.location && (
+            <div className="hidden sm:flex items-center gap-1.5 text-[11px] text-zinc-300 truncate w-full">
+              <MapPin className={`w-3 h-3 ${palette.text} shrink-0`} />
+              <span className="truncate">{slot.fitted.photo.location}</span>
+            </div>
+          )}
+        </div>
 
-      <div className="absolute bottom-3 right-3 sm:bottom-5 sm:right-5 z-10 max-w-[34%]">
-        <span className="inline-flex items-center gap-1.5 text-white text-[11px] font-semibold truncate w-full">
+        <span className="hidden sm:inline-flex items-center gap-1.5 text-white text-[11px] font-semibold truncate max-w-[36%] shrink-0">
           <User className={`w-3 h-3 ${palette.text} shrink-0`} />
           <span className="truncate">{slot.ownerName}</span>
         </span>
@@ -1111,12 +1156,12 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         <header
           className={`fixed top-0 left-0 right-0 z-50 w-full ${palette.bgCard} border-b ${palette.border} pt-[env(safe-area-inset-top)]`}
         >
-          <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 sm:h-16 flex items-center justify-between gap-2">
+          <div className="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-13 sm:h-16 flex items-center justify-between gap-2">
             <a href="#home" className="flex items-center gap-2 sm:gap-2.5 min-w-0 [-webkit-tap-highlight-color:transparent]">
-              <div className="w-8 h-8 rounded-xl overflow-hidden shadow-md shrink-0 ring-1 ring-white/20">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl overflow-hidden shadow-md shrink-0 ring-1 ring-white/20">
                 <img src="/icon.jpg" alt="Pixora" className="w-full h-full object-cover" />
               </div>
-              <span className={`font-editorial font-bold text-lg sm:text-xl tracking-tight truncate ${palette.textPrimary}`}>
+              <span className={`font-editorial font-bold text-base sm:text-xl tracking-tight truncate ${palette.textPrimary}`}>
                 Pixora
               </span>
             </a>
@@ -1151,7 +1196,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 }`}
               >
                 <UserPlus className={`w-4 h-4 shrink-0 ${palette.text}`} />
-                <span className="hidden lg:inline">Daftar</span>
+                <span className="hidden sm:inline">Daftar</span>
               </button>
               <button
                 type="button"
@@ -1161,7 +1206,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 }`}
               >
                 <LogIn className={`w-4 h-4 shrink-0 ${palette.text}`} />
-                <span></span>
+                <span>Masuk</span>
               </button>
             </div>
           </div>
@@ -1170,25 +1215,25 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         {/* 2. HERO + BENTO SHOWCASE */}
         <section
           id="home"
-          className="relative z-10 scroll-mt-14 sm:scroll-mt-20 pt-[calc(4.75rem+env(safe-area-inset-top))] pb-10 sm:pt-28 sm:pb-14 lg:pt-32 lg:pb-16 px-3.5 sm:px-6 lg:px-8"
+          className="relative z-10 scroll-mt-14 sm:scroll-mt-20 pt-[calc(4.25rem+env(safe-area-inset-top))] pb-8 sm:pt-28 sm:pb-14 lg:pt-32 lg:pb-16 px-3.5 sm:px-6 lg:px-8"
         >
           <div className="max-w-7xl mx-auto">
             <div className="max-w-3xl mx-auto text-center">
-              <h1 className={`animate-fade-up animate-delay-1 font-editorial font-bold text-[28px] sm:text-5xl lg:text-[56px] tracking-tight leading-[1.12] ${palette.textPrimary}`}>
+              <h1 className={`animate-fade-up animate-delay-1 font-editorial font-bold text-[26px] sm:text-5xl lg:text-[56px] tracking-tight leading-[1.14] ${palette.textPrimary}`}>
                 Abadikan Momen.{' '}
                 <span className={`block ${palette.text}`}>Susun Jadi Cerita.</span>
               </h1>
 
-              <p className={`animate-fade-up animate-delay-2 mt-3 sm:mt-4 text-[13px] sm:text-sm lg:text-base max-w-xl mx-auto leading-relaxed ${palette.textSecondary}`}>
-                Pixora menyatukan kalender visual interaktif, sinkronisasi album otomatis, dan kontrol akses privat—agar setiap kenangan tersimpan rapi dan aman.
+              <p className={`animate-fade-up animate-delay-2 mt-2.5 sm:mt-4 text-xs sm:text-sm lg:text-base max-w-xl mx-auto leading-relaxed ${palette.textSecondary}`}>
+                Kalender visual interaktif, sinkronisasi album otomatis, dan kontrol akses privat dalam satu ruang yang bersih.
               </p>
             </div>
 
             {/* BENTO SHOWCASE: KALENDER + 2 THUMBNAIL */}
-            <div className="animate-fade-up animate-delay-3 mt-8 sm:mt-12 grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-stretch">
+            <div className="animate-fade-up animate-delay-3 mt-6 sm:mt-12 grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-6 items-stretch">
               <div className={`order-2 lg:order-1 lg:col-span-5 rounded-2xl sm:rounded-3xl ${glassCardClass} p-4 sm:p-6 flex flex-col justify-between shadow-2xl`}>
                 <div>
-                  <div className="flex items-center justify-between gap-2 mb-3.5 sm:mb-4">
+                  <div className="flex items-center justify-between gap-2 mb-3 sm:mb-4">
                     <div>
                       <span className={`block text-[10px] font-mono uppercase tracking-wider ${palette.textSecondary}`}>
                         Kalender Arsip
@@ -1217,7 +1262,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                       >
                         <ChevronRight className={`w-3.5 h-3.5 ${palette.text}`} />
                       </button>
-                      <span className={`hidden sm:inline-block ml-1 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold ${palette.softBg} ${palette.text} border ${palette.border}`}>
+                      <span className={`ml-0.5 px-2 py-1 rounded-full text-[10px] sm:text-[11px] font-mono font-semibold ${palette.softBg} ${palette.text} border ${palette.border}`}>
                         {photos.length} foto
                       </span>
                     </div>
@@ -1255,7 +1300,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   </div>
                 </div>
 
-                <div className={`mt-4 pt-3 border-t flex items-center justify-between text-[11px] sm:text-xs ${palette.border} ${palette.textSecondary}`}>
+                <div className={`mt-3.5 pt-3 border-t flex items-center justify-between text-[11px] sm:text-xs ${palette.border} ${palette.textSecondary}`}>
                   <span>Hari Ini</span>
                   <button
                     type="button"
@@ -1270,14 +1315,14 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 </div>
               </div>
 
-              <div className="order-1 lg:order-2 lg:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-6">
+              <div className="order-1 lg:order-2 lg:col-span-7 grid grid-cols-2 gap-3 sm:gap-6">
                 {leftThumb && rightThumb ? (
                   <>
                     {renderShowcaseCard(leftThumb)}
                     {renderShowcaseCard(rightThumb)}
                   </>
                 ) : (
-                  <div className={`sm:col-span-2 rounded-2xl sm:rounded-3xl ${glassCardClass} p-6 sm:p-12 flex flex-col items-center justify-center text-center shadow-xl min-h-[220px] sm:min-h-[360px]`}>
+                  <div className={`col-span-2 rounded-2xl sm:rounded-3xl ${glassCardClass} p-6 sm:p-12 flex flex-col items-center justify-center text-center shadow-xl min-h-[200px] sm:min-h-[360px]`}>
                     <div className={`w-11 h-11 sm:w-14 sm:h-14 rounded-2xl border flex items-center justify-center mb-3 ${palette.bgSoft} ${palette.border}`}>
                       <Camera className={`w-5 h-5 sm:w-7 sm:h-7 ${palette.text}`} />
                     </div>
@@ -1296,18 +1341,18 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
         {/* 3. SOROTAN KENANGAN PILIHAN */}
         {polaroidFourFrames.length > 0 && (
-          <section id="sorotan" className="relative z-10 py-10 sm:py-16 lg:py-20 px-3.5 sm:px-6 lg:px-8 scroll-mt-20">
+          <section id="sorotan" className="relative z-10 py-8 sm:py-16 lg:py-20 px-3.5 sm:px-6 lg:px-8 scroll-mt-16">
             <div className="max-w-7xl mx-auto">
-              <div className="text-center max-w-xl mx-auto mb-6 sm:mb-10">
-                <span className={`text-[11px] sm:text-xs font-mono uppercase tracking-widest ${palette.text}`}>
+              <div className="text-center max-w-xl mx-auto mb-5 sm:mb-10">
+                <span className={`text-[10px] sm:text-xs font-mono uppercase tracking-widest ${palette.text}`}>
                   POLAROID
                 </span>
-                <h2 className={`font-editorial font-bold text-2xl sm:text-3xl lg:text-4xl mt-1 ${palette.textPrimary}`}>
+                <h2 className={`font-editorial font-bold text-xl sm:text-3xl lg:text-4xl mt-1 ${palette.textPrimary}`}>
                   Sorotan Kenangan Pilihan
                 </h2>
               </div>
 
-              <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-6 overflow-x-auto sm:overflow-visible snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-4 px-3.5 -mx-3.5 sm:px-0 sm:mx-0">
+              <div className="flex sm:grid sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 overflow-x-auto sm:overflow-visible snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-3 px-3.5 -mx-3.5 sm:px-0 sm:mx-0">
                 {polaroidFourFrames.map((photo, idx) => {
                   const tiltClass = POLAROID_TILTS[idx % POLAROID_TILTS.length];
                   const labelText = formatLandingLabel(photo);
@@ -1315,7 +1360,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                     <div
                       key={photo.id}
                       onClick={() => openPreviewWithList(polaroidFourFrames, idx)}
-                      className={`group snap-center shrink-0 w-[76vw] max-w-[268px] sm:w-auto sm:max-w-none relative ${glassCardClass} p-2.5 sm:p-3 pb-4 sm:pb-5 rounded-2xl shadow-2xl cursor-pointer flex flex-col justify-between ${tiltClass} hover:rotate-0 hover:scale-[1.04] hover:-translate-y-1 hover:z-20 transition-all duration-300 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
+                      className={`group snap-center shrink-0 w-[68vw] max-w-[245px] sm:w-auto sm:max-w-none relative ${glassCardClass} p-2.5 sm:p-3 pb-3.5 sm:pb-5 rounded-2xl shadow-xl cursor-pointer flex flex-col justify-between ${tiltClass} hover:rotate-0 hover:scale-[1.04] hover:-translate-y-1 hover:z-20 active:scale-[0.98] transition-all duration-300 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
                     >
                       <div className={`relative aspect-[4/3] w-full overflow-hidden rounded-xl border ${palette.border}`}>
                         <img
@@ -1327,15 +1372,19 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                         />
                       </div>
 
-                      <div className="pt-3 text-center space-y-1">
-                        <p className={`font-editorial font-bold text-sm sm:text-base line-clamp-1 ${palette.textPrimary}`}>
+                      <div className="pt-2.5 sm:pt-3 text-center space-y-0.5 sm:space-y-1">
+                        <p className={`font-editorial font-bold text-xs sm:text-base line-clamp-1 ${palette.textPrimary}`}>
                           {labelText}
                         </p>
                         <p className={`text-[10px] sm:text-[11px] font-mono flex items-center justify-center gap-1 truncate ${palette.textSecondary}`}>
-                          <MapPin className={`w-3 h-3 shrink-0 ${palette.text}`} />
-                          <span className="truncate">{photo.location}</span>
-                          <span>•</span>
-                          <span className="shrink-0">{formatTanggalIndo(photo.date)}</span>
+                          {photo.location && (
+                            <>
+                              <MapPin className={`w-3 h-3 shrink-0 ${palette.text}`} />
+                              <span className="truncate">{photo.location}</span>
+                              <span>•</span>
+                            </>
+                          )}
+                          <span className="shrink-0">{formatTanggalRingkas(photo.date)}</span>
                         </p>
                       </div>
                     </div>
@@ -1346,16 +1395,21 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
           </section>
         )}
 
-        {/* MODAL AUTENTIKASI (LOGIN / REGISTER / RESET) */}
+        {/* MODAL AUTENTIKASI (Bottom-sheet di HP, Centered Modal di Desktop) */}
         {authModalOpen && (
           <div
             onClick={handleCloseAuthModal}
-            className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-xl p-4"
+            className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-xl p-0 sm:p-4"
           >
             <div
               onClick={(e) => e.stopPropagation()}
-              className={`w-full max-w-md rounded-3xl ${glassCardClass} p-6 sm:p-7 shadow-2xl space-y-5`}
+              className={`w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl ${glassCardClass} px-5 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-7 shadow-2xl space-y-4 sm:space-y-5 max-h-[92dvh] overflow-y-auto`}
             >
+              {/* Handle Bar khusus HP */}
+              <div className="sm:hidden flex justify-center pt-0.5 pb-1">
+                <div className="w-10 h-1 rounded-full bg-white/25" />
+              </div>
+
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <span className={`text-[10px] font-mono uppercase tracking-widest ${palette.text}`}>
@@ -1387,7 +1441,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                     setAuthError(null);
                     setAuthNotice(null);
                   }}
-                  className={`py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                  className={`py-2.5 sm:py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
                     activeAuth !== 'register'
                       ? `${palette.bg} text-white shadow-sm`
                       : `${palette.textSecondary}`
@@ -1402,7 +1456,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                     setAuthError(null);
                     setAuthNotice(null);
                   }}
-                  className={`py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
+                  className={`py-2.5 sm:py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
                     activeAuth === 'register'
                       ? `${palette.bg} text-white shadow-sm`
                       : `${palette.textSecondary}`
@@ -1438,7 +1492,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                         value={fullName}
                         onChange={(e) => setFullName(e.target.value)}
                         placeholder="Nama lengkap kamu"
-                        className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs focus:outline-none`}
+                        className={`w-full pl-10 pr-3.5 py-3 sm:py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-base sm:text-xs focus:outline-none`}
                       />
                     </div>
                   </div>
@@ -1457,7 +1511,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="nama@email.com"
-                      className={`w-full pl-10 pr-3.5 py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs focus:outline-none`}
+                      className={`w-full pl-10 pr-3.5 py-3 sm:py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-base sm:text-xs focus:outline-none`}
                     />
                   </div>
                 </div>
@@ -1476,13 +1530,13 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Minimal 6 karakter"
-                        className={`w-full pl-10 pr-10 py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-xs focus:outline-none`}
+                        className={`w-full pl-10 pr-11 py-3 sm:py-2.5 rounded-xl ${palette.bgSoft} border ${palette.border} text-base sm:text-xs focus:outline-none`}
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword((prev) => !prev)}
                         aria-label={showPassword ? 'Sembunyikan password' : 'Tampilkan password'}
-                        className={`absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg ${palette.textSecondary} hover:opacity-80 cursor-pointer`}
+                        className={`absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 rounded-lg ${palette.textSecondary} hover:opacity-80 cursor-pointer`}
                       >
                         {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -1490,7 +1544,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between text-[11px]">
+                <div className="flex items-center justify-between text-xs sm:text-[11px]">
                   {activeAuth !== 'reset' ? (
                     <button
                       type="button"
@@ -1499,7 +1553,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                         setAuthError(null);
                         setAuthNotice(null);
                       }}
-                      className={`inline-flex items-center gap-1 ${palette.text} hover:underline cursor-pointer`}
+                      className={`inline-flex items-center gap-1 py-1 ${palette.text} hover:underline cursor-pointer`}
                     >
                       <KeyRound className="w-3.5 h-3.5" />
                       <span>Lupa password?</span>
@@ -1512,7 +1566,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                         setAuthError(null);
                         setAuthNotice(null);
                       }}
-                      className={`${palette.text} hover:underline cursor-pointer`}
+                      className={`py-1 ${palette.text} hover:underline cursor-pointer`}
                     >
                       Kembali ke masuk
                     </button>
@@ -1522,7 +1576,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 <button
                   type="submit"
                   disabled={authSubmitting}
-                  className={`w-full py-2.5 rounded-xl text-xs sm:text-sm font-semibold ${palette.bg} ${palette.hover} text-white shadow-lg flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60`}
+                  className={`w-full py-3 sm:py-2.5 rounded-xl text-sm font-semibold ${palette.bg} ${palette.hover} text-white shadow-lg flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60`}
                 >
                   {authSubmitting && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>
@@ -1540,60 +1594,62 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
           </div>
         )}
 
-        {/* MODAL PRATINJAU FOTO (Full Page di HP) */}
+        {/* MODAL PREVIEW FOTO (Ambient Blur Glass, Full-screen di HP, Carousel & Zoom/Pan) */}
         {previewPhoto && (
           <div
             onClick={handleClosePreview}
-            className="fixed inset-0 z-[60] h-[100dvh] w-screen flex items-center justify-center overflow-hidden p-0 sm:p-8"
+            className="fixed inset-0 z-[80] h-[100dvh] w-screen bg-black/55 backdrop-blur-2xl flex items-center justify-center p-0 sm:p-3 md:p-4 overflow-hidden"
           >
-            <div className="pointer-events-none absolute inset-0 z-0">
+            {/* Ambient Blur Glass Layer + Glow Palet + Vignette */}
+            <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden">
               <img
                 src={previewPhoto.url}
                 alt=""
                 aria-hidden="true"
-                className="w-full h-full object-cover object-center scale-110 blur-xl sm:blur-3xl opacity-45"
+                className="w-full h-full object-cover scale-110 blur-[14px] sm:blur-[10px] opacity-100 saturate-125 transition-all duration-500"
               />
-              <div className="absolute inset-0 bg-black/75 sm:bg-black/65 backdrop-blur-xl sm:backdrop-blur-2xl" />
+              <div
+                className={`absolute -top-24 left-1/2 -translate-x-1/2 w-[420px] h-[240px] rounded-full ${palette.glow} blur-[110px] opacity-70`}
+              />
+              <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-black/25 to-black/75 sm:from-black/25 sm:via-black/15 sm:to-black/35" />
             </div>
 
-            <div
-              onClick={(e) => e.stopPropagation()}
-              className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-3 right-3 sm:left-auto sm:right-6 z-20 flex items-center justify-between sm:justify-end gap-2"
-            >
-              {previewList.length > 1 ? (
-                <span className={`px-3 py-2 rounded-xl text-xs font-mono ${neutralBtnClass}`}>
+            {/* Top Bar */}
+            <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-30 flex items-center justify-between gap-2 pointer-events-none">
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white text-[11px] font-mono"
+              >
+                <span>
                   {previewIndex + 1} / {previewList.length}
                 </span>
-              ) : (
-                <span />
-              )}
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    const nextZoom = previewZoom >= 4 ? 1 : Math.min(4, Math.floor(previewZoom) + 1);
-                    setPreviewZoom(nextZoom);
-                    if (nextZoom === 1) setPreviewPan({ x: 0, y: 0 });
-                  }}
-                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-mono ${
-                    previewZoom > 1 ? primaryBtnClass : neutralBtnClass
-                  }`}
-                >
-                  <ZoomIn className={`w-3.5 h-3.5 ${palette.text}`} />
-                  <span>{previewZoom}x</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={handleClosePreview}
-                  aria-label="Tutup pratinjau"
-                  className={`p-2 rounded-xl ${neutralBtnClass}`}
-                >
-                  <X className={`w-4 h-4 ${palette.text}`} />
-                </button>
+                {previewZoom > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPreviewZoom(1);
+                      setPreviewPan({ x: 0, y: 0 });
+                    }}
+                    className="px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-[10px] cursor-pointer"
+                  >
+                    {Math.round(previewZoom * 100)}% • Reset
+                  </button>
+                )}
               </div>
+
+              <button
+                type="button"
+                onClick={handleClosePreview}
+                className="pointer-events-auto p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer"
+                title="Tutup"
+                aria-label="Tutup pratinjau"
+              >
+                <X className="w-5 h-5" />
+              </button>
             </div>
 
-            {previewList.length > 1 && previewZoom <= 1.05 && (
+            {/* Navigasi Prev / Next */}
+            {previewList.length > 1 && (
               <>
                 <button
                   type="button"
@@ -1601,10 +1657,11 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                     e.stopPropagation();
                     handlePrevPhoto();
                   }}
+                  className="fixed left-2 sm:left-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer"
+                  title="Foto Sebelumnya"
                   aria-label="Foto sebelumnya"
-                  className={`fixed left-2 sm:left-6 top-1/2 -translate-y-1/2 z-20 p-2 sm:p-2.5 rounded-xl bg-black/45 sm:bg-transparent ${neutralBtnClass}`}
                 >
-                  <ChevronLeft className={`w-5 h-5 ${palette.text}`} />
+                  <ChevronLeft className="w-5 h-5" />
                 </button>
                 <button
                   type="button"
@@ -1612,38 +1669,64 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                     e.stopPropagation();
                     handleNextPhoto();
                   }}
+                  className="fixed right-2 sm:right-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer"
+                  title="Foto Berikutnya"
                   aria-label="Foto berikutnya"
-                  className={`fixed right-2 sm:right-6 top-1/2 -translate-y-1/2 z-20 p-2 sm:p-2.5 rounded-xl bg-black/45 sm:bg-transparent ${neutralBtnClass}`}
                 >
-                  <ChevronRight className={`w-5 h-5 ${palette.text}`} />
+                  <ChevronRight className="w-5 h-5" />
                 </button>
               </>
             )}
 
+            {/* Wadah Frame Foto */}
             <div
+              className="relative z-10 flex items-center justify-center w-full h-full md:w-auto md:h-auto max-w-none md:max-w-[96vw] max-h-[100dvh] md:max-h-[96dvh] rounded-none md:rounded-2xl overflow-hidden shadow-none md:shadow-[0_24px_80px_rgba(0,0,0,0.65)] ring-0 md:ring-1 md:ring-white/15"
               onClick={(e) => e.stopPropagation()}
-              onTouchStart={handleTouchStart}
-              onTouchMove={handleTouchMove}
-              onTouchEnd={handleTouchEnd}
-              className="relative z-10 w-full h-full sm:w-auto sm:h-auto flex items-center justify-center pt-[calc(3.75rem+env(safe-area-inset-top))] pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-0 animate-fade-up touch-none select-none overflow-hidden"
             >
-              <img
-                src={previewPhoto.url}
-                alt={formatLandingLabel(previewPhoto)}
-                draggable={false}
-                onClick={() => {
-                  const nextZoom = previewZoom >= 4 ? 1 : Math.min(4, Math.floor(previewZoom) + 1);
-                  setPreviewZoom(nextZoom);
-                  if (nextZoom === 1) setPreviewPan({ x: 0, y: 0 });
-                }}
-                style={{
-                  transform: `translate(${previewPan.x}px, ${previewPan.y}px) scale(${previewZoom})`,
-                  transformOrigin: 'center center',
-                }}
-                className={`w-full h-full sm:w-auto sm:h-auto sm:max-h-[84dvh] sm:max-w-[92vw] object-contain object-center rounded-none sm:rounded-2xl shadow-none sm:shadow-[0_25px_70px_rgba(0,0,0,0.65)] tone-${previewPhoto.tone} ${
-                  previewZoom >= 4 ? 'cursor-zoom-out' : 'cursor-zoom-in'
-                }`}
-              />
+              <div
+                className="relative flex-1 md:flex-initial flex items-center justify-center bg-black/25 md:bg-black/30 select-none overflow-hidden min-w-0 min-h-0 w-full h-full md:w-auto md:h-auto touch-none"
+                onWheel={handlePreviewWheel}
+                onMouseDown={handlePhotoMouseDown}
+                onMouseMove={handlePhotoMouseMove}
+                onMouseUp={handlePhotoMouseUp}
+                onMouseLeave={handlePhotoMouseUp}
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd}
+              >
+                <img
+                  src={previewPhoto.url}
+                  alt={formatLandingLabel(previewPhoto)}
+                  draggable={false}
+                  style={{
+                    transform: `translate(${previewPan.x}px, ${previewPan.y}px) scale(${previewZoom})`,
+                  }}
+                  className={`w-full h-full md:w-auto md:h-auto max-w-full max-h-[100dvh] md:max-h-[94dvh] md:max-w-[94vw] object-contain transition-transform duration-150 tone-${previewPhoto.tone} ${
+                    previewZoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''
+                  }`}
+                />
+
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 h-36 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
+
+                {/* Caption Ambience Bawah (khusus HP saat tidak zoom) */}
+                {previewZoom <= 1.15 && (
+                  <div className="pointer-events-none md:hidden absolute left-4 right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-20 text-white">
+                    <p className="font-editorial font-bold text-sm truncate drop-shadow">
+                      {formatLandingLabel(previewPhoto)}
+                    </p>
+                    <p className="text-[11px] font-mono text-zinc-200/90 flex items-center gap-1.5 mt-0.5 truncate drop-shadow">
+                      {previewPhoto.location && (
+                        <>
+                          <MapPin className={`w-3 h-3 shrink-0 ${palette.text}`} />
+                          <span className="truncate">{previewPhoto.location}</span>
+                          <span>•</span>
+                        </>
+                      )}
+                      <span className="shrink-0">{formatTanggalIndo(previewPhoto.date)}</span>
+                    </p>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -1651,22 +1734,22 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         {/* 5. CARA KERJA */}
         <section
           id="cara-kerja"
-          className={`relative z-10 scroll-mt-14 sm:scroll-mt-16 py-12 sm:py-20 px-3.5 sm:px-6 lg:px-8 backdrop-blur-2xl ${palette.bgSoft}`}
+          className={`relative z-10 scroll-mt-14 sm:scroll-mt-16 py-10 sm:py-20 px-3.5 sm:px-6 lg:px-8 backdrop-blur-2xl ${palette.bgSoft}`}
         >
           <div className="max-w-7xl mx-auto">
             <div className="text-center max-w-xl mx-auto mb-6 sm:mb-10">
-              <span className={`text-[11px] sm:text-xs font-mono uppercase tracking-widest ${palette.text}`}>Alur Akses Privat</span>
-              <h2 className={`font-editorial font-bold text-2xl sm:text-3xl lg:text-4xl mt-1.5 ${palette.textPrimary}`}>
+              <span className={`text-[10px] sm:text-xs font-mono uppercase tracking-widest ${palette.text}`}>Alur Akses Privat</span>
+              <h2 className={`font-editorial font-bold text-xl sm:text-3xl lg:text-4xl mt-1 ${palette.textPrimary}`}>
                 3 Langkah Bergabung ke Pixora
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5 lg:gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-5 lg:gap-6">
               {[
                 {
                   step: '01',
                   title: 'Daftar Akun',
-                  desc: 'Isi nama lengkap, email, dan password melalui tombol Ajukan Akses.'
+                  desc: 'Isi nama lengkap, email, dan password melalui tombol Daftar.'
                 },
                 {
                   step: '02',
@@ -1681,15 +1764,15 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               ].map((s) => (
                 <div
                   key={s.step}
-                  className={`rounded-2xl sm:rounded-3xl ${glassCardClass} p-5 sm:p-6 lg:p-7 shadow-sm hover:-translate-y-1 transition-all duration-300`}
+                  className={`rounded-2xl sm:rounded-3xl ${glassCardClass} p-4 sm:p-6 lg:p-7 shadow-sm hover:-translate-y-1 transition-all duration-300`}
                 >
-                  <div className="flex items-center justify-between mb-3.5">
-                    <span className={`font-mono text-xs font-bold px-3 py-1 rounded-xl ${palette.softBg} ${palette.text} border ${palette.border}`}>
+                  <div className="flex items-center justify-between mb-2.5 sm:mb-3.5">
+                    <span className={`font-mono text-[11px] sm:text-xs font-bold px-2.5 py-1 rounded-xl ${palette.softBg} ${palette.text} border ${palette.border}`}>
                       LANGKAH {s.step}
                     </span>
                   </div>
                   <h3 className={`font-bold text-sm sm:text-lg ${palette.textPrimary}`}>{s.title}</h3>
-                  <p className={`text-xs sm:text-sm mt-1.5 leading-relaxed ${palette.textSecondary}`}>{s.desc}</p>
+                  <p className={`text-xs sm:text-sm mt-1 leading-relaxed ${palette.textSecondary}`}>{s.desc}</p>
                 </div>
               ))}
             </div>
@@ -1699,26 +1782,26 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         {/* 6. AJAKAN PENUTUP */}
         <section
           id="privasi"
-          className={`relative z-10 scroll-mt-14 sm:scroll-mt-16 py-12 sm:py-20 px-3.5 sm:px-6 lg:px-8 backdrop-blur-2xl ${palette.bgSoft}`}
+          className={`relative z-10 scroll-mt-14 sm:scroll-mt-16 py-10 sm:py-20 px-3.5 sm:px-6 lg:px-8 backdrop-blur-2xl ${palette.bgSoft}`}
         >
-          <div className={`relative max-w-5xl mx-auto rounded-2xl sm:rounded-3xl ${glassCardClass} overflow-hidden p-6 sm:p-10 lg:p-14 text-center shadow-2xl`}>
+          <div className={`relative max-w-5xl mx-auto rounded-2xl sm:rounded-3xl ${glassCardClass} overflow-hidden p-5 sm:p-10 lg:p-14 text-center shadow-2xl`}>
             <div className={`pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-[420px] h-[220px] rounded-full ${palette.glow} blur-[90px] opacity-70`} />
 
             <div className="relative z-10">
-              <div className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full ${palette.softBg} ${palette.text} border ${palette.border} text-xs font-semibold mb-4`}>
+              <div className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 rounded-full ${palette.softBg} ${palette.text} border ${palette.border} text-[11px] sm:text-xs font-semibold mb-3.5`}>
                 <CheckCircle2 className="w-3.5 h-3.5" /> Tingkat Keamanan Database (RLS)
               </div>
-              <h2 className={`font-editorial font-bold text-2xl sm:text-3xl lg:text-4xl ${palette.textPrimary}`}>
+              <h2 className={`font-editorial font-bold text-xl sm:text-3xl lg:text-4xl ${palette.textPrimary}`}>
                 Siap Menyimpan Kenangan Bersama?
               </h2>
-              <p className={`text-xs sm:text-sm max-w-xl mx-auto mt-2.5 sm:mt-3 leading-relaxed ${palette.textSecondary}`}>
+              <p className={`text-xs sm:text-sm max-w-xl mx-auto mt-2 sm:mt-3 leading-relaxed ${palette.textSecondary}`}>
                 Seluruh foto tersimpan aman di cloud dan hanya dapat diakses oleh anggota resmi Pixora.
               </p>
-              <div className="mt-6 sm:mt-8 grid grid-cols-2 sm:inline-flex items-center justify-center gap-2.5 sm:gap-3 w-full max-w-[330px] sm:max-w-none mx-auto">
+              <div className="mt-5 sm:mt-8 grid grid-cols-2 sm:inline-flex items-center justify-center gap-2.5 sm:gap-3 w-full max-w-[330px] sm:max-w-none mx-auto">
                 <button
                   type="button"
                   onClick={() => handleOpenAuthMode('register')}
-                  className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 ${
+                  className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 ${
                     activeAuth === 'register' ? primaryBtnClass : neutralBtnClass
                   }`}
                 >
@@ -1728,7 +1811,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                 <button
                   type="button"
                   onClick={() => handleOpenAuthMode('login')}
-                  className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 ${
+                  className={`w-full sm:w-auto flex items-center justify-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-2.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-semibold hover:-translate-y-0.5 ${
                     activeAuth === 'login' ? primaryBtnClass : neutralBtnClass
                   }`}
                 >
@@ -1742,10 +1825,10 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
 
         {/* 7. FOOTER */}
         <footer
-          className={`relative z-10 border-t ${palette.border} ${palette.bgCard} pt-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:py-5 px-3.5 sm:px-6 lg:px-8 ${palette.textSecondary}`}
+          className={`relative z-10 border-t ${palette.border} ${palette.bgCard} pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:py-5 px-3.5 sm:px-6 lg:px-8 ${palette.textSecondary}`}
         >
-          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2.5 text-xs">
-            <div className="flex items-center gap-2.5">
+          <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2">
               <img src="/icon.jpg" alt="Pixora" className="w-5 h-5 rounded-md object-cover" />
               <span className={`font-editorial font-bold ${palette.textPrimary}`}>Pixora</span>
               <span>• Developed by Moh Abdul Azis.</span>
