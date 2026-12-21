@@ -690,7 +690,7 @@ export default function PhotoPreviewModal({
         className="relative z-10 flex flex-col lg:flex-row items-stretch justify-center w-full h-full lg:w-auto lg:h-auto max-w-none lg:max-w-[96vw] max-h-[100dvh] lg:max-h-[94dvh] rounded-none lg:rounded-2xl overflow-hidden shadow-none lg:shadow-[0_24px_80px_rgba(0,0,0,0.65)] ring-0 lg:ring-1 lg:ring-white/15"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Frame Foto */}
+        {/* Frame Foto (Tetap full page di HP & Tablet) */}
         <div
           className="relative flex-1 lg:flex-initial flex items-center justify-center bg-black/25 lg:bg-black/30 select-none overflow-hidden min-w-0 min-h-0"
           onWheel={handleCarouselWheel}
@@ -711,7 +711,7 @@ export default function PhotoPreviewModal({
             }}
             className={`w-full h-full lg:w-auto lg:h-auto max-w-full ${
               isCommentFormOpen
-                ? 'max-h-[48dvh] sm:max-h-[54dvh] lg:max-h-[94dvh] lg:max-w-[68vw]'
+                ? 'max-h-[100dvh] lg:max-h-[94dvh] lg:max-w-[68vw]'
                 : 'max-h-[100dvh] lg:max-h-[94dvh] lg:max-w-[94vw]'
             } object-contain transition-transform duration-150 tone-${activeCarouselPhoto.tone} ${
               carouselZoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''
@@ -748,10 +748,10 @@ export default function PhotoPreviewModal({
           </div>
         </div>
 
-        {/* Kolom Komentar */}
+        {/* Kolom Komentar: Overlay bottom-sheet di HP & Tablet, Side panel di Desktop */}
         {isCommentFormOpen && (
           <aside
-            className="w-full lg:w-[350px] shrink-0 bg-zinc-900/90 lg:bg-zinc-900/50 backdrop-blur-2xl border-t lg:border-t-0 lg:border-l border-white/15 rounded-t-3xl lg:rounded-none shadow-[0_-12px_40px_rgba(0,0,0,0.55)] lg:shadow-none text-white flex flex-col self-stretch min-h-0 max-h-[52dvh] sm:max-h-[46dvh] lg:max-h-[94dvh] pb-[env(safe-area-inset-bottom)] lg:pb-0 animate-modal"
+            className="fixed inset-x-0 bottom-0 z-40 lg:static lg:z-auto w-full lg:w-[350px] shrink-0 bg-zinc-900/90 lg:bg-zinc-900/50 backdrop-blur-2xl border-t lg:border-t-0 lg:border-l border-white/15 rounded-t-3xl lg:rounded-none shadow-[0_-12px_40px_rgba(0,0,0,0.55)] lg:shadow-none text-white flex flex-col self-stretch min-h-0 max-h-[55dvh] sm:max-h-[50dvh] lg:max-h-[94dvh] pb-[env(safe-area-inset-bottom)] lg:pb-0 animate-modal"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="lg:hidden flex justify-center pt-2.5 pb-1 shrink-0">
@@ -776,7 +776,7 @@ export default function PhotoPreviewModal({
 
               <div className="flex flex-col items-end gap-1 shrink-0 max-w-[160px]">
                 <span className="text-[10px] font-mono text-zinc-200">
-                {shortFileName || 'Tanpa Nama'}
+                  {shortFileName || 'Tanpa Nama'}
                 </span>
                 {activeCarouselPhoto.location && (
                   <p className="text-[10px] text-zinc-200/85 flex items-center gap-1 truncate max-w-full">
@@ -898,7 +898,6 @@ export default function PhotoPreviewModal({
             >
               <input
                 type="text"
-                autoFocus
                 value={commentInput}
                 onChange={(e) => setCommentInput(e.target.value)}
                 placeholder="Tulis komentar..."
