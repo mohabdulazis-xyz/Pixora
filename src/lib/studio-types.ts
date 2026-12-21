@@ -58,7 +58,7 @@ export interface UserPhotoReaction {
 
 export interface ThemePaletteSpec {
   label: string;
-  subtitle: string;
+  subtitle?: string;
   isDarkDefault: boolean;
   bgMain: string;
   bgCard: string;
