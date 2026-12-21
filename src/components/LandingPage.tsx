@@ -1189,8 +1189,8 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
               <button
                 type="button"
                 onClick={() => handleOpenAuthMode('register')}
-                aria-label="Ajukan Akses"
-                title="Ajukan Akses"
+                aria-label="Buat Akun"
+                title="Buat Akun"
                 className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold ${
                   activeAuth === 'register' ? primaryBtnClass : neutralBtnClass
                 }`}
@@ -1345,7 +1345,6 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
             <div className="max-w-7xl mx-auto">
               <div className="text-center max-w-xl mx-auto mb-5 sm:mb-10">
                 <span className={`text-[10px] sm:text-xs font-mono uppercase tracking-widest ${palette.text}`}>
-                  POLAROID
                 </span>
                 <h2 className={`font-editorial font-bold text-xl sm:text-3xl lg:text-4xl mt-1 ${palette.textPrimary}`}>
                   Sorotan Kenangan Pilihan
@@ -1417,7 +1416,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   </span>
                   <h2 className={`font-editorial font-bold text-xl sm:text-2xl mt-0.5 ${palette.textPrimary}`}>
                     {activeAuth === 'register'
-                      ? 'Ajukan Akses Akun'
+                      ? 'Buat Akun'
                       : activeAuth === 'reset'
                       ? 'Reset Password'
                       : 'Masuk ke Akun'}
@@ -1738,7 +1737,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
         >
           <div className="max-w-7xl mx-auto">
             <div className="text-center max-w-xl mx-auto mb-6 sm:mb-10">
-              <span className={`text-[10px] sm:text-xs font-mono uppercase tracking-widest ${palette.text}`}>Alur Akses Privat</span>
+              <span className={`text-[10px] sm:text-xs font-mono uppercase tracking-widest ${palette.text}`}></span>
               <h2 className={`font-editorial font-bold text-xl sm:text-3xl lg:text-4xl mt-1 ${palette.textPrimary}`}>
                 3 Langkah Bergabung ke Pixora
               </h2>
@@ -1806,7 +1805,7 @@ export default function LandingPage({ onOpenAuth }: LandingPageProps) {
                   }`}
                 >
                   <UserPlus className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${palette.text}`} />
-                  <span>Ajukan Akses</span>
+                  <span>Buat Akun</span>
                 </button>
                 <button
                   type="button"
