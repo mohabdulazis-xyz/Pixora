@@ -140,13 +140,23 @@ export default function PhotoPreviewModal({
   const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
   const [keyboardOffset, setKeyboardOffset] = useState(0);
 
+  const dragStartRef = useRef({ x: 0, y: 0 });
+  const touchStartX = useRef<number | null>(null);
+  const touchStartY = useRef<number | null>(null);
+  const pinchStartDistRef = useRef<number | null>(null);
+  const pinchStartZoomRef = useRef<number>(1);
+  const lastTapRef = useRef<number>(0);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const longPressTriggeredRef = useRef(false);
+  const emoteHoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   useEffect(() => {
     if (typeof window === 'undefined' || !window.visualViewport) return;
     const vv = window.visualViewport;
 
     const updateOffset = () => {
       const offset = Math.max(0, window.innerHeight - (vv.height + vv.offsetTop));
-      setKeyboardOffset(offset);
+      setKeyboardOffset(offset < 40 ? 0 : offset);
     };
 
     updateOffset();
@@ -158,16 +168,6 @@ export default function PhotoPreviewModal({
     };
   }, []);
 
-  const dragStartRef = useRef({ x: 0, y: 0 });
-  const touchStartX = useRef<number | null>(null);
-  const touchStartY = useRef<number | null>(null);
-  const pinchStartDistRef = useRef<number | null>(null);
-  const pinchStartZoomRef = useRef<number>(1);
-  const lastTapRef = useRef<number>(0);
-  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const longPressTriggeredRef = useRef(false);
-  const emoteHoverCloseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   if (carouselIndex === null || !activeCarouselPhoto) return null;
 
   const activeCommentList = photoComments[activeCarouselPhoto.id] || [];
@@ -176,6 +176,44 @@ export default function PhotoPreviewModal({
   const rawFileName = getPhotoFileName(activeCarouselPhoto, driveFileNames) || '';
   const shortFileName =
     rawFileName.length > 10 ? `${rawFileName.slice(0, 10)}...` : rawFileName;
+
+  const closeCommentSheetOnly = () => {
+    manuallyClosedCommentPhotoIdRef.current = activeCarouselPhoto.id;
+    setActiveCommentPhotoId(null);
+    setEditingCommentId(null);
+    setEditingCommentText('');
+    setKeyboardOffset(0);
+    if (document.activeElement instanceof HTMLElement) {
+      document.activeElement.blur();
+    }
+  };
+
+  const handleInputBlur = () => {
+    setTimeout(() => {
+      if (typeof window !== 'undefined' && window.visualViewport) {
+        const vv = window.visualViewport;
+        const offset = Math.max(0, window.innerHeight - (vv.height + vv.offsetTop));
+        setKeyboardOffset(offset < 40 ? 0 : offset);
+      } else {
+        setKeyboardOffset(0);
+      }
+    }, 80);
+  };
+
+  const handleBackdropClick = () => {
+    if (isCommentFormOpen) {
+      closeCommentSheetOnly();
+      return;
+    }
+    onClose();
+  };
+
+  const handlePhotoFrameClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    e.stopPropagation();
+    if (isCommentFormOpen) {
+      closeCommentSheetOnly();
+    }
+  };
 
   const handleLikePointerDown = (photoId: string) => {
     longPressTriggeredRef.current = false;
@@ -421,6 +459,7 @@ export default function PhotoPreviewModal({
               setShowMoreActionsMenu(false);
               setEditingCommentId(null);
               setEditingCommentText('');
+              setKeyboardOffset(0);
               setActiveCommentPhotoId((prev) => {
                 if (prev === photo.id) {
                   manuallyClosedCommentPhotoIdRef.current = photo.id;
@@ -631,7 +670,7 @@ export default function PhotoPreviewModal({
   return (
     <div
       className="fixed inset-0 z-[80] h-[100dvh] w-screen bg-black/55 backdrop-blur-xl flex items-center justify-center p-0 lg:p-4 overflow-hidden"
-      onClick={onClose}
+      onClick={handleBackdropClick}
     >
       {/* Ambient Blur Glass Layer */}
       <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden will-change-transform">
@@ -710,9 +749,10 @@ export default function PhotoPreviewModal({
         className="relative z-10 flex flex-col lg:flex-row items-stretch justify-center w-full h-full lg:w-auto lg:h-auto max-w-none lg:max-w-[96vw] max-h-[100dvh] lg:max-h-[94dvh] rounded-none lg:rounded-2xl overflow-hidden shadow-none lg:shadow-[0_24px_80px_rgba(0,0,0,0.65)] ring-0 lg:ring-1 lg:ring-white/15"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Frame Foto (Tetap full page di HP & Tablet) */}
+        {/* Frame Foto (Tetap full page di HP & Tablet; klik foto menutup jendela komentar jika terbuka) */}
         <div
           className="relative flex-1 lg:flex-initial flex items-center justify-center bg-black/25 lg:bg-black/30 select-none overflow-hidden min-w-0 min-h-0"
+          onClick={handlePhotoFrameClick}
           onWheel={handleCarouselWheel}
           onMouseDown={handlePhotoMouseDown}
           onMouseMove={handlePhotoMouseMove}
@@ -777,11 +817,11 @@ export default function PhotoPreviewModal({
                     bottom: `${keyboardOffset}px`,
                     maxHeight: `calc(100dvh - ${keyboardOffset}px - 12px)`,
                   }
-                : undefined
+                : { bottom: '0px' }
             }
-            className={`fixed inset-x-0 bottom-0 z-40 lg:static lg:z-auto w-full lg:w-[350px] shrink-0 bg-zinc-900/90 lg:bg-zinc-900/50 backdrop-blur-2xl border-t lg:border-t-0 lg:border-l border-white/15 rounded-t-3xl lg:rounded-none shadow-[0_-12px_40px_rgba(0,0,0,0.55)] lg:shadow-none text-white flex flex-col self-stretch min-h-0 max-h-[55dvh] sm:max-h-[50dvh] lg:max-h-[94dvh] ${
+            className={`fixed inset-x-0 z-40 lg:static lg:z-auto w-full lg:w-[350px] shrink-0 bg-zinc-900/90 lg:bg-zinc-900/50 backdrop-blur-2xl border-t lg:border-t-0 lg:border-l border-white/15 rounded-t-3xl lg:rounded-none shadow-[0_-12px_40px_rgba(0,0,0,0.55)] lg:shadow-none text-white flex flex-col self-stretch min-h-0 max-h-[55dvh] sm:max-h-[50dvh] lg:max-h-[94dvh] ${
               keyboardOffset > 0 ? 'pb-0' : 'pb-[env(safe-area-inset-bottom)]'
-            } lg:pb-0 transition-[bottom] duration-150 animate-modal`}
+            } lg:pb-0 transition-[bottom] duration-150 ease-out animate-modal`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="lg:hidden flex justify-center pt-2.5 pb-1 shrink-0">
@@ -888,10 +928,12 @@ export default function PhotoPreviewModal({
                             autoFocus
                             value={editingCommentText}
                             onChange={(e) => setEditingCommentText(e.target.value)}
+                            onBlur={handleInputBlur}
                             onKeyDown={(e) => {
                               if (e.key === 'Escape') {
                                 setEditingCommentId(null);
                                 setEditingCommentText('');
+                                handleInputBlur();
                               }
                             }}
                             className="flex-1 h-8 px-2.5 rounded-lg bg-white/[0.1] border border-white/20 text-xs text-white focus:outline-none focus:border-white/40"
@@ -907,6 +949,7 @@ export default function PhotoPreviewModal({
                             onClick={() => {
                               setEditingCommentId(null);
                               setEditingCommentText('');
+                              handleInputBlur();
                             }}
                             className="h-8 px-2 rounded-lg text-[11px] font-semibold bg-white/10 text-zinc-200 hover:bg-white/20 transition cursor-pointer shrink-0"
                           >
@@ -930,6 +973,7 @@ export default function PhotoPreviewModal({
                 type="text"
                 value={commentInput}
                 onChange={(e) => setCommentInput(e.target.value)}
+                onBlur={handleInputBlur}
                 placeholder="Tulis komentar..."
                 className="flex-1 h-9 px-3 rounded-xl bg-white/[0.08] border border-white/15 text-xs text-white placeholder:text-zinc-300/60 focus:outline-none focus:border-white/30"
               />
