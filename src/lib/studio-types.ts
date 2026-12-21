@@ -89,7 +89,6 @@ export const EMOTE_OPTIONS: readonly EmoteOption[] = [
 export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   warm_light: {
     label: 'Editorial Warm Light',
-    subtitle: 'Minimalis & Hangat Glass',
     isDarkDefault: false,
     bgMain: 'bg-[#FAF9F6]',
     bgCard: 'bg-white/60 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]',
@@ -108,7 +107,6 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   soft_sage: {
     label: 'Soft Sage & Sand',
-    subtitle: 'Organik & Glass Lembut',
     isDarkDefault: false,
     bgMain: 'bg-[#F4F7F5]',
     bgCard: 'bg-white/60 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.85)]',
@@ -127,7 +125,6 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   obsidian_dark: {
     label: 'True Obsidian Dark',
-    subtitle: 'Mode Gelap Glass Sinematik',
     isDarkDefault: true,
     bgMain: 'bg-[#080B0D]',
     bgCard: 'bg-zinc-900/45 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]',
@@ -146,7 +143,6 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   nebula_glass: {
     label: 'Cosmic Nebula Glass',
-    subtitle: 'Mode Galaxy Modern',
     isDarkDefault: true,
     bgMain: 'bg-[#090A14]',
     bgCard: 'bg-[#181A30]/50 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]',
@@ -165,7 +161,6 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   sepia_vintage: {
     label: 'Sepia & Vintage Film',
-    subtitle: 'Klasik & Analog Glass',
     isDarkDefault: false,
     bgMain: 'bg-[#F5EFE6]',
     bgCard: 'bg-[#EBE2D5]/60 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.75)]',
@@ -184,7 +179,6 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   nordic_mist: {
     label: 'Nordic Cool Mist',
-    subtitle: 'Bersih & Skandinavia Glass',
     isDarkDefault: false,
     bgMain: 'bg-[#F2F6FA]',
     bgCard: 'bg-white/65 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]',
@@ -203,7 +197,6 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   monochrome_gallery: {
     label: 'Monochrome Gallery',
-    subtitle: 'High-Fashion Netral Glass',
     isDarkDefault: false,
     bgMain: 'bg-[#F8F8FA]',
     bgCard: 'bg-white/65 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]',
@@ -222,7 +215,6 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   midnight_forest: {
     label: 'Midnight Forest',
-    subtitle: 'Gelap Organik & Gold Glass',
     isDarkDefault: true,
     bgMain: 'bg-[#0B120E]',
     bgCard: 'bg-[#131E18]/50 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]',
@@ -241,7 +233,6 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   midnight_neon: {
     label: 'Midnight Neon',
-    subtitle: 'Cyberpunk & Glass Elektrik',
     isDarkDefault: true,
     bgMain: 'bg-[#0A0B10]',
     bgCard: 'bg-[#121422]/50 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]',
@@ -260,7 +251,6 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   crimson_night: {
     label: 'Crimson Night',
-    subtitle: 'Gelap Hangat Glass',
     isDarkDefault: true,
     bgMain: 'bg-[#0F0A0C]',
     bgCard: 'bg-[#1A1215]/50 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]',
@@ -279,7 +269,6 @@ export const THEME_PALETTES: Record<ThemePaletteKey, ThemePaletteSpec> = {
   },
   industrial_steel: {
     label: 'Industrial Steel',
-    subtitle: 'Minimalis & Glass Kokoh',
     isDarkDefault: true,
     bgMain: 'bg-[#111318]',
     bgCard: 'bg-[#1A1D24]/50 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.1)]',
