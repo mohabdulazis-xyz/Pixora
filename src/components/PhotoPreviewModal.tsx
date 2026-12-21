@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Photo, Profile } from '@/lib/supabase';
 import {
   EMOTE_OPTIONS,
@@ -138,6 +138,26 @@ export default function PhotoPreviewModal({
   onDeleteComment,
 }: PhotoPreviewModalProps) {
   const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
+  const [keyboardOffset, setKeyboardOffset] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.visualViewport) return;
+    const vv = window.visualViewport;
+
+    const updateOffset = () => {
+      const offset = Math.max(0, window.innerHeight - (vv.height + vv.offsetTop));
+      setKeyboardOffset(offset);
+    };
+
+    updateOffset();
+    vv.addEventListener('resize', updateOffset);
+    vv.addEventListener('scroll', updateOffset);
+    return () => {
+      vv.removeEventListener('resize', updateOffset);
+      vv.removeEventListener('scroll', updateOffset);
+    };
+  }, []);
+
   const dragStartRef = useRef({ x: 0, y: 0 });
   const touchStartX = useRef<number | null>(null);
   const touchStartY = useRef<number | null>(null);
@@ -751,7 +771,17 @@ export default function PhotoPreviewModal({
         {/* Kolom Komentar: Overlay bottom-sheet di HP & Tablet, Side panel di Desktop */}
         {isCommentFormOpen && (
           <aside
-            className="fixed inset-x-0 bottom-0 z-40 lg:static lg:z-auto w-full lg:w-[350px] shrink-0 bg-zinc-900/90 lg:bg-zinc-900/50 backdrop-blur-2xl border-t lg:border-t-0 lg:border-l border-white/15 rounded-t-3xl lg:rounded-none shadow-[0_-12px_40px_rgba(0,0,0,0.55)] lg:shadow-none text-white flex flex-col self-stretch min-h-0 max-h-[55dvh] sm:max-h-[50dvh] lg:max-h-[94dvh] pb-[env(safe-area-inset-bottom)] lg:pb-0 animate-modal"
+            style={
+              keyboardOffset > 0
+                ? {
+                    bottom: `${keyboardOffset}px`,
+                    maxHeight: `calc(100dvh - ${keyboardOffset}px - 12px)`,
+                  }
+                : undefined
+            }
+            className={`fixed inset-x-0 bottom-0 z-40 lg:static lg:z-auto w-full lg:w-[350px] shrink-0 bg-zinc-900/90 lg:bg-zinc-900/50 backdrop-blur-2xl border-t lg:border-t-0 lg:border-l border-white/15 rounded-t-3xl lg:rounded-none shadow-[0_-12px_40px_rgba(0,0,0,0.55)] lg:shadow-none text-white flex flex-col self-stretch min-h-0 max-h-[55dvh] sm:max-h-[50dvh] lg:max-h-[94dvh] ${
+              keyboardOffset > 0 ? 'pb-0' : 'pb-[env(safe-area-inset-bottom)]'
+            } lg:pb-0 transition-[bottom] duration-150 animate-modal`}
             onClick={(e) => e.stopPropagation()}
           >
             <div className="lg:hidden flex justify-center pt-2.5 pb-1 shrink-0">
