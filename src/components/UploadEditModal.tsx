@@ -105,6 +105,7 @@ export default function UploadEditModal({
   const [albumQuery, setAlbumQuery] = useState('');
   const [addingAlbum, setAddingAlbum] = useState(false);
   const albumBoxRef = useRef<HTMLDivElement>(null);
+  const [pressedBtn, setPressedBtn] = useState<'cancel' | 'submit' | null>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -490,8 +491,7 @@ export default function UploadEditModal({
               <button
                 type="button"
                 onClick={onClose}
-                disabled={uploading}
-                className="w-full h-9 flex items-center justify-center rounded-xl text-xs font-semibold bg-red-600 hover:bg-red-700 text-white shadow-sm transition cursor-pointer disabled:opacity-60 touch-manipulation [-webkit-tap-highlight-color:transparent]"
+                className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs font-semibold ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} active:bg-red-600 active:text-white active:border-red-600 lg:hover:bg-red-500/15 lg:hover:text-red-400 lg:hover:border-red-500/30 transition cursor-pointer touch-manipulation`}
               >
                 Batal
               </button>
@@ -499,16 +499,17 @@ export default function UploadEditModal({
               <button
                 type="submit"
                 disabled={uploading}
-                className={`w-full h-9 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold ${palette.bg} text-white hover:opacity-90 shadow-sm transition cursor-pointer disabled:opacity-60 touch-manipulation [-webkit-tap-highlight-color:transparent]`}
+                onPointerDown={() => setPressedBtn('submit')}
+                onPointerUp={() => setPressedBtn(null)}
+                onPointerLeave={() => setPressedBtn(null)}
+                onPointerCancel={() => setPressedBtn(null)}
+                className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer touch-manipulation disabled:opacity-50 ${
+                  pressedBtn === 'submit'
+                    ? `${palette.bg} text-white border-transparent`
+                    : `${palette.bgSoft} ${palette.textPrimary} ${palette.border}`
+                }`}
               >
-                {uploading ? (
-                  <>
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-white" />
-                    <span className="truncate">{uploadProgress || 'Menyimpan...'}</span>
-                  </>
-                ) : (
-                  <span>{isEdit ? 'Simpan' : 'Upload Foto'}</span>
-                )}
+                {uploading ? 'Mengunggah...' : editingPhoto ? 'Simpan Perubahan' : 'Upload Foto'}
               </button>
             </div>
           </div>

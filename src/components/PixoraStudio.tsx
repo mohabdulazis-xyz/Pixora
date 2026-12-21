@@ -180,8 +180,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   const neutralBtnClass = `flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold ${palette.bgSoft} ${palette.textPrimary} hover:opacity-90 border ${palette.border} transition cursor-pointer touch-manipulation`;
 
-  const neutralHeaderBtnClass = `rounded-xl border ${palette.border} ${palette.bgCard} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer touch-manipulation`;
-
+  const neutralHeaderBtnClass = `rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-2xl backdrop-saturate-150 border border-white/25 shadow-[0_4px_16px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.28)] ${palette.textPrimary} active:scale-95 transition cursor-pointer touch-manipulation`;
   const isAnyPopupOpen = showModal || showSettings || showAddAlbumModal || carouselIndex !== null;
 
   useEffect(() => {
@@ -1723,7 +1722,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                 className={`hidden lg:flex w-10 h-10 items-center justify-center rounded-xl border transition cursor-pointer touch-manipulation ${
                   showSettings
                     ? `${palette.bg} text-white border-transparent`
-                    : `${palette.border} ${palette.bgCard} ${palette.text} hover:opacity-90`
+                    : `bg-white/15 dark:bg-zinc-950/35 backdrop-blur-2xl backdrop-saturate-150 border-white/25 dark:border-white/15 shadow-[0_4px_16px_rgba(0,0,0,0.18),inset_0_1px_0_rgba(255,255,255,0.22)] ${palette.text} hover:bg-white/25 dark:hover:bg-white/15`
                 }`}
               >
                 <Settings className="w-4 h-4" />
@@ -1781,91 +1780,99 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               onChangeViewMode={setViewMode}
               palette={palette}
             >
-              <div className={`flex flex-col sm:flex-row items-stretch sm:items-center sm:justify-end gap-2 pt-2.5 border-t ${palette.border}`}>
-                <div className="flex items-center w-full sm:w-auto sm:max-w-[240px] lg:max-w-[260px]">
-                  <div className="relative flex-1 min-w-0">
-                    <Search className={`w-3.5 h-3.5 ${palette.text} pointer-events-none z-10 absolute left-3 top-1/2 -translate-y-1/2`} />
-                    <input
-                      ref={searchInputRef}
-                      type="text"
-                      value={searchQuery}
-                      onChange={(e) => setSearchQuery(e.target.value)}
-                      placeholder="Cari judul, album, lokasi..."
-                      className={`w-full pl-8 pr-3 py-2 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
-                    />
-                  </div>
+              <div className={`flex items-center gap-1.5 sm:gap-2 pt-2 border-t ${palette.border}`}>
+                {/* Kolom Cari */}
+                <div className="relative flex-1 min-w-0 lg:max-w-[260px]">
+                  <Search className={`w-3.5 h-3.5 ${palette.text} pointer-events-none z-10 absolute left-2.5 top-1/2 -translate-y-1/2`} />
+                  <input
+                    ref={searchInputRef}
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari..."
+                    className={`w-full h-8 sm:h-9 pl-8 pr-2.5 rounded-lg sm:rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-[11px] sm:text-xs focus:outline-none transition`}
+                  />
                 </div>
 
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 sm:gap-2 shrink-0">
-                  <div className="relative shrink-0">
-                    <select
-                      value={selectedLocation}
-                      onChange={(e) => setSelectedLocation(e.target.value)}
-                      className={`appearance-none w-full pl-2.5 sm:pl-3 pr-7 sm:pr-8 py-2 rounded-xl text-[11px] sm:text-xs font-semibold ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} cursor-pointer truncate sm:max-w-[160px] focus:outline-none`}
-                    >
-                      <option value="Semua" className="bg-zinc-900 text-zinc-100">
-                        Lokasi ({uniqueLocations.length})
-                      </option>
-                      {uniqueLocations.map((loc) => (
-                        <option key={loc} value={loc} className="bg-zinc-900 text-zinc-100">
-                          {loc}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown
-                      className={`w-3.5 h-3.5 ${palette.text} pointer-events-none z-10 absolute right-2 sm:right-2.5 top-1/2 -translate-y-1/2`}
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
-                    className={`flex items-center justify-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation`}
+                {/* Filter Lokasi (Ikon saja di HP, teks di Tablet+) */}
+                <div className="relative shrink-0">
+                  <MapPin className={`w-3.5 h-3.5 ${palette.text} pointer-events-none z-10 absolute left-2.5 top-1/2 -translate-y-1/2 sm:hidden`} />
+                  <select
+                    value={selectedLocation}
+                    onChange={(e) => setSelectedLocation(e.target.value)}
+                    title="Filter Lokasi"
+                    className={`appearance-none h-8 sm:h-9 w-8 sm:w-auto pl-8 sm:pl-3 pr-0 sm:pr-7 rounded-lg sm:rounded-xl text-transparent sm:text-[11px] lg:text-xs sm:${palette.textPrimary} font-semibold ${palette.bgSoft} border ${palette.border} cursor-pointer truncate sm:max-w-[140px] lg:max-w-[160px] focus:outline-none`}
                   >
-                    <ArrowDownUp className={`w-3.5 h-3.5 ${palette.text}`} />
-                    <span>{sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}</span>
-                  </button>
+                    <option value="Semua" className="bg-zinc-900 text-zinc-100">
+                      Lokasi ({uniqueLocations.length})
+                    </option>
+                    {uniqueLocations.map((loc) => (
+                      <option key={loc} value={loc} className="bg-zinc-900 text-zinc-100">
+                        {loc}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className={`hidden sm:block w-3.5 h-3.5 ${palette.text} pointer-events-none z-10 absolute right-2 top-1/2 -translate-y-1/2`}
+                  />
+                </div>
 
+                {/* Urutan Terbaru / Terlama */}
+                <button
+                  type="button"
+                  onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
+                  title={sortOrder === 'desc' ? 'Urutan: Terbaru' : 'Urutan: Terlama'}
+                  className={`h-8 w-8 sm:h-9 sm:w-auto sm:px-2.5 lg:px-3 flex items-center justify-center gap-1 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-semibold ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation`}
+                >
+                  <ArrowDownUp className={`w-3.5 h-3.5 ${palette.text}`} />
+                  <span className="hidden sm:inline">{sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}</span>
+                </button>
+
+                {/* Tambah Album Baru */}
+                <button
+                  type="button"
+                  onClick={() => { setQuickAlbumName(''); setShowAddAlbumModal(true); }}
+                  title="Tambah Album Baru"
+                  className={`h-8 w-8 sm:h-9 sm:w-auto sm:px-2.5 lg:px-3 flex items-center justify-center gap-1 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-semibold border transition cursor-pointer shrink-0 touch-manipulation ${
+                    showAddAlbumModal
+                      ? `${palette.bg} text-white border-transparent shadow-sm`
+                      : `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-90`
+                  }`}
+                >
+                  <FolderPlus className={`w-3.5 h-3.5 ${showAddAlbumModal ? 'text-white' : palette.text}`} />
+                  <span className="hidden md:inline">Album</span>
+                </button>
+
+                {/* Tambah Momen (Disembunyikan di HP karena sudah ada di MobileBottomNav) */}
+                {(viewMode === 'masonry' || viewMode === 'grid') && (
                   <button
                     type="button"
-                    onClick={() => { setQuickAlbumName(''); setShowAddAlbumModal(true); }}
-                    title="Tambah Album Baru"
-                    className={`flex items-center justify-center gap-1 px-2.5 sm:px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition cursor-pointer shrink-0 touch-manipulation ${
-                      showAddAlbumModal
+                    onClick={() => openModal(null)}
+                    title="Tambah Momen Baru"
+                    className={`hidden sm:flex h-9 items-center justify-center gap-1.5 px-2.5 lg:px-3 rounded-xl text-[11px] sm:text-xs font-semibold border transition cursor-pointer shrink-0 touch-manipulation ${
+                      showModal
                         ? `${palette.bg} text-white border-transparent shadow-sm`
                         : `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-90`
                     }`}
                   >
-                    <FolderPlus className={`w-3.5 h-3.5 ${showAddAlbumModal ? 'text-white' : palette.text}`} />
-                    <span>Album</span>
+                    <Plus className={`w-3.5 h-3.5 ${showModal ? 'text-white' : palette.text}`} />
+                    <span className="lg:hidden">Momen</span>
+                    <span className="hidden lg:inline">Tambah Momen</span>
                   </button>
+                )}
 
-                  {(viewMode === 'masonry' || viewMode === 'grid') && (
-                    <button
-                      type="button"
-                      onClick={() => openModal(null)}
-                      title="Tambah Momen Baru"
-                      className={`flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl text-[11px] sm:text-xs font-semibold border transition cursor-pointer shrink-0 touch-manipulation ${
-                        showModal
-                          ? `${palette.bg} text-white border-transparent shadow-sm`
-                          : `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-90`
-                      }`}
-                    >
-                      <Plus className={`w-3.5 h-3.5 ${showModal ? 'text-white' : palette.text}`} />
-                      <span>Tambah Momen</span>
-                    </button>
-                  )}
-
-                  {hasActiveFilter && (
-                    <button
-                      onClick={resetAllFilters}
-                      className={`${neutralBtnClass} py-2 shrink-0`}
-                    >
-                      <RotateCcw className={`w-3.5 h-3.5 ${palette.text}`} />
-                      <span>Reset</span>
-                    </button>
-                  )}
-                </div>
+                {/* Reset Filter */}
+                {hasActiveFilter && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    title="Reset Filter"
+                    className={`h-8 w-8 sm:h-9 sm:w-auto sm:px-2.5 flex items-center justify-center gap-1 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-semibold ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation`}
+                  >
+                    <RotateCcw className={`w-3.5 h-3.5 ${palette.text}`} />
+                    <span className="hidden md:inline">Reset</span>
+                  </button>
+                )}
               </div>
             </GalleryFilterHeader>
 
@@ -2147,8 +2154,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           onClickUpload={() => openModal(null)}
           onClickSearch={() => {
             setShowMobileCalendar(false);
+            // Fokus langsung tanpa setTimeout agar keyboard HP tidak diblokir
+            searchInputRef.current?.focus({ preventScroll: true });
             scrollGalleryToTop();
-            setTimeout(() => searchInputRef.current?.focus(), 200);
           }}
           onClickSettings={() => setShowSettings(true)}
         />

@@ -175,7 +175,7 @@ export default function PhotoPreviewModal({
 
   const rawFileName = getPhotoFileName(activeCarouselPhoto, driveFileNames) || '';
   const shortFileName =
-    rawFileName.length > 10 ? `${rawFileName.slice(0, 10)}...` : rawFileName;
+    rawFileName.length > 10 ? `${rawFileName.slice(0, 7)}...` : rawFileName;
 
   const closeCommentSheetOnly = () => {
     manuallyClosedCommentPhotoIdRef.current = activeCarouselPhoto.id;
@@ -708,25 +708,7 @@ export default function PhotoPreviewModal({
             </div>
           </div>
 
-          {/* Badge Jumlah File (Hanya Desktop) + Reset Zoom */}
-          <div className="hidden lg:flex pointer-events-auto items-center gap-2 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white text-[11px] font-mono">
-            <span>
-              {carouselIndex + 1} / {filteredPhotos.length}
-            </span>
-            {carouselZoom > 1 && (
-              <button
-                type="button"
-                onClick={() => {
-                  setCarouselZoom(1);
-                  setCarouselPan({ x: 0, y: 0 });
-                }}
-                className="px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-[10px] cursor-pointer"
-              >
-                {Math.round(carouselZoom * 100)}% • Reset
-              </button>
-            )}
-          </div>
-
+          {/* Reset Zoom (Desktop & Mobile) */}
           {carouselZoom > 1 && (
             <button
               type="button"
@@ -734,7 +716,7 @@ export default function PhotoPreviewModal({
                 setCarouselZoom(1);
                 setCarouselPan({ x: 0, y: 0 });
               }}
-              className="lg:hidden pointer-events-auto px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white text-[10px] font-mono cursor-pointer"
+              className="pointer-events-auto px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 hover:bg-white/25 text-white text-[11px] font-mono cursor-pointer transition"
             >
               {Math.round(carouselZoom * 100)}% • Reset
             </button>
@@ -1021,7 +1003,11 @@ export default function PhotoPreviewModal({
                 }`}
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <Send className="w-3.5 h-3.5" />
+                  <Send
+                    className={`w-3.5 h-3.5 transition-colors ${
+                      commentInput.trim() ? 'text-white' : palette.text
+                    }`}
+                  />
                   <span>Kirim</span>
                 </span>
               </button>
