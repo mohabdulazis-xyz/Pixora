@@ -669,7 +669,7 @@ export default function PhotoPreviewModal({
 
   return (
     <div
-      className="fixed inset-0 z-[80] h-[100dvh] w-screen bg-black/55 backdrop-blur-xl flex items-center justify-center p-0 lg:p-4 overflow-hidden"
+      className="fixed inset-0 z-[80] h-[100dvh] w-screen bg-black/55 backdrop-blur-xl flex items-center justify-center p-2.5 sm:p-4 overflow-hidden"
       onClick={handleBackdropClick}
     >
       {/* Ambient Blur Glass Layer */}
@@ -686,12 +686,29 @@ export default function PhotoPreviewModal({
         <div className="absolute inset-0 bg-black/20" />
       </div>
 
-      {/* Top Bar */}
-      <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-30 flex items-center justify-between gap-2 pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white text-[11px] font-mono">
-          <span>
-            {carouselIndex + 1} / {filteredPhotos.length}
-          </span>
+      {/* Top Bar: Hanya info kiri atas (HP & Tablet) + tombol reset zoom + tombol Tutup (X) */}
+      <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-30 flex items-start justify-between gap-2 pointer-events-none">
+        <div className="flex flex-col items-start gap-1.5 min-w-0">
+          {/* Info Nama File (10 karakter), Tanggal, Lokasi di KIRI ATAS untuk HP & Tablet */}
+          <div className="lg:hidden pointer-events-none text-white space-y-0.5 max-w-[75vw]">
+            <p className="font-mono font-bold text-xs sm:text-sm tracking-tight truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+              {shortFileName || 'Tanpa Nama'}
+            </p>
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-zinc-100/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+              <span className="shrink-0">{formatTanggalIndo(activeCarouselPhoto.date)}</span>
+              {activeCarouselPhoto.location && (
+                <>
+                  <span>•</span>
+                  <span className="inline-flex items-center gap-1 truncate min-w-0">
+                    <MapPin className={`w-3 h-3 shrink-0 ${palette.text}`} />
+                    <span className="truncate">{activeCarouselPhoto.location}</span>
+                  </span>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Tombol Reset Zoom (hanya muncul saat di-zoom, jumlah file 1/N dihilangkan) */}
           {carouselZoom > 1 && (
             <button
               type="button"
@@ -699,7 +716,7 @@ export default function PhotoPreviewModal({
                 setCarouselZoom(1);
                 setCarouselPan({ x: 0, y: 0 });
               }}
-              className="px-2 py-0.5 rounded-full bg-white/15 hover:bg-white/25 text-[10px] cursor-pointer"
+              className="pointer-events-auto px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-white/20 text-[10px] font-mono cursor-pointer"
             >
               {Math.round(carouselZoom * 100)}% • Reset
             </button>
@@ -709,7 +726,7 @@ export default function PhotoPreviewModal({
         <button
           type="button"
           onClick={onClose}
-          className="pointer-events-auto p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer"
+          className="pointer-events-auto p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer shrink-0"
           title="Tutup"
         >
           <X className="w-5 h-5" />
@@ -744,14 +761,14 @@ export default function PhotoPreviewModal({
         </>
       )}
 
-      {/* Wadah Bersama: Frame Foto + Bottom Sheet Komentar (HP & Tablet) / Side Panel (Desktop) */}
+      {/* Wadah Bersama: Frame Foto Rounded di atas & bawah + Bottom Sheet Komentar (HP & Tablet) / Side Panel (Desktop) */}
       <div
-        className="relative z-10 flex flex-col lg:flex-row items-stretch justify-center w-full h-full lg:w-auto lg:h-auto max-w-none lg:max-w-[96vw] max-h-[100dvh] lg:max-h-[94dvh] rounded-none lg:rounded-2xl overflow-hidden shadow-none lg:shadow-[0_24px_80px_rgba(0,0,0,0.65)] ring-0 lg:ring-1 lg:ring-white/15"
+        className="relative z-10 flex flex-col lg:flex-row items-stretch justify-center w-full h-full lg:w-auto lg:h-auto max-w-full lg:max-w-[96vw] max-h-full lg:max-h-[94dvh] rounded-2xl overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.65)] ring-1 ring-white/15"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Frame Foto (Tetap full page di HP & Tablet; klik foto menutup jendela komentar jika terbuka) */}
+        {/* Frame Foto */}
         <div
-          className="relative flex-1 lg:flex-initial flex items-center justify-center bg-black/25 lg:bg-black/30 select-none overflow-hidden min-w-0 min-h-0"
+          className="relative flex-1 lg:flex-initial flex items-center justify-center bg-black/25 lg:bg-black/30 select-none overflow-hidden rounded-2xl min-w-0 min-h-0"
           onClick={handlePhotoFrameClick}
           onWheel={handleCarouselWheel}
           onMouseDown={handlePhotoMouseDown}
@@ -778,10 +795,10 @@ export default function PhotoPreviewModal({
             }`}
           />
 
-          {/* Info di dalam frame foto: Nama File (maks 10 karakter), Tanggal, Lokasi */}
+          {/* Info di dalam frame foto kiri bawah: KHUSUS DESKTOP (lg:) */}
           {!isCommentFormOpen && carouselZoom <= 1.15 && (
-            <div className="pointer-events-none absolute left-4 right-16 bottom-[max(1rem,env(safe-area-inset-bottom))] lg:bottom-4 z-20 text-white space-y-0.5">
-              <p className="font-mono font-bold text-xs sm:text-sm tracking-tight truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+            <div className="hidden lg:block pointer-events-none absolute left-4 right-16 bottom-4 z-20 text-white space-y-0.5">
+              <p className="font-mono font-bold text-sm tracking-tight truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
                 {shortFileName || 'Tanpa Nama'}
               </p>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-zinc-100/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
@@ -800,7 +817,7 @@ export default function PhotoPreviewModal({
           )}
 
           <div
-            className={`absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] lg:bottom-3 z-20 scale-90 sm:scale-100 origin-bottom-right transition-opacity duration-150 ${
+            className={`absolute right-3 bottom-3 z-20 scale-90 sm:scale-100 origin-bottom-right transition-opacity duration-150 ${
               carouselZoom > 1.15 ? 'opacity-0 pointer-events-none' : 'opacity-100'
             }`}
           >
