@@ -7,7 +7,7 @@ import {
   Search, ArrowDownUp,
   MapPin, RotateCcw,
   CameraOff, Settings,
-  ChevronDown, FolderPlus, Folder
+  ChevronDown, Folder
 } from 'lucide-react';
 import {
   ThemePaletteKey,
@@ -84,6 +84,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const [darkMode, setDarkMode] = useState(true);
 
   const [showMobileCalendar, setShowMobileCalendar] = useState(false);
+  const [showHeader, setShowHeader] = useState(true);
+  const lastScrollYRef = useRef(0);
   const galleryScrollRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
@@ -161,6 +163,27 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const [commentInput, setCommentInput] = useState('');
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingCommentText, setEditingCommentText] = useState('');
+
+  // Sembunyikan top header saat scroll ke bawah di HP & tablet, tampilkan lagi saat scroll ke atas
+  useEffect(() => {
+    const handleScroll = () => {
+      const currentY = window.scrollY;
+      const prevY = lastScrollYRef.current;
+
+      if (currentY <= 40) {
+        setShowHeader(true);
+      } else if (currentY > prevY + 8) {
+        setShowHeader(false);
+      } else if (currentY < prevY - 8) {
+        setShowHeader(true);
+      }
+
+      lastScrollYRef.current = currentY;
+    };
+
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   // Sembunyikan judul otomatis seperti WA_Trianah_1797838200253 di kartu foto
   const getDisplayPhotoTitle = useCallback(
@@ -1167,10 +1190,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     };
   }, [syncDeletedDrivePhotos, isAnyPopupOpen]);
 
-  const uniqueLocations = useMemo(() => {
-    return [...new Set(photos.map((p) => p.location).filter(Boolean))].sort();
-  }, [photos]);
-
   const stats = useMemo(() => {
     const uniqueDays = new Set(photos.map((p) => p.date)).size;
     const favs = photos.filter((p) => p.favorite).length;
@@ -1713,8 +1732,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           <div className={`absolute bottom-0 right-0 w-[300px] h-[300px] sm:w-[460px] sm:h-[460px] rounded-full ${palette.softBg} blur-[120px] opacity-60`} />
         </div>
 
-        {/* TOPBAR */}
-        <header className={`relative shrink-0 sticky top-0 z-30 ${palette.bgCard} border-b ${palette.border} pt-[max(0.25rem,env(safe-area-inset-top))]`}>
+        {/* TOPBAR (otomatis sembunyi saat scroll ke bawah di HP & tablet, muncul lagi saat scroll ke atas) */}
+        <header
+          className={`shrink-0 sticky top-0 z-30 ${palette.bgCard} border-b ${palette.border} pt-[max(0.25rem,env(safe-area-inset-top))] transition-transform duration-300 ease-out ${
+            showHeader ? 'translate-y-0' : '-translate-y-full lg:translate-y-0'
+          }`}
+        >
           <div className="w-full px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
               <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl sm:rounded-2xl overflow-hidden shadow-md ring-1 ring-white/20 shrink-0">
@@ -1776,7 +1799,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
             </div>
           </div>
         </header>
-
+        
         <main className="relative z-10 flex-1 w-full px-2.5 sm:px-6 py-2.5 sm:py-4 lg:py-5 flex flex-col lg:flex-row gap-3 sm:gap-5 lg:gap-6 lg:overflow-hidden min-h-0">
           <CalendarSidebar
             palette={palette}
@@ -1821,37 +1844,38 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               <div className={`flex items-center gap-1.5 sm:gap-2 lg:pt-2 lg:border-t ${palette.border}`}>
                 {/* Kolom Cari */}
                 <div className="relative flex-1 min-w-0 lg:max-w-[260px]">
-                  <Search className={`w-3.5 h-3.5 ${palette.text} pointer-events-none z-10 absolute left-2.5 top-1/2 -translate-y-1/2`} />
+                  <Search
+                    className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${palette.text} pointer-events-none z-10 absolute left-3 top-1/2 -translate-y-1/2`}
+                  />
                   <input
                     ref={searchInputRef}
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Cari..."
-                    className={`w-full h-8 sm:h-9 pl-8 pr-2.5 rounded-lg sm:rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-[11px] sm:text-xs focus:outline-none transition`}
+                    className={`w-full h-9 pl-9 sm:pl-8 pr-3 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
                   />
                 </div>
 
-                {/* Filter Lokasi (Ikon saja di HP, teks di Tablet+) */}
+                {/* Filter Album (Kotak ikon Folder simetris di HP, dropdown teks di Tablet+) */}
                 <div className="relative shrink-0">
-                  <MapPin className={`w-3.5 h-3.5 ${palette.text} pointer-events-none z-10 absolute left-2.5 top-1/2 -translate-y-1/2 sm:hidden`} />
+                  <Folder
+                    className={`w-4 h-4 ${palette.text} pointer-events-none z-10 absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 sm:hidden`}
+                  />
                   <select
-                    value={selectedLocation}
-                    onChange={(e) => setSelectedLocation(e.target.value)}
-                    title="Filter Lokasi"
-                    className={`appearance-none h-8 sm:h-9 w-8 sm:w-auto pl-8 sm:pl-3 pr-0 sm:pr-7 rounded-lg sm:rounded-xl text-transparent sm:text-[11px] lg:text-xs sm:${palette.textPrimary} font-semibold ${palette.bgSoft} border ${palette.border} cursor-pointer truncate sm:max-w-[140px] lg:max-w-[160px] focus:outline-none`}
+                    value={selectedAlbum}
+                    onChange={(e) => setSelectedAlbum(e.target.value)}
+                    title="Filter Album"
+                    className={`appearance-none h-9 w-9 sm:w-auto pl-0 sm:pl-3 pr-0 sm:pr-7 rounded-xl text-transparent sm:text-xs sm:${palette.textPrimary} font-semibold leading-none bg-white/15 dark:bg-zinc-950/35 backdrop-blur-2xl backdrop-saturate-150 border border-white/25 dark:border-white/15 shadow-[0_4px_16px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.22)] cursor-pointer truncate sm:max-w-[140px] lg:max-w-[160px] focus:outline-none`}
                   >
-                    <option value="Semua" className="bg-zinc-900 text-zinc-100">
-                      Lokasi ({uniqueLocations.length})
-                    </option>
-                    {uniqueLocations.map((loc) => (
-                      <option key={loc} value={loc} className="bg-zinc-900 text-zinc-100">
-                        {loc}
+                    {filterAlbumPills.map((alb) => (
+                      <option key={alb} value={alb} className="bg-zinc-900 text-zinc-100">
+                        {alb === 'Semua' ? `Album (${allAlbums.length})` : alb}
                       </option>
                     ))}
                   </select>
                   <ChevronDown
-                    className={`hidden sm:block w-3.5 h-3.5 ${palette.text} pointer-events-none z-10 absolute right-2 top-1/2 -translate-y-1/2`}
+                    className={`hidden sm:block w-3.5 h-3.5 ${palette.text} pointer-events-none z-10 absolute right-2.5 top-1/2 -translate-y-1/2`}
                   />
                 </div>
 
@@ -1860,25 +1884,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   type="button"
                   onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
                   title={sortOrder === 'desc' ? 'Urutan: Terbaru' : 'Urutan: Terlama'}
-                  className={`h-8 w-8 sm:h-9 sm:w-auto sm:px-2.5 lg:px-3 flex items-center justify-center gap-1 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-semibold ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation`}
+                  className={`h-9 w-9 sm:w-auto sm:px-3 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold leading-none ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation`}
                 >
-                  <ArrowDownUp className={`w-3.5 h-3.5 ${palette.text}`} />
+                  <ArrowDownUp className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${palette.text} shrink-0`} />
                   <span className="hidden sm:inline">{sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}</span>
-                </button>
-
-                {/* Tambah Album Baru */}
-                <button
-                  type="button"
-                  onClick={() => { setQuickAlbumName(''); setShowAddAlbumModal(true); }}
-                  title="Tambah Album Baru"
-                  className={`h-8 w-8 sm:h-9 sm:w-auto sm:px-2.5 lg:px-3 flex items-center justify-center gap-1 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-semibold border transition cursor-pointer shrink-0 touch-manipulation ${
-                    showAddAlbumModal
-                      ? `${palette.bg} text-white border-transparent shadow-sm`
-                      : `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-90`
-                  }`}
-                >
-                  <FolderPlus className={`w-3.5 h-3.5 ${showAddAlbumModal ? 'text-white' : palette.text}`} />
-                  <span className="hidden md:inline">Album</span>
                 </button>
 
                 {/* Tambah Momen (Disembunyikan di HP karena sudah ada di MobileBottomNav) */}
@@ -1887,13 +1896,13 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     type="button"
                     onClick={() => openModal(null)}
                     title="Tambah Momen Baru"
-                    className={`hidden sm:flex h-9 items-center justify-center gap-1.5 px-2.5 lg:px-3 rounded-xl text-[11px] sm:text-xs font-semibold border transition cursor-pointer shrink-0 touch-manipulation ${
+                    className={`hidden sm:flex h-9 items-center justify-center gap-1.5 px-3 rounded-xl text-xs font-semibold leading-none border transition cursor-pointer shrink-0 touch-manipulation ${
                       showModal
                         ? `${palette.bg} text-white border-transparent shadow-sm`
                         : `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-90`
                     }`}
                   >
-                    <Plus className={`w-3.5 h-3.5 ${showModal ? 'text-white' : palette.text}`} />
+                    <Plus className={`w-3.5 h-3.5 shrink-0 ${showModal ? 'text-white' : palette.text}`} />
                     <span className="lg:hidden">Momen</span>
                     <span className="hidden lg:inline">Tambah Momen</span>
                   </button>
@@ -1905,9 +1914,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     type="button"
                     onClick={resetAllFilters}
                     title="Reset Filter"
-                    className={`h-8 w-8 sm:h-9 sm:w-auto sm:px-2.5 flex items-center justify-center gap-1 rounded-lg sm:rounded-xl text-[11px] sm:text-xs font-semibold ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation`}
+                    className={`h-9 w-9 sm:w-auto sm:px-3 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold leading-none ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation`}
                   >
-                    <RotateCcw className={`w-3.5 h-3.5 ${palette.text}`} />
+                    <RotateCcw className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${palette.text} shrink-0`} />
                     <span className="hidden md:inline">Reset</span>
                   </button>
                 )}

@@ -41,7 +41,7 @@ export default function GalleryFilterHeader({
     <div
       className={`shrink-0 ${palette.bgCard} rounded-2xl lg:rounded-3xl border ${palette.border} p-2 sm:p-2.5 lg:p-3.5 space-y-1.5 sm:space-y-2 lg:space-y-2.5 shadow-sm`}
     >
-      {/* Baris 1: Desktop menampilkan Album Pills + Switcher. HP & Tablet menyembunyikan Album Pills dan langsung menampilkan Switcher di kanan atau menyatu dengan baris Cari */}
+      {/* Baris 1: Desktop menampilkan Album Pills + Switcher */}
       <div className="hidden lg:flex items-center justify-between gap-3">
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar min-w-0 flex-1">
           {filterAlbumPills.map((alb) => (
@@ -86,14 +86,12 @@ export default function GalleryFilterHeader({
         </div>
       </div>
 
-      {/* Baris Pencarian & Ikon (di HP & Tablet naik menggantikan baris nama album) */}
+      {/* Baris Pencarian & Ikon */}
       <div className="flex items-center gap-1.5 sm:gap-2">
         <div className="flex-1 min-w-0">{children}</div>
 
-        {/* Switcher Mode Tampilan khusus HP & Tablet agar tetap bisa ganti tampilan */}
-        <div
-          className={`lg:hidden ${palette.bgSoft} p-0.5 sm:p-1 rounded-lg sm:rounded-xl flex items-center gap-0.5 border ${palette.border} shrink-0`}
-        >
+        {/* Switcher Mode Tampilan khusus HP & Tablet (pembungkus per ikon bergaya glass, selaras dengan tombol Tambah Album) */}
+        <div className="lg:hidden flex items-center gap-1.5 shrink-0">
           {VIEW_MODE_OPTIONS.map(([mode, Icon, label]) => {
             const active = viewMode === mode;
             return (
@@ -103,13 +101,13 @@ export default function GalleryFilterHeader({
                 onClick={() => onChangeViewMode(mode)}
                 title={label}
                 aria-label={label}
-                className={`flex items-center justify-center p-1.5 rounded-md sm:rounded-lg transition cursor-pointer touch-manipulation ${
+                className={`h-9 w-9 flex items-center justify-center rounded-xl border transition cursor-pointer touch-manipulation active:scale-95 ${
                   active
-                    ? `${palette.bg} text-white shadow-sm`
-                    : `${palette.textSecondary} hover:opacity-85`
+                    ? `${palette.bg} text-white border-transparent shadow-sm`
+                    : `bg-white/15 dark:bg-zinc-950/35 backdrop-blur-2xl backdrop-saturate-150 border-white/25 dark:border-white/15 shadow-[0_4px_16px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.22)] ${palette.textPrimary} hover:bg-white/25 dark:hover:bg-white/15`
                 }`}
               >
-                <Icon className={`w-3.5 h-3.5 ${active ? 'text-white' : palette.text}`} />
+                <Icon className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${active ? 'text-white' : palette.text}`} />
               </button>
             );
           })}
