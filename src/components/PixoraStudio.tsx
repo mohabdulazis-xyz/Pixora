@@ -1848,16 +1848,22 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   />
                 </div>
 
-                {/* Filter Album (Kotak ikon Folder simetris di HP, dropdown teks di Tablet+) */}
-                <div className="relative shrink-0">
-                  <Folder
-                    className={`w-4 h-4 ${palette.text} pointer-events-none z-10 absolute left-1/2 -translate-x-1/2 top-1/2 -translate-y-1/2 sm:hidden`}
-                  />
+                {/* Filter Album (Ikon saja di HP, Ikon + teks "Album" di Tablet) */}
+                <div
+                  title="Filter Album"
+                  className={`relative shrink-0 lg:hidden h-9 w-9 sm:w-auto sm:px-3 flex items-center justify-center gap-1.5 rounded-xl bg-white/15 dark:bg-zinc-950/35 backdrop-blur-2xl backdrop-saturate-150 border border-white/25 dark:border-white/15 shadow-[0_4px_16px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.22)] ${palette.textPrimary} text-xs font-semibold leading-none`}
+                >
+                  <Folder className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${palette.text} shrink-0`} />
+                  <span className="hidden sm:inline whitespace-nowrap">
+                    {selectedAlbum === 'Semua' ? 'Album' : selectedAlbum}
+                  </span>
+                  <ChevronDown className={`hidden sm:block w-3.5 h-3.5 ${palette.text} shrink-0`} />
+
                   <select
                     value={selectedAlbum}
                     onChange={(e) => setSelectedAlbum(e.target.value)}
-                    title="Filter Album"
-                    className={`appearance-none h-9 w-9 sm:w-auto pl-0 sm:pl-3 pr-0 sm:pr-7 rounded-xl text-transparent sm:text-xs sm:${palette.textPrimary} font-semibold leading-none bg-white/15 dark:bg-zinc-950/35 backdrop-blur-2xl backdrop-saturate-150 border border-white/25 dark:border-white/15 shadow-[0_4px_16px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.22)] cursor-pointer truncate sm:max-w-[140px] lg:max-w-[160px] focus:outline-none`}
+                    aria-label="Filter Album"
+                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
                   >
                     {filterAlbumPills.map((alb) => (
                       <option key={alb} value={alb} className="bg-zinc-900 text-zinc-100">
@@ -1865,50 +1871,48 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       </option>
                     ))}
                   </select>
-                  <ChevronDown
-                    className={`hidden sm:block w-3.5 h-3.5 ${palette.text} pointer-events-none z-10 absolute right-2.5 top-1/2 -translate-y-1/2`}
-                  />
                 </div>
 
-                {/* Urutan Terbaru / Terlama */}
+                {/* Urutan Terbaru / Terlama (Ikon + nama di Tablet, ikon saja di HP & PC) */}
                 <button
                   type="button"
                   onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
                   title={sortOrder === 'desc' ? 'Urutan: Terbaru' : 'Urutan: Terlama'}
-                  className={`h-9 w-9 sm:w-auto sm:px-3 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold leading-none ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation`}
+                  className={`h-9 w-9 sm:w-auto lg:w-9 sm:px-3 lg:px-0 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold leading-none ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation`}
                 >
                   <ArrowDownUp className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${palette.text} shrink-0`} />
-                  <span className="hidden sm:inline">{sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}</span>
+                  <span className="hidden sm:inline lg:hidden">
+                    {sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}
+                  </span>
                 </button>
 
-                {/* Tambah Momen (Disembunyikan di HP karena sudah ada di MobileBottomNav) */}
+                {/* Reset Filter (Ikon + nama di Tablet, ikon saja di HP & PC) */}
+                {hasActiveFilter && (
+                  <button
+                    type="button"
+                    onClick={resetAllFilters}
+                    title="Reset Filter"
+                    className={`h-9 w-9 sm:w-auto lg:w-9 sm:px-3 lg:px-0 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold leading-none ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation`}
+                  >
+                    <RotateCcw className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${palette.text} shrink-0`} />
+                    <span className="hidden sm:inline lg:hidden">Reset</span>
+                  </button>
+                )}
+
+                {/* Tambah Momen (Rata kanan di PC dengan lg:ml-auto; ikon + nama di Tablet, ikon saja di PC) */}
                 {(viewMode === 'masonry' || viewMode === 'grid') && (
                   <button
                     type="button"
                     onClick={() => openModal(null)}
                     title="Tambah Momen Baru"
-                    className={`hidden sm:flex h-9 items-center justify-center gap-1.5 px-3 rounded-xl text-xs font-semibold leading-none border transition cursor-pointer shrink-0 touch-manipulation ${
+                    className={`hidden sm:flex lg:ml-auto h-9 sm:w-auto lg:w-9 sm:px-3 lg:px-0 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold leading-none border transition cursor-pointer shrink-0 touch-manipulation ${
                       showModal
                         ? `${palette.bg} text-white border-transparent shadow-sm`
                         : `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-90`
                     }`}
                   >
                     <Plus className={`w-3.5 h-3.5 shrink-0 ${showModal ? 'text-white' : palette.text}`} />
-                    <span className="lg:hidden">Momen</span>
-                    <span className="hidden lg:inline">Tambah Momen</span>
-                  </button>
-                )}
-
-                {/* Reset Filter */}
-                {hasActiveFilter && (
-                  <button
-                    type="button"
-                    onClick={resetAllFilters}
-                    title="Reset Filter"
-                    className={`h-9 w-9 sm:w-auto sm:px-3 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold leading-none ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation`}
-                  >
-                    <RotateCcw className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${palette.text} shrink-0`} />
-                    <span className="hidden md:inline">Reset</span>
+                    <span className="sm:inline lg:hidden">Tambah Momen</span>
                   </button>
                 )}
               </div>
