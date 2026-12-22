@@ -8,9 +8,6 @@ const config: CapacitorConfig = {
     url: 'https://pixorami.vercel.app',
     cleartext: true,
   },
-  android: {
-    adjustMarginsForEdgeToEdge: 'auto',
-  },
 };
 
 export default config;
