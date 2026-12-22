@@ -1722,7 +1722,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
         {/* TOPBAR (hanya muncul ketika halaman berada di paling atas di HP & tablet) */}
         <header
-          className={`shrink-0 sticky top-0 z-30 ${palette.bgCard} border-b ${palette.border} pt-[max(0.25rem,env(safe-area-inset-top))] transition-all duration-300 ease-out ${
+          className={`shrink-0 sticky top-0 z-30 ${palette.bgCard} border-b ${palette.border} pt-[max(0.5rem,env(safe-area-inset-top))] transition-all duration-300 ease-out ${
             showHeader
               ? 'translate-y-0 opacity-100'
               : '-translate-y-full opacity-0 pointer-events-none lg:translate-y-0 lg:opacity-100 lg:pointer-events-auto'

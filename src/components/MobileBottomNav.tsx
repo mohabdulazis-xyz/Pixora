@@ -161,7 +161,7 @@ export default function MobileBottomNav({
       : 'scale-100 opacity-100 translate-y-0 pointer-events-auto';
 
   return (
-    <nav className="lg:hidden fixed bottom-4 left-3 right-3 z-30 pb-0 pointer-events-none">
+    <nav className="lg:hidden fixed left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.5rem))] z-30 pointer-events-none">
       <div
         ref={containerRef}
         onPointerDown={handlePointerDown}
