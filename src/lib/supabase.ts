@@ -11,6 +11,7 @@ export interface Profile {
   full_name: string | null;
   role: 'admin' | 'member';
   status: 'pending' | 'approved' | 'rejected';
+  can_delete?: boolean;
   created_at: string;
 }
 

@@ -72,6 +72,9 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const todayStr = `${now.getFullYear()}-${padZero(now.getMonth() + 1)}-${padZero(now.getDate())}`;
   const currentYM = `${now.getFullYear()}-${padZero(now.getMonth() + 1)}`;
 
+  const isAdmin = profile.role === 'admin';
+  const canDelete = isAdmin || Boolean(profile.can_delete);
+
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [driveFileNames, setDriveFileNames] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -89,6 +92,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const activeCarouselPhotoRef = useRef<Photo | null>(null);
   const manuallyClosedCommentPhotoIdRef = useRef<string | null>(null);
   const lastLikeClickRef = useRef<{ photoId: string; time: number }>({ photoId: '', time: 0 });
+  const lastSelectedIdRef = useRef<string | null>(null);
 
   const [albumList, setAlbumList] = useState<string[]>(INITIAL_ALBUMS);
   const [collapsedAlbums, setCollapsedAlbums] = useState<Set<string>>(new Set());
@@ -534,8 +538,8 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setActiveShareMenuId(null);
   };
 
-  const canModify = (photo: Photo) =>
-    profile.role === 'admin' || photo.uploaded_by === profile.id || photo.uploaded_by === null;
+  // Semua member boleh edit nama foto/album & memindah foto antar album
+  const canModify = (_photo: Photo) => true;
 
   const toggleAlbumCollapse = (albumName: string) => {
     setCollapsedAlbums((prev) => {
@@ -745,6 +749,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   };
 
   const handleDeleteAlbum = async (albumName: string) => {
+    if (!canDelete) return;
     const photosInAlbum = photos.filter((p) => p.category === albumName);
     const count = photosInAlbum.length;
     const confirmMsg =
@@ -1233,7 +1238,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (carouselIndex === null) return;
+      if (carouselIndex === null) {
+        if (e.key === 'Escape' && selectionMode) {
+          exitSelection();
+        }
+        return;
+      }
       const tag = (document.activeElement?.tagName || '').toLowerCase();
       const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
 
@@ -1251,7 +1261,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [carouselIndex, filteredPhotos.length, navigateCarouselTo, closePreviewModal]);
+  }, [carouselIndex, selectionMode, filteredPhotos.length, navigateCarouselTo, closePreviewModal]);
 
   const resetAllFilters = () => {
     setQuickFilter('all');
@@ -1537,6 +1547,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   };
 
   const deletePhoto = async (photo: Photo) => {
+    if (!canDelete) return;
     const label = getDisplayPhotoTitle(photo) || 'momen ini';
     if (!confirm(`Hapus "${label}"? File aslinya di Google Drive juga akan ikut dihapus.`)) return;
     const { error } = await supabase.from('photos').delete().eq('id', photo.id);
@@ -1553,18 +1564,44 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     }
   };
 
-  const toggleSelect = (id: string) => {
-    const next = new Set(selectedIds);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setSelectedIds(next);
-    if (next.size > 0 && !selectionMode) setSelectionMode(true);
-    if (next.size === 0) setSelectionMode(false);
+  const toggleSelect = (id: string, shiftKey = false) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+
+      if (shiftKey && lastSelectedIdRef.current && lastSelectedIdRef.current !== id) {
+        const ids = filteredPhotos.map((p) => p.id);
+        const start = ids.indexOf(lastSelectedIdRef.current);
+        const end = ids.indexOf(id);
+        if (start !== -1 && end !== -1) {
+          const [minIdx, maxIdx] = start < end ? [start, end] : [end, start];
+          for (let i = minIdx; i <= maxIdx; i++) {
+            next.add(ids[i]);
+          }
+          setSelectionMode(next.size > 0);
+          return next;
+        }
+      }
+
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+
+      lastSelectedIdRef.current = next.has(id) ? id : null;
+      setSelectionMode(next.size > 0);
+      return next;
+    });
   };
 
   const exitSelection = () => {
     setSelectionMode(false);
     setSelectedIds(new Set());
+    lastSelectedIdRef.current = null;
+  };
+
+  const selectAllFiltered = () => {
+    const allIds = filteredPhotos.map((p) => p.id);
+    if (allIds.length === 0) return;
+    setSelectedIds(new Set(allIds));
+    setSelectionMode(true);
   };
 
   const bulkUpdate = async (patch: Partial<Photo>, _successMsg: string) => {
@@ -1577,6 +1614,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   };
 
   const bulkDelete = async () => {
+    if (!canDelete) return;
     const ids = Array.from(selectedIds);
     if (!ids.length || !confirm(`Hapus ${ids.length} foto terpilih? File aslinya di Google Drive juga akan ikut dihapus.`)) return;
     const toRemove = photos.filter((p) => selectedIds.has(p.id));
@@ -1780,7 +1818,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               onChangeViewMode={setViewMode}
               palette={palette}
             >
-              <div className={`flex items-center gap-1.5 sm:gap-2 pt-2 border-t ${palette.border}`}>
+              <div className={`flex items-center gap-1.5 sm:gap-2 lg:pt-2 lg:border-t ${palette.border}`}>
                 {/* Kolom Cari */}
                 <div className="relative flex-1 min-w-0 lg:max-w-[260px]">
                   <Search className={`w-3.5 h-3.5 ${palette.text} pointer-events-none z-10 absolute left-2.5 top-1/2 -translate-y-1/2`} />
@@ -1935,6 +1973,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                         selectionMode={selectionMode}
                         isSelected={selectedIds.has(photo.id)}
                         canEdit={canModify(photo)}
+                        canDelete={canDelete}
                         onSelect={() => toggleSelect(photo.id)}
                         onOpen={() => {
                           if (selectionMode) toggleSelect(photo.id);
@@ -1964,6 +2003,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                       selectionMode={selectionMode}
                       isSelected={selectedIds.has(photo.id)}
                       canEdit={canModify(photo)}
+                      canDelete={canDelete}
                       onSelect={() => toggleSelect(photo.id)}
                       onOpen={() => {
                         if (selectionMode) toggleSelect(photo.id);
@@ -2036,6 +2076,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                               selectionMode={selectionMode}
                               isSelected={selectedIds.has(photo.id)}
                               canEdit={canModify(photo)}
+                              canDelete={canDelete}
                               onSelect={() => toggleSelect(photo.id)}
                               onOpen={() => {
                                 if (selectionMode) toggleSelect(photo.id);
@@ -2120,6 +2161,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                                 selectionMode={selectionMode}
                                 isSelected={selectedIds.has(photo.id)}
                                 canEdit={canModify(photo)}
+                                canDelete={canDelete}
                                 onSelect={() => toggleSelect(photo.id)}
                                 onOpen={() => {
                                   if (selectionMode) toggleSelect(photo.id);
@@ -2154,7 +2196,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           onClickUpload={() => openModal(null)}
           onClickSearch={() => {
             setShowMobileCalendar(false);
-            // Fokus langsung tanpa setTimeout agar keyboard HP tidak diblokir
             searchInputRef.current?.focus({ preventScroll: true });
             scrollGalleryToTop();
           }}
@@ -2185,6 +2226,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           setSettingsTab={setSettingsTab}
           onChangePalette={changePalette}
           profile={profile}
+          canDelete={canDelete}
           displayName={displayName}
           setDisplayName={setDisplayName}
           savingProfile={savingProfile}
@@ -2209,9 +2251,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
         <BulkActionBar
           selectedCount={selectedIds.size}
+          totalCount={filteredPhotos.length}
           palette={palette}
           allAlbums={allAlbums}
+          canDelete={canDelete}
           onAddAlbum={handleAddAlbum}
+          onSelectAll={selectAllFiltered}
           onBulkFavorite={() =>
             bulkUpdate({ favorite: true }, `${selectedIds.size} foto ditambahkan ke Album Favorit`)
           }
@@ -2263,6 +2308,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           driveFileNames={driveFileNames}
           palette={palette}
           profile={profile}
+          canDelete={canDelete}
           downloadingId={downloadingId}
           photoEmoteCounts={photoEmoteCounts}
           userReactions={userReactions}
@@ -2294,6 +2340,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           onSelectEmote={handleSelectEmote}
           onQuickLikeClick={handleQuickLikeClick}
           onShareToSocial={handleShareToSocial}
+          onToggleFavorite={(photo) => updatePhotoField(photo, 'favorite', !photo.favorite)}
           onDownloadPhoto={handleDownloadPhoto}
           onEditPhoto={(photo) => openModal(photo)}
           onDeletePhoto={deletePhoto}

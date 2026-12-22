@@ -32,6 +32,7 @@ interface SettingsModalProps {
   setSettingsTab: (tab: 'appearance' | 'profile' | 'albums' | 'sync') => void;
   onChangePalette: (key: ThemePaletteKey) => void;
   profile: Profile;
+  canDelete?: boolean;
   displayName: string;
   setDisplayName: (val: string) => void;
   savingProfile: boolean;
@@ -64,6 +65,7 @@ export default function SettingsModal({
   setSettingsTab,
   onChangePalette,
   profile,
+  canDelete,
   displayName,
   setDisplayName,
   savingProfile,
@@ -86,6 +88,11 @@ export default function SettingsModal({
   onSyncDrive,
 }: SettingsModalProps) {
   if (!open) return null;
+
+  const allowDelete =
+    canDelete !== undefined
+      ? canDelete
+      : profile.role === 'admin' || Boolean(profile.can_delete);
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
@@ -290,15 +297,17 @@ export default function SettingsModal({
                               >
                                 <Pencil className={`w-3.5 h-3.5 ${palette.text}`} />
                               </button>
-                              <button
-                                type="button"
-                                disabled={savingAlbumAction}
-                                onClick={() => onDeleteAlbum(alb)}
-                                title="Hapus Album & Semua Fotonya (termasuk Google Drive)"
-                                className="p-2 rounded-xl hover:opacity-85 transition cursor-pointer"
-                              >
-                                <Trash2 className={`w-3.5 h-3.5 ${palette.text}`} />
-                              </button>
+                              {allowDelete && (
+                                <button
+                                  type="button"
+                                  disabled={savingAlbumAction}
+                                  onClick={() => onDeleteAlbum(alb)}
+                                  title="Hapus Album & Semua Fotonya (termasuk Google Drive)"
+                                  className="p-2 rounded-xl hover:opacity-85 transition cursor-pointer"
+                                >
+                                  <Trash2 className={`w-3.5 h-3.5 ${palette.text}`} />
+                                </button>
+                              )}
                             </div>
                           </>
                         )}

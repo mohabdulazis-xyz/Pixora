@@ -8,38 +8,91 @@
 }
 
 /* Custom Scrollbar Halus */
-::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: transparent; }
-::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
-::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.65); }
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.35);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.65);
+}
 
-.no-scrollbar::-webkit-scrollbar { display: none; }
-.no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
 
 /* Animasi Studio */
 @keyframes cardReveal {
-  from { opacity: 0; transform: translateY(10px) scale(0.99); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
-.animate-card { animation: cardReveal 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.animate-card {
+  animation: cardReveal 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
 
 @keyframes modalPop {
-  from { opacity: 0; transform: scale(0.97) translateY(6px); }
-  to { opacity: 1; transform: scale(1) translateY(0); }
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
-.animate-modal { animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards; }
+.animate-modal {
+  animation: modalPop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
 
 /* Filter Tone Non-Destruktif Pixora */
-.tone-original { filter: none; }
-.tone-bw { filter: grayscale(100%) contrast(1.18) brightness(1.02); }
-.tone-vintage { filter: sepia(0.32) contrast(1.06) brightness(1.03) saturate(1.15); }
-.tone-cinematic { filter: contrast(1.22) saturate(1.18) brightness(0.96); }
+.tone-original {
+  filter: none;
+}
+.tone-bw {
+  filter: grayscale(100%) contrast(1.18) brightness(1.02);
+}
+.tone-vintage {
+  filter: sepia(0.32) contrast(1.06) brightness(1.03) saturate(1.15);
+}
+.tone-cinematic {
+  filter: contrast(1.22) saturate(1.18) brightness(0.96);
+}
 
 /* Layout Masonry */
-.masonry-grid { column-count: 1; column-gap: 1.25rem; }
-@media (min-width: 640px) { .masonry-grid { column-count: 2; } }
-@media (min-width: 1280px) { .masonry-grid { column-count: 3; } }
-.masonry-item { break-inside: avoid; margin-bottom: 1.25rem; }
+.masonry-grid {
+  column-count: 1;
+  column-gap: 1.25rem;
+}
+@media (min-width: 640px) {
+  .masonry-grid {
+    column-count: 2;
+  }
+}
+@media (min-width: 1280px) {
+  .masonry-grid {
+    column-count: 3;
+  }
+}
+.masonry-item {
+  break-inside: avoid;
+  margin-bottom: 1.25rem;
+}
 
 @layer base {
   body {
@@ -93,4 +146,18 @@ input:-webkit-autofill:active {
   -webkit-text-fill-color: #ffffff !important;
   -webkit-box-shadow: 0 0 0 1000px rgba(24, 24, 27, 0.92) inset !important;
   border-color: rgba(255, 255, 255, 0.15) !important;
+}
+
+/* Semua ikon lucide-react: hitam di mode terang, putih di mode gelap */
+svg.lucide {
+  color: #000000;
+}
+
+.dark svg.lucide {
+  color: #ffffff;
+}
+
+/* Pengecualian agar ikon di dalam tombol aktif berwarna gelap tetap putih */
+svg.lucide.text-white {
+  color: #ffffff;
 }

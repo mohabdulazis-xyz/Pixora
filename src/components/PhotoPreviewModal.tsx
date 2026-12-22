@@ -25,6 +25,7 @@ import {
   ThumbsUp,
   MessageCircle,
   Forward,
+  Bookmark,
   ExternalLink,
   Copy,
   Download,
@@ -48,6 +49,7 @@ interface PhotoPreviewModalProps {
   driveFileNames: Record<string, string>;
   palette: Palette;
   profile: Profile;
+  canDelete?: boolean;
   downloadingId: string | null;
   photoEmoteCounts: Record<string, Record<string, number>>;
   userReactions: Record<string, UserPhotoReaction>;
@@ -82,6 +84,7 @@ interface PhotoPreviewModalProps {
     platform: 'whatsapp' | 'threads' | 'facebook' | 'instagram' | 'native' | 'copy',
     photo: Photo
   ) => void;
+  onToggleFavorite?: (photo: Photo) => void;
   onDownloadPhoto: (photo: Photo) => void;
   onEditPhoto: (photo: Photo) => void;
   onDeletePhoto: (photo: Photo) => void;
@@ -98,6 +101,7 @@ export default function PhotoPreviewModal({
   driveFileNames,
   palette,
   profile,
+  canDelete,
   downloadingId,
   photoEmoteCounts,
   userReactions,
@@ -129,6 +133,7 @@ export default function PhotoPreviewModal({
   onSelectEmote,
   onQuickLikeClick,
   onShareToSocial,
+  onToggleFavorite,
   onDownloadPhoto,
   onEditPhoto,
   onDeletePhoto,
@@ -169,6 +174,11 @@ export default function PhotoPreviewModal({
   }, []);
 
   if (carouselIndex === null || !activeCarouselPhoto) return null;
+
+  const allowDelete =
+    canDelete !== undefined
+      ? canDelete
+      : profile.role === 'admin' || Boolean(profile.can_delete);
 
   const activeCommentList = photoComments[activeCarouselPhoto.id] || [];
   const isCommentFormOpen = activeCommentPhotoId === activeCarouselPhoto.id;
@@ -355,6 +365,7 @@ export default function PhotoPreviewModal({
     const isCommentOpen = activeCommentPhotoId === photo.id;
     const isEmoteOpen = activeEmotePickerId === photo.id;
     const isShareOpen = activeShareMenuId === photo.id;
+    const isFavorite = Boolean(photo.favorite);
     const selectedEmoteObj = EMOTE_OPTIONS.find((em) => em.key === userReact?.emoteKey);
     const editable = canModify(photo);
 
@@ -593,6 +604,30 @@ export default function PhotoPreviewModal({
           </button>
         </div>
 
+        {/* BOOKMARK / FAVORIT */}
+        {onToggleFavorite && (
+          <div className="flex flex-col items-center">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveEmotePickerId(null);
+                setActiveShareMenuId(null);
+                setShowMoreActionsMenu(false);
+                onToggleFavorite(photo);
+              }}
+              title={isFavorite ? 'Hapus dari Favorit' : 'Tandai sebagai Favorit'}
+              className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-black/35 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
+            >
+              <Bookmark
+                strokeWidth={2.2}
+                className={`w-5 h-5 drop-shadow transition-colors ${
+                  isFavorite ? `fill-current ${palette.text}` : 'text-white'
+                }`}
+              />
+            </button>
+          </div>
+        )}
+
         {/* TITIK 3 / OPSI LAINNYA */}
         <div className="relative flex flex-col items-center">
           {showMoreActionsMenu && (
@@ -615,32 +650,32 @@ export default function PhotoPreviewModal({
               </button>
 
               {editable && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMoreActionsMenu(false);
-                      onClose();
-                      onEditPhoto(photo);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
-                  >
-                    <Pencil className={`w-4 h-4 ${palette.text}`} />
-                    <span>Edit</span>
-                  </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreActionsMenu(false);
+                    onClose();
+                    onEditPhoto(photo);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
+                >
+                  <Pencil className={`w-4 h-4 ${palette.text}`} />
+                  <span>Edit</span>
+                </button>
+              )}
 
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setShowMoreActionsMenu(false);
-                      onDeletePhoto(photo);
-                    }}
-                    className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
-                  >
-                    <Trash2 className={`w-4 h-4 ${palette.text}`} />
-                    <span>Hapus</span>
-                  </button>
-                </>
+              {allowDelete && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowMoreActionsMenu(false);
+                    onDeletePhoto(photo);
+                  }}
+                  className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
+                >
+                  <Trash2 className={`w-4 h-4 ${palette.text}`} />
+                  <span>Hapus</span>
+                </button>
               )}
             </div>
           )}
@@ -766,7 +801,7 @@ export default function PhotoPreviewModal({
         className="relative z-10 flex flex-col lg:flex-row items-stretch justify-center w-full h-full lg:w-auto lg:h-auto max-w-none lg:max-w-[96vw] max-h-[100dvh] lg:max-h-[94dvh] rounded-none lg:rounded-2xl overflow-hidden shadow-none lg:shadow-[0_24px_80px_rgba(0,0,0,0.65)] ring-0 lg:ring-1 lg:ring-white/15"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Frame Foto (Tetap full page di HP & Tablet; klik foto menutup jendela komentar jika terbuka) */}
+        {/* Frame Foto */}
         <div
           className="relative flex-1 lg:flex-initial flex items-center justify-center bg-black/25 lg:bg-black/30 select-none overflow-hidden min-w-0 min-h-0"
           onClick={handlePhotoFrameClick}
@@ -825,7 +860,7 @@ export default function PhotoPreviewModal({
           </div>
         </div>
 
-        {/* Kolom Komentar: Overlay bottom-sheet di HP & Tablet, Side panel di Desktop */}
+        {/* Kolom Komentar */}
         {isCommentFormOpen && (
           <aside
             style={

@@ -30,7 +30,7 @@ export default function AddAlbumModal({
       <div className={`${palette.bgCard} rounded-2xl max-w-[280px] w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal flex flex-col`}>
         <div className={`px-3.5 py-2.5 border-b ${palette.border} flex items-center justify-between gap-2 shrink-0`}>
           <div className="flex items-center gap-1.5 min-w-0">
-            <FolderPlus className={`w-4 h-4 ${palette.text} shrink-0`} />
+            <FolderPlus className={`w-4 h-4 text-black dark:text-white shrink-0`} />
             <h3 className="font-editorial font-bold text-sm truncate">Tambah Album Baru</h3>
           </div>
           <button
@@ -38,7 +38,7 @@ export default function AddAlbumModal({
             onClick={onClose}
             className="p-1 rounded-lg hover:opacity-80 shrink-0 cursor-pointer"
           >
-            <X className={`w-3.5 h-3.5 ${palette.text}`} />
+            <X className={`w-3.5 h-3.5 text-black dark:text-white`} />
           </button>
         </div>
 
