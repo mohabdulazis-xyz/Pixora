@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react';
 import { supabase, Photo, Profile } from '@/lib/supabase';
+import { useDeviceViewport } from '@/hooks/useDeviceViewport';
 import {
   Plus, ShieldCheck, LogOut, Sun, Moon,
   Search, ArrowDownUp,
@@ -68,6 +69,8 @@ interface PhotoCommentRow {
 }
 
 export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraStudioProps) {
+  const { isMobile } = useDeviceViewport();
+
   const now = new Date();
   const todayStr = `${now.getFullYear()}-${padZero(now.getMonth() + 1)}-${padZero(now.getDate())}`;
   const currentYM = `${now.getFullYear()}-${padZero(now.getMonth() + 1)}`;
@@ -549,7 +552,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
     setActiveShareMenuId(null);
   };
 
-  // Semua member boleh edit nama foto/album & memindah foto antar album
   const canModify = (_photo: Photo) => true;
 
   const toggleAlbumCollapse = (albumName: string) => {
@@ -1825,6 +1827,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
             {/* HEADER FILTER (ikut hilang saat scroll ke bawah di HP & tablet) */}
             <GalleryFilterHeader
               filterAlbumPills={filterAlbumPills}
+              allAlbumsCount={allAlbums.length}
               selectedAlbum={selectedAlbum}
               onSelectAlbum={setSelectedAlbum}
               viewMode={viewMode}
@@ -1843,12 +1846,25 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                     type="text"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Cari..."
+                    placeholder={isMobile ? 'Cari...' : 'Cari momen, album, lokasi...'}
                     className={`w-full h-9 pl-9 sm:pl-8 pr-3 rounded-xl ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} text-xs focus:outline-none transition`}
                   />
                 </div>
 
-                {/* Filter Album (Ikon saja di HP, Ikon + teks "Album" di Tablet) */}
+                {/* Urutan Terbaru / Terlama (ikon + teks di Tablet & PC) */}
+                <button
+                  type="button"
+                  onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
+                  title={sortOrder === 'desc' ? 'Urutan: Terbaru' : 'Urutan: Terlama'}
+                  className={`h-9 w-9 sm:w-auto sm:px-3 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold leading-none ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation`}
+                >
+                  <ArrowDownUp className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${palette.text} shrink-0`} />
+                  <span className="hidden sm:inline whitespace-nowrap">
+                    {sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}
+                  </span>
+                </button>
+
+                {/* Filter Album (HP & Tablet saja; PC pakai pills di atas) */}
                 <div
                   title="Filter Album"
                   className={`relative shrink-0 lg:hidden h-9 w-9 sm:w-auto sm:px-3 flex items-center justify-center gap-1.5 rounded-xl bg-white/15 dark:bg-zinc-950/35 backdrop-blur-2xl backdrop-saturate-150 border border-white/25 dark:border-white/15 shadow-[0_4px_16px_rgba(0,0,0,0.12),inset_0_1px_0_rgba(255,255,255,0.22)] ${palette.textPrimary} text-xs font-semibold leading-none`}
@@ -1873,46 +1889,33 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                   </select>
                 </div>
 
-                {/* Urutan Terbaru / Terlama (Ikon + nama di Tablet, ikon saja di HP & PC) */}
-                <button
-                  type="button"
-                  onClick={() => setSortOrder(sortOrder === 'desc' ? 'asc' : 'desc')}
-                  title={sortOrder === 'desc' ? 'Urutan: Terbaru' : 'Urutan: Terlama'}
-                  className={`h-9 w-9 sm:w-auto lg:w-9 sm:px-3 lg:px-0 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold leading-none ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation`}
-                >
-                  <ArrowDownUp className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${palette.text} shrink-0`} />
-                  <span className="hidden sm:inline lg:hidden">
-                    {sortOrder === 'desc' ? 'Terbaru' : 'Terlama'}
-                  </span>
-                </button>
-
-                {/* Reset Filter (Ikon + nama di Tablet, ikon saja di HP & PC) */}
+                {/* Reset Filter (ikon + teks di Tablet & PC) */}
                 {hasActiveFilter && (
                   <button
                     type="button"
                     onClick={resetAllFilters}
                     title="Reset Filter"
-                    className={`h-9 w-9 sm:w-auto lg:w-9 sm:px-3 lg:px-0 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold leading-none ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation`}
+                    className={`h-9 w-9 sm:w-auto sm:px-3 flex items-center justify-center gap-1.5 rounded-xl text-xs font-semibold leading-none ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} hover:opacity-90 transition cursor-pointer shrink-0 touch-manipulation`}
                   >
                     <RotateCcw className={`w-4 h-4 sm:w-3.5 sm:h-3.5 ${palette.text} shrink-0`} />
-                    <span className="hidden sm:inline lg:hidden">Reset</span>
+                    <span className="hidden sm:inline whitespace-nowrap">Reset</span>
                   </button>
                 )}
 
-                {/* Tambah Momen (Rata kanan di PC dengan lg:ml-auto; ikon + nama di Tablet, ikon saja di PC) */}
+                {/* Tambah Momen (rata kanan di PC dengan lg:ml-auto, ikon + teks di Tablet & PC) */}
                 {(viewMode === 'masonry' || viewMode === 'grid') && (
                   <button
                     type="button"
                     onClick={() => openModal(null)}
                     title="Tambah Momen Baru"
-                    className={`hidden sm:flex lg:ml-auto h-9 sm:w-auto lg:w-9 sm:px-3 lg:px-0 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold leading-none border transition cursor-pointer shrink-0 touch-manipulation ${
+                    className={`hidden sm:flex lg:ml-auto h-9 w-auto px-3 items-center justify-center gap-1.5 rounded-xl text-xs font-semibold leading-none border transition cursor-pointer shrink-0 touch-manipulation ${
                       showModal
                         ? `${palette.bg} text-white border-transparent shadow-sm`
                         : `${palette.bgSoft} ${palette.textPrimary} ${palette.border} hover:opacity-90`
                     }`}
                   >
                     <Plus className={`w-3.5 h-3.5 shrink-0 ${showModal ? 'text-white' : palette.text}`} />
-                    <span className="sm:inline lg:hidden">Tambah Momen</span>
+                    <span className="whitespace-nowrap">Tambah Momen</span>
                   </button>
                 )}
               </div>

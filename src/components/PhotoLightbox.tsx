@@ -18,6 +18,7 @@ export interface PhotoItem {
   title: string;
   caption: string;
   author: string;
+  tone?: Photo['tone'];
   comments: PhotoComment[];
 }
 
@@ -29,6 +30,7 @@ export function photoToLightboxItem(photo: Photo, author = 'Anggota Pixora'): Ph
     title: photo.title || photo.category || 'Momen',
     caption: photo.description || '',
     author,
+    tone: photo.tone,
     comments: [],
   };
 }
@@ -90,19 +92,21 @@ export function PhotoLightbox({
     setDraft('');
   };
 
+  const toneClass = photo.tone ? `tone-${photo.tone}` : '';
+
   return (
     <div
       role="dialog"
       aria-modal="true"
       aria-label={photo.title}
-      className="fixed inset-0 z-50 flex flex-col bg-black text-white lg:flex-row"
+      className="fixed inset-0 z-[75] flex flex-col bg-black text-white lg:flex-row"
     >
       <div className="relative flex min-h-[55dvh] flex-1 items-center justify-center overflow-hidden bg-black">
         <button
           type="button"
           onClick={onClose}
           aria-label="Tutup tampilan foto"
-          className="absolute left-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-neutral-900/80 text-lg hover:bg-neutral-800"
+          className="absolute left-4 top-4 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-neutral-900/80 text-lg hover:bg-neutral-800 cursor-pointer"
         >
           ✕
         </button>
@@ -111,7 +115,7 @@ export function PhotoLightbox({
           type="button"
           onClick={() => setShowPanel((prev) => !prev)}
           aria-label={showPanel ? 'Sembunyikan panel info' : 'Tampilkan panel info'}
-          className="absolute right-4 top-4 z-20 rounded-full bg-neutral-900/80 px-3 py-2 text-xs font-medium hover:bg-neutral-800"
+          className="absolute right-4 top-4 z-20 rounded-full bg-neutral-900/80 px-3 py-2 text-xs font-medium hover:bg-neutral-800 cursor-pointer"
         >
           {showPanel ? 'Sembunyikan Panel' : 'Info & Komentar'}
         </button>
@@ -123,7 +127,7 @@ export function PhotoLightbox({
             fill
             priority
             sizes={showPanel ? '(max-width: 1024px) 100vw, 75vw' : '100vw'}
-            className="object-contain select-none"
+            className={`object-contain select-none ${toneClass}`}
           />
         </div>
 
@@ -133,7 +137,7 @@ export function PhotoLightbox({
             disabled={!hasPrev}
             onClick={() => onChangeIndex(currentIndex - 1)}
             aria-label="Foto sebelumnya"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-900/80 hover:bg-neutral-800 disabled:opacity-30"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-900/80 hover:bg-neutral-800 disabled:opacity-30 cursor-pointer"
           >
             ↑
           </button>
@@ -142,7 +146,7 @@ export function PhotoLightbox({
             disabled={!hasNext}
             onClick={() => onChangeIndex(currentIndex + 1)}
             aria-label="Foto berikutnya"
-            className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-900/80 hover:bg-neutral-800 disabled:opacity-30"
+            className="flex h-10 w-10 items-center justify-center rounded-full bg-neutral-900/80 hover:bg-neutral-800 disabled:opacity-30 cursor-pointer"
           >
             ↓
           </button>
@@ -181,7 +185,7 @@ export function PhotoLightbox({
             />
             <button
               type="submit"
-              className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-neutral-200"
+              className="rounded-full bg-white px-4 py-2 text-xs font-semibold text-black hover:bg-neutral-200 cursor-pointer"
             >
               Kirim
             </button>

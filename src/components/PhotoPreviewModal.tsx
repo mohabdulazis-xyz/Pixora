@@ -17,6 +17,7 @@ import {
   getManualPhotoTitle,
   getPhotoFileName,
 } from '@/lib/studio-helpers';
+import { useDeviceViewport } from '@/hooks/useDeviceViewport';
 import {
   X,
   ChevronLeft,
@@ -142,6 +143,7 @@ export default function PhotoPreviewModal({
   onSaveEditComment,
   onDeleteComment,
 }: PhotoPreviewModalProps) {
+  const { isMobile, isTablet, isDesktop } = useDeviceViewport();
   const [isDraggingPhoto, setIsDraggingPhoto] = useState(false);
   const [keyboardOffset, setKeyboardOffset] = useState(0);
 
@@ -173,6 +175,18 @@ export default function PhotoPreviewModal({
     };
   }, []);
 
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current) clearTimeout(longPressTimerRef.current);
+      if (emoteHoverCloseTimerRef.current) clearTimeout(emoteHoverCloseTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    setIsDraggingPhoto(false);
+    setKeyboardOffset(0);
+  }, [activeCarouselPhoto?.id]);
+
   if (carouselIndex === null || !activeCarouselPhoto) return null;
 
   const allowDelete =
@@ -184,8 +198,11 @@ export default function PhotoPreviewModal({
   const isCommentFormOpen = activeCommentPhotoId === activeCarouselPhoto.id;
 
   const rawFileName = getPhotoFileName(activeCarouselPhoto, driveFileNames) || '';
+  const maxNameLen = isMobile ? 10 : isTablet ? 18 : 24;
   const shortFileName =
-    rawFileName.length > 10 ? `${rawFileName.slice(0, 7)}...` : rawFileName;
+    rawFileName.length > maxNameLen
+      ? `${rawFileName.slice(0, maxNameLen - 3)}...`
+      : rawFileName;
 
   const closeCommentSheetOnly = () => {
     manuallyClosedCommentPhotoIdRef.current = activeCarouselPhoto.id;
@@ -378,12 +395,14 @@ export default function PhotoPreviewModal({
         <div
           className="relative flex flex-col items-center"
           onMouseEnter={() => {
+            if (!isDesktop) return;
             if (emoteHoverCloseTimerRef.current) clearTimeout(emoteHoverCloseTimerRef.current);
             setActiveShareMenuId(null);
             setShowMoreActionsMenu(false);
             setActiveEmotePickerId(photo.id);
           }}
           onMouseLeave={() => {
+            if (!isDesktop) return;
             emoteHoverCloseTimerRef.current = setTimeout(() => {
               setActiveEmotePickerId((curr) => (curr === photo.id ? null : curr));
             }, 240);
@@ -437,25 +456,19 @@ export default function PhotoPreviewModal({
               setShowMoreActionsMenu(false);
               setActiveEmotePickerId((prev) => (prev === photo.id ? null : photo.id));
             }}
-            title="Like (1 like per pengguna, tahan untuk emote, klik 2x untuk batal)"
-            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-black/35 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
+            title="Like"
+            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-black/40 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
           >
             {selectedEmoteObj && isLikedByUser && selectedEmoteObj.key !== 'like' ? (
               <span className="text-lg leading-none drop-shadow">{selectedEmoteObj.emoji}</span>
             ) : (
               <ThumbsUp
                 strokeWidth={2.2}
-                className={`w-5 h-5 drop-shadow transition-colors ${
-                  isLikedByUser ? `fill-current ${palette.text}` : 'text-white'
-                }`}
+                className={`w-5 h-5 text-white drop-shadow ${isLikedByUser ? 'fill-white' : ''}`}
               />
             )}
           </button>
-          <span
-            className={`text-[11px] font-mono font-bold leading-none -mt-0.5 drop-shadow transition-colors ${
-              isLikedByUser ? palette.text : 'text-white'
-            }`}
-          >
+          <span className="text-[11px] font-mono font-bold leading-none -mt-0.5 drop-shadow text-white">
             {formatCountBadge(likeDisplay)}
           </span>
         </div>
@@ -481,20 +494,14 @@ export default function PhotoPreviewModal({
               });
             }}
             title={hasComments ? `${commentsList.length} Komentar` : 'Komentar'}
-            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-black/35 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
+            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-black/40 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
           >
             <MessageCircle
               strokeWidth={2.2}
-              className={`w-5 h-5 drop-shadow transition-colors ${
-                isCommentOpen ? 'text-sky-400 fill-sky-400/20' : 'text-white'
-              }`}
+              className={`w-5 h-5 text-white drop-shadow ${isCommentOpen ? 'fill-white/25' : ''}`}
             />
           </button>
-          <span
-            className={`text-[11px] font-mono font-bold leading-none mt-0.5 drop-shadow transition-colors ${
-              isCommentOpen ? 'text-sky-400' : 'text-white'
-            }`}
-          >
+          <span className="text-[11px] font-mono font-bold leading-none mt-0.5 drop-shadow text-white">
             {formatCountBadge(commentsList.length)}
           </span>
         </div>
@@ -513,12 +520,12 @@ export default function PhotoPreviewModal({
                 className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
               >
                 <span className="flex items-center gap-2.5">
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-[#1877F2] shrink-0" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white shrink-0" aria-hidden="true">
                     <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
                   </svg>
                   <span>Facebook</span>
                 </span>
-                <ExternalLink className={`w-3.5 h-3.5 ${palette.text}`} />
+                <ExternalLink className="w-3.5 h-3.5 text-white" />
               </button>
 
               <button
@@ -527,12 +534,12 @@ export default function PhotoPreviewModal({
                 className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
               >
                 <span className="flex items-center gap-2.5">
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-[#E4405F] shrink-0" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white shrink-0" aria-hidden="true">
                     <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
                   </svg>
                   <span>Instagram</span>
                 </span>
-                <ExternalLink className={`w-3.5 h-3.5 ${palette.text}`} />
+                <ExternalLink className="w-3.5 h-3.5 text-white" />
               </button>
 
               <button
@@ -546,7 +553,7 @@ export default function PhotoPreviewModal({
                   </svg>
                   <span>Threads</span>
                 </span>
-                <ExternalLink className={`w-3.5 h-3.5 ${palette.text}`} />
+                <ExternalLink className="w-3.5 h-3.5 text-white" />
               </button>
 
               <button
@@ -555,12 +562,12 @@ export default function PhotoPreviewModal({
                 className="w-full flex items-center justify-between px-2.5 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
               >
                 <span className="flex items-center gap-2.5">
-                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-[#25D366] shrink-0" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" className="w-4 h-4 fill-white shrink-0" aria-hidden="true">
                     <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38c1.45.79 3.08 1.21 4.79 1.21 5.46 0 9.91-4.45 9.91-9.91C21.95 6.45 17.5 2 12.04 2zm5.79 14.01c-.24.68-1.42 1.31-1.95 1.38-.5.07-1.13.1-1.82-.12-.42-.13-.96-.31-1.65-.61-2.9-1.25-4.79-4.18-4.94-4.38-.14-.19-1.18-1.57-1.18-3 0-1.43.75-2.13 1.01-2.42.26-.29.58-.36.77-.36.19 0 .39 0 .56.01.18.01.42-.07.66.5.24.58.82 2.01.89 2.15.07.15.12.32.02.51-.1.19-.15.32-.29.48-.15.17-.3.38-.43.51-.15.14-.3.3-.13.59.17.29.75 1.24 1.62 2.01 1.11.99 2.05 1.3 2.34 1.44.29.15.46.12.63-.07.17-.19.72-.84.91-1.13.19-.29.39-.24.65-.14.27.1 1.69.8 1.98.94.29.15.48.22.55.34.07.12.07.7-.17 1.38z" />
                   </svg>
                   <span>WhatsApp</span>
                 </span>
-                <ExternalLink className={`w-3.5 h-3.5 ${palette.text}`} />
+                <ExternalLink className="w-3.5 h-3.5 text-white" />
               </button>
 
               <div className="pt-1 mt-1 border-t border-white/10 flex items-center gap-1">
@@ -569,7 +576,7 @@ export default function PhotoPreviewModal({
                   onClick={() => onShareToSocial('copy', photo)}
                   className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded-xl text-[11px] font-semibold bg-white/5 hover:bg-white/15 text-zinc-200 transition cursor-pointer"
                 >
-                  <Copy className={`w-3 h-3 ${palette.text}`} />
+                  <Copy className="w-3 h-3 text-white" />
                   <span>Salin</span>
                 </button>
                 {typeof navigator !== 'undefined' && typeof navigator.share === 'function' && (
@@ -593,14 +600,9 @@ export default function PhotoPreviewModal({
               setActiveShareMenuId((prev) => (prev === photo.id ? null : photo.id));
             }}
             title="Bagikan Foto"
-            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-black/35 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
+            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-black/40 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
           >
-            <Forward
-              strokeWidth={2.2}
-              className={`w-5 h-5 drop-shadow transition-colors ${
-                isShareOpen ? palette.text : 'text-white'
-              }`}
-            />
+            <Forward strokeWidth={2.2} className="w-5 h-5 text-white drop-shadow" />
           </button>
         </div>
 
@@ -616,13 +618,11 @@ export default function PhotoPreviewModal({
                 onToggleFavorite(photo);
               }}
               title={isFavorite ? 'Hapus dari Favorit' : 'Tandai sebagai Favorit'}
-              className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-black/35 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
+              className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-black/40 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
             >
               <Bookmark
                 strokeWidth={2.2}
-                className={`w-5 h-5 drop-shadow transition-colors ${
-                  isFavorite ? `fill-current ${palette.text}` : 'text-white'
-                }`}
+                className={`w-5 h-5 text-white drop-shadow ${isFavorite ? 'fill-white' : ''}`}
               />
             </button>
           </div>
@@ -642,9 +642,9 @@ export default function PhotoPreviewModal({
                 className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer disabled:opacity-50"
               >
                 {downloadingId === photo.id ? (
-                  <Loader2 className={`w-4 h-4 animate-spin ${palette.text}`} />
+                  <Loader2 className="w-4 h-4 animate-spin text-white" />
                 ) : (
-                  <Download className={`w-4 h-4 ${palette.text}`} />
+                  <Download className="w-4 h-4 text-white" />
                 )}
                 <span>Download</span>
               </button>
@@ -659,7 +659,7 @@ export default function PhotoPreviewModal({
                   }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
                 >
-                  <Pencil className={`w-4 h-4 ${palette.text}`} />
+                  <Pencil className="w-4 h-4 text-white" />
                   <span>Edit</span>
                 </button>
               )}
@@ -673,7 +673,7 @@ export default function PhotoPreviewModal({
                   }}
                   className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-100 hover:bg-white/10 transition cursor-pointer"
                 >
-                  <Trash2 className={`w-4 h-4 ${palette.text}`} />
+                  <Trash2 className="w-4 h-4 text-white" />
                   <span>Hapus</span>
                 </button>
               )}
@@ -688,14 +688,9 @@ export default function PhotoPreviewModal({
               setShowMoreActionsMenu((prev) => !prev);
             }}
             title="Opsi Lainnya"
-            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-black/35 sm:bg-transparent backdrop-blur-md sm:backdrop-blur-none flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
+            className="w-10 h-10 sm:w-9 sm:h-9 rounded-full bg-black/40 lg:bg-transparent backdrop-blur-md lg:backdrop-blur-none flex items-center justify-center hover:scale-110 active:scale-95 transition cursor-pointer"
           >
-            <MoreHorizontal
-              strokeWidth={2.2}
-              className={`w-5 h-5 drop-shadow transition-colors ${
-                showMoreActionsMenu ? palette.text : 'text-white'
-              }`}
-            />
+            <MoreHorizontal strokeWidth={2.2} className="w-5 h-5 text-white drop-shadow" />
           </button>
         </div>
       </div>
@@ -704,7 +699,7 @@ export default function PhotoPreviewModal({
 
   return (
     <div
-      className="fixed inset-0 z-[80] h-[100dvh] w-screen bg-black/55 backdrop-blur-xl flex items-center justify-center p-0 lg:p-4 overflow-hidden"
+      className="fixed inset-0 z-[80] h-[100dvh] w-screen bg-black/60 backdrop-blur-xl flex items-center justify-center p-0 lg:p-4 overflow-hidden"
       onClick={handleBackdropClick}
     >
       {/* Ambient Blur Glass Layer */}
@@ -713,37 +708,34 @@ export default function PhotoPreviewModal({
           src={activeCarouselPhoto.url}
           alt=""
           aria-hidden="true"
-          className="w-full h-full object-cover scale-110 blur-[10px] lg:blur-[14px] opacity-100 saturate-125 transition-all duration-500"
+          className="w-full h-full object-cover scale-110 blur-[10px] lg:blur-[14px] opacity-100 saturate-110 transition-all duration-500"
         />
-        <div
-          className={`absolute -top-24 left-1/2 -translate-x-1/2 w-[420px] h-[240px] rounded-full ${palette.glow} blur-[110px] opacity-70`}
-        />
-        <div className="absolute inset-0 bg-black/20" />
+        <div className={`absolute inset-0 bg-black/35 ${palette.softBg ? 'opacity-90' : ''}`} />
       </div>
 
       {/* Top Bar */}
-      <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-3 right-3 sm:top-4 sm:left-4 sm:right-4 z-30 flex items-start justify-between gap-2 pointer-events-none">
-        {/* Kiri Atas HP & Tablet: Nama File (maks 10 karakter), Tanggal, Lokasi */}
+      <div className="fixed top-[max(0.75rem,env(safe-area-inset-top))] left-[max(0.75rem,env(safe-area-inset-left))] right-[max(0.75rem,env(safe-area-inset-right))] sm:top-4 sm:left-4 sm:right-4 z-30 flex items-start justify-between gap-2 pointer-events-none">
         <div className="flex flex-col items-start gap-1.5 min-w-0 max-w-[75vw] lg:max-w-none">
-          <div className="lg:hidden pointer-events-none text-white space-y-0.5">
-            <p className="font-mono font-bold text-xs sm:text-sm tracking-tight truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
-              {shortFileName || 'Tanpa Nama'}
-            </p>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-zinc-100/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
-              <span className="shrink-0">{formatTanggalIndo(activeCarouselPhoto.date)}</span>
-              {activeCarouselPhoto.location && (
-                <>
-                  <span>•</span>
-                  <span className="inline-flex items-center gap-1 truncate min-w-0">
-                    <MapPin className={`w-3 h-3 shrink-0 ${palette.text}`} />
-                    <span className="truncate">{activeCarouselPhoto.location}</span>
-                  </span>
-                </>
-              )}
+          {!isDesktop && (
+            <div className="pointer-events-none text-white space-y-0.5">
+              <p className="font-mono font-bold text-xs sm:text-sm tracking-tight truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                {shortFileName || 'Tanpa Nama'}
+              </p>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-zinc-100/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                <span className="shrink-0">{formatTanggalIndo(activeCarouselPhoto.date)}</span>
+                {activeCarouselPhoto.location && (
+                  <>
+                    <span>•</span>
+                    <span className="inline-flex items-center gap-1 truncate min-w-0">
+                      <MapPin className="w-3 h-3 shrink-0 text-white" />
+                      <span className="truncate">{activeCarouselPhoto.location}</span>
+                    </span>
+                  </>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
-          {/* Reset Zoom (Desktop & Mobile) */}
           {carouselZoom > 1 && (
             <button
               type="button"
@@ -764,12 +756,12 @@ export default function PhotoPreviewModal({
           className="pointer-events-auto p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer shrink-0"
           title="Tutup"
         >
-          <X className="w-5 h-5" />
+          <X className="w-5 h-5 text-white" />
         </button>
       </div>
 
-      {/* Navigasi Prev / Next (Hanya Desktop; HP & Tablet pakai gestur swipe) */}
-      {filteredPhotos.length > 1 && (
+      {/* Navigasi Prev / Next */}
+      {filteredPhotos.length > 1 && !isMobile && (
         <>
           <button
             type="button"
@@ -777,10 +769,10 @@ export default function PhotoPreviewModal({
               e.stopPropagation();
               onNavigate((carouselIndex - 1 + filteredPhotos.length) % filteredPhotos.length);
             }}
-            className="hidden lg:flex fixed left-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer items-center justify-center"
+            className="flex fixed left-3 lg:left-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer items-center justify-center"
             title="Foto Sebelumnya"
           >
-            <ChevronLeft className="w-5 h-5" />
+            <ChevronLeft className="w-5 h-5 text-white" />
           </button>
           <button
             type="button"
@@ -788,22 +780,22 @@ export default function PhotoPreviewModal({
               e.stopPropagation();
               onNavigate((carouselIndex + 1) % filteredPhotos.length);
             }}
-            className="hidden lg:flex fixed right-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer items-center justify-center"
+            className="flex fixed right-3 lg:right-5 top-1/2 -translate-y-1/2 z-30 p-2.5 rounded-full bg-black/55 backdrop-blur-xl border border-white/15 text-white hover:bg-black/80 cursor-pointer items-center justify-center"
             title="Foto Berikutnya"
           >
-            <ChevronRight className="w-5 h-5" />
+            <ChevronRight className="w-5 h-5 text-white" />
           </button>
         </>
       )}
 
-      {/* Wadah Bersama: Frame Foto + Bottom Sheet Komentar (HP & Tablet) / Side Panel (Desktop) */}
+      {/* Wadah Utama */}
       <div
         className="relative z-10 flex flex-col lg:flex-row items-stretch justify-center w-full h-full lg:w-auto lg:h-auto max-w-none lg:max-w-[96vw] max-h-[100dvh] lg:max-h-[94dvh] rounded-none lg:rounded-2xl overflow-hidden shadow-none lg:shadow-[0_24px_80px_rgba(0,0,0,0.65)] ring-0 lg:ring-1 lg:ring-white/15"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Frame Foto */}
         <div
-          className="relative flex-1 lg:flex-initial flex items-center justify-center bg-black/25 lg:bg-black/30 select-none overflow-hidden min-w-0 min-h-0"
+          className="relative flex-1 lg:flex-initial flex items-center justify-center bg-black/25 lg:bg-black/30 select-none overflow-hidden min-w-0 min-h-0 touch-none"
           onClick={handlePhotoFrameClick}
           onWheel={handleCarouselWheel}
           onMouseDown={handlePhotoMouseDown}
@@ -830,10 +822,10 @@ export default function PhotoPreviewModal({
             }`}
           />
 
-          {/* Info di dalam frame foto (Hanya Desktop; HP & Tablet sudah dipindah ke kiri atas) */}
-          {!isCommentFormOpen && carouselZoom <= 1.15 && (
-            <div className="hidden lg:block pointer-events-none absolute left-4 right-16 bottom-4 z-20 text-white space-y-0.5">
-              <p className="font-mono font-bold text-xs sm:text-sm tracking-tight truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+          {/* Info di kiri bawah (Desktop >= 1024px) */}
+          {isDesktop && !isCommentFormOpen && carouselZoom <= 1.15 && (
+            <div className="pointer-events-none absolute left-4 right-16 bottom-4 z-20 text-white space-y-0.5">
+              <p className="font-mono font-bold text-sm tracking-tight truncate drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
                 {shortFileName || 'Tanpa Nama'}
               </p>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] font-mono text-zinc-100/95 drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
@@ -842,7 +834,7 @@ export default function PhotoPreviewModal({
                   <>
                     <span>•</span>
                     <span className="inline-flex items-center gap-1 truncate min-w-0">
-                      <MapPin className={`w-3 h-3 shrink-0 ${palette.text}`} />
+                      <MapPin className="w-3 h-3 shrink-0 text-white" />
                       <span className="truncate">{activeCarouselPhoto.location}</span>
                     </span>
                   </>
@@ -851,8 +843,9 @@ export default function PhotoPreviewModal({
             </div>
           )}
 
+          {/* Action Dock di kanan bawah */}
           <div
-            className={`absolute right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] lg:bottom-3 z-20 scale-90 sm:scale-100 origin-bottom-right transition-opacity duration-150 ${
+            className={`absolute right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(1rem,calc(env(safe-area-inset-bottom)+0.5rem))] lg:right-3 lg:bottom-3 z-20 scale-90 sm:scale-100 origin-bottom-right transition-opacity duration-150 ${
               carouselZoom > 1.15 ? 'opacity-0 pointer-events-none' : 'opacity-100'
             }`}
           >
@@ -883,7 +876,7 @@ export default function PhotoPreviewModal({
             <div className="px-4 py-3 border-b border-white/10 flex items-start justify-between gap-2 shrink-0">
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <MessageCircle className="w-4 h-4 shrink-0 text-sky-400" />
+                  <MessageCircle className="w-4 h-4 shrink-0 text-white" />
                   <h3 className="font-editorial font-bold text-sm text-white truncate">
                     Komentar
                   </h3>
@@ -902,7 +895,7 @@ export default function PhotoPreviewModal({
                 </span>
                 {activeCarouselPhoto.location && (
                   <p className="text-[10px] text-zinc-200/85 flex items-center gap-1 truncate max-w-full">
-                    <MapPin className="w-3 h-3 text-zinc-300 shrink-0" />
+                    <MapPin className="w-3 h-3 text-white shrink-0" />
                     <span className="truncate">{activeCarouselPhoto.location}</span>
                   </p>
                 )}
@@ -920,7 +913,7 @@ export default function PhotoPreviewModal({
             <div className="flex-1 min-h-0 overflow-y-auto px-4 py-3 space-y-2.5">
               {activeCommentList.length === 0 ? (
                 <div className="h-full min-h-[96px] flex flex-col items-center justify-center text-center py-4">
-                  <MessageCircle className="w-5 h-5 text-zinc-400/80 mb-1.5" />
+                  <MessageCircle className="w-5 h-5 text-white/80 mb-1.5" />
                   <p className="text-xs text-zinc-200 font-medium">Belum ada komentar</p>
                   <p className="text-[11px] text-zinc-300/75 mt-0.5">
                     Tulis catatan pertama untuk momen ini.
@@ -950,9 +943,9 @@ export default function PhotoPreviewModal({
                                   type="button"
                                   onClick={() => onStartEditComment(c)}
                                   title="Edit komentar"
-                                  className="p-1 rounded-lg hover:bg-white/15 text-zinc-300 hover:text-white transition cursor-pointer"
+                                  className="p-1 rounded-lg hover:bg-white/15 text-white transition cursor-pointer"
                                 >
-                                  <Pencil className="w-3 h-3" />
+                                  <Pencil className="w-3 h-3 text-white" />
                                 </button>
                               )}
                               {canDeleteComment && (
@@ -960,9 +953,9 @@ export default function PhotoPreviewModal({
                                   type="button"
                                   onClick={() => onDeleteComment(activeCarouselPhoto, c.id)}
                                   title="Hapus komentar"
-                                  className="p-1 rounded-lg hover:bg-red-500/25 text-zinc-300 hover:text-red-300 transition cursor-pointer"
+                                  className="p-1 rounded-lg hover:bg-white/15 text-white transition cursor-pointer"
                                 >
-                                  <Trash2 className="w-3 h-3" />
+                                  <Trash2 className="w-3 h-3 text-white" />
                                 </button>
                               )}
                             </div>
@@ -992,7 +985,7 @@ export default function PhotoPreviewModal({
                           />
                           <button
                             type="submit"
-                            className={`h-8 px-2.5 rounded-lg text-[11px] font-semibold ${palette.bg} text-white hover:opacity-90 transition cursor-pointer shrink-0`}
+                            className="h-8 px-2.5 rounded-lg text-[11px] font-semibold bg-white/15 text-white hover:bg-white/25 transition cursor-pointer shrink-0"
                           >
                             Simpan
                           </button>
@@ -1031,18 +1024,10 @@ export default function PhotoPreviewModal({
               />
               <button
                 type="submit"
-                className={`h-9 px-3.5 rounded-xl text-xs font-semibold border transition cursor-pointer shrink-0 active:scale-95 ${
-                  commentInput.trim()
-                    ? `${palette.bg} text-white border-transparent`
-                    : 'bg-white/10 text-zinc-200 border-white/15 hover:bg-white/15'
-                }`}
+                className="h-9 px-3.5 rounded-xl text-xs font-semibold border border-white/15 bg-white/10 hover:bg-white/20 text-white transition cursor-pointer shrink-0 active:scale-95"
               >
                 <span className="inline-flex items-center gap-1.5">
-                  <Send
-                    className={`w-3.5 h-3.5 transition-colors ${
-                      commentInput.trim() ? 'text-white' : palette.text
-                    }`}
-                  />
+                  <Send className="w-3.5 h-3.5 text-white" />
                   <span>Kirim</span>
                 </span>
               </button>

@@ -15,7 +15,7 @@ import {
   FolderPlus,
 } from 'lucide-react';
 import { Photo } from '@/lib/supabase';
-import type { ThemePaletteKey, ThemePaletteSpec } from '@/lib/studio-types';
+import type { ThemePaletteSpec } from '@/lib/studio-types';
 import { IndoDateInput } from './StudioControls';
 
 interface UploadEditModalProps {
@@ -79,14 +79,20 @@ export default function UploadEditModal({
   open,
   onClose,
   palette,
+  neutralBtnClass,
   editingPhoto,
   form,
   setForm,
   filesToUpload,
+  setFilesToUpload,
   fileTitles,
+  setFileTitles,
   fileDates,
+  setFileDates,
   previewUrls,
+  setPreviewUrls,
   allUploadSelected,
+  setAllUploadSelected,
   uploadInputRef,
   allAlbums,
   onAddAlbum,
@@ -118,18 +124,29 @@ export default function UploadEditModal({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  const handleCloseModal = () => {
+    if (uploading) return;
+    previewUrls.forEach((u) => {
+      if (u.startsWith('blob:')) URL.revokeObjectURL(u);
+    });
+    setFilesToUpload([]);
+    setFileTitles([]);
+    setFileDates([]);
+    setPreviewUrls([]);
+    setAllUploadSelected(false);
+    setAlbumOpen(false);
+    setAlbumQuery('');
+    onClose();
+  };
+
   if (!open) return null;
 
   const isEdit = Boolean(editingPhoto);
   const typedAlbum = albumQuery.trim();
   const filteredAlbums = typedAlbum
-    ? allAlbums.filter((alb) =>
-        alb.toLowerCase().includes(typedAlbum.toLowerCase())
-      )
+    ? allAlbums.filter((alb) => alb.toLowerCase().includes(typedAlbum.toLowerCase()))
     : allAlbums;
-  const albumExists = allAlbums.some(
-    (alb) => alb.toLowerCase() === typedAlbum.toLowerCase()
-  );
+  const albumExists = allAlbums.some((alb) => alb.toLowerCase() === typedAlbum.toLowerCase());
 
   const handleQuickAddAlbum = async () => {
     if (!typedAlbum || albumExists || addingAlbum) return;
@@ -144,14 +161,21 @@ export default function UploadEditModal({
     }
   };
 
+  const handleRemoveItem = (idx: number) => {
+    const targetUrl = previewUrls[idx];
+    if (targetUrl?.startsWith('blob:')) {
+      URL.revokeObjectURL(targetUrl);
+    }
+    onRemoveSelectedFile(idx);
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
       <div
         className={`${palette.bgCard} rounded-2xl w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[90dvh] flex flex-col ${
           isEdit ? 'max-w-sm md:max-w-2xl' : 'max-w-sm'
         }`}
       >
-        {/* Header Modal */}
         <div
           className={`px-3.5 py-2.5 border-b ${palette.border} flex items-center justify-between gap-2 shrink-0`}
         >
@@ -167,7 +191,7 @@ export default function UploadEditModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleCloseModal}
             disabled={uploading}
             className="p-1 rounded-lg hover:opacity-80 shrink-0 cursor-pointer disabled:opacity-50"
           >
@@ -175,7 +199,6 @@ export default function UploadEditModal({
           </button>
         </div>
 
-        {/* Form */}
         <form
           onSubmit={onSubmit}
           className={`p-3 sm:p-3.5 flex-1 min-h-0 ${
@@ -184,7 +207,6 @@ export default function UploadEditModal({
               : 'space-y-2.5 overflow-y-auto'
           }`}
         >
-          {/* KIRI: Area Upload (Mode Tambah) / Preview Foto (Mode Edit) */}
           {!isEdit ? (
             <div className="space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -222,9 +244,7 @@ export default function UploadEditModal({
                 className={`w-full py-3.5 px-3 rounded-xl border border-dashed ${palette.border} ${palette.bgSoft} flex flex-col items-center justify-center gap-1 hover:opacity-90 transition cursor-pointer`}
               >
                 <ImagePlus className={`w-5 h-5 ${palette.text}`} />
-                <span className="text-xs font-medium">
-                  Klik untuk memilih foto
-                </span>
+                <span className="text-xs font-medium">Klik untuk memilih foto</span>
                 <span className={`text-[10px] ${palette.textSecondary}`}>
                   Bisa pilih foto sekaligus
                 </span>
@@ -237,11 +257,13 @@ export default function UploadEditModal({
                       key={`${file.name}-${idx}`}
                       className={`p-1.5 rounded-xl ${palette.bgSoft} border ${palette.border} flex items-center gap-2`}
                     >
-                      <img
-                        src={previewUrls[idx]}
-                        alt={file.name}
-                        className={`w-10 h-10 rounded-lg object-cover shrink-0 tone-${form.tone}`}
-                      />
+                      {previewUrls[idx] && (
+                        <img
+                          src={previewUrls[idx]}
+                          alt={file.name}
+                          className={`w-10 h-10 rounded-lg object-cover shrink-0 tone-${form.tone}`}
+                        />
+                      )}
                       <div className="flex-1 min-w-0 space-y-1">
                         <input
                           type="text"
@@ -261,7 +283,7 @@ export default function UploadEditModal({
                       </div>
                       <button
                         type="button"
-                        onClick={() => onRemoveSelectedFile(idx)}
+                        onClick={() => handleRemoveItem(idx)}
                         className="p-1 rounded-lg hover:bg-red-500/15 text-red-500 cursor-pointer shrink-0"
                         title="Hapus dari daftar"
                       >
@@ -286,10 +308,8 @@ export default function UploadEditModal({
             )
           )}
 
-          {/* KANAN: Input Padat & Rapi */}
           <div className="flex-1 min-w-0 flex flex-col justify-between gap-2.5">
             <div className="space-y-2">
-              {/* Baris 1: Tanggal & Tone Warna */}
               <div className="grid grid-cols-2 gap-2">
                 <div className="w-full">
                   <label className="block text-[11px] font-semibold mb-1">Tanggal</label>
@@ -333,7 +353,6 @@ export default function UploadEditModal({
                 </div>
               </div>
 
-              {/* Baris 2: Nama Album */}
               <div className="w-full relative" ref={albumBoxRef}>
                 <label className="block text-[11px] font-semibold mb-1">Nama Album</label>
                 <div className="relative w-full">
@@ -419,7 +438,6 @@ export default function UploadEditModal({
                 )}
               </div>
 
-              {/* Baris 3: Judul Momen & Nama File (sejajar saat Edit) */}
               <div className={isEdit ? 'grid grid-cols-1 sm:grid-cols-2 gap-2' : 'w-full'}>
                 <div className="w-full">
                   <label className="block text-[11px] font-semibold mb-1">Judul Momen</label>
@@ -446,7 +464,6 @@ export default function UploadEditModal({
                 )}
               </div>
 
-              {/* Baris 4: Lokasi */}
               <div className="w-full">
                 <div className="flex items-center justify-between mb-1">
                   <label className="text-[11px] font-semibold">Lokasi</label>
@@ -473,7 +490,6 @@ export default function UploadEditModal({
                 />
               </div>
 
-              {/* Baris 5: Cerita Momen */}
               <div className="w-full">
                 <label className="block text-[11px] font-semibold mb-1">Cerita Momen</label>
                 <textarea
@@ -486,12 +502,27 @@ export default function UploadEditModal({
               </div>
             </div>
 
-            {/* Tombol Aksi: Sejajar Kiri (Batal) & Kanan (Upload / Simpan) */}
+            {uploading && uploadProgress && (
+              <div
+                className={`px-3 py-1.5 rounded-xl ${palette.bgSoft} border ${palette.border} flex items-center gap-2 text-[11px] ${palette.textSecondary}`}
+              >
+                <Loader2 className={`w-3.5 h-3.5 animate-spin ${palette.text} shrink-0`} />
+                <span className="truncate">{uploadProgress}</span>
+              </div>
+            )}
+
             <div className={`pt-2.5 border-t ${palette.border} grid grid-cols-2 gap-2`}>
               <button
                 type="button"
-                onClick={onClose}
-                className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs font-semibold ${palette.bgSoft} border ${palette.border} ${palette.textPrimary} active:bg-red-600 active:text-white active:border-red-600 lg:hover:bg-red-500/15 lg:hover:text-red-400 lg:hover:border-red-500/30 transition cursor-pointer touch-manipulation`}
+                disabled={uploading}
+                onPointerDown={() => setPressedBtn('cancel')}
+                onPointerUp={() => setPressedBtn(null)}
+                onPointerLeave={() => setPressedBtn(null)}
+                onPointerCancel={() => setPressedBtn(null)}
+                onClick={handleCloseModal}
+                className={`${neutralBtnClass} justify-center py-2.5 active:bg-red-600 active:text-white active:border-red-600 lg:hover:bg-red-500/15 lg:hover:text-red-400 lg:hover:border-red-500/30 disabled:opacity-50 ${
+                  pressedBtn === 'cancel' ? 'ring-1 ring-red-400/50' : ''
+                }`}
               >
                 Batal
               </button>
@@ -503,8 +534,8 @@ export default function UploadEditModal({
                 onPointerUp={() => setPressedBtn(null)}
                 onPointerLeave={() => setPressedBtn(null)}
                 onPointerCancel={() => setPressedBtn(null)}
-                className={`flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer touch-manipulation disabled:opacity-50 ${
-                  pressedBtn === 'submit'
+                className={`px-4 py-2.5 rounded-xl text-xs font-semibold border transition cursor-pointer touch-manipulation disabled:opacity-50 ${
+                  pressedBtn === 'submit' || uploading
                     ? `${palette.bg} text-white border-transparent`
                     : `${palette.bgSoft} ${palette.textPrimary} ${palette.border}`
                 }`}

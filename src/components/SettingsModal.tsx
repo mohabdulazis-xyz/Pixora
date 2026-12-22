@@ -95,14 +95,19 @@ export default function SettingsModal({
       : profile.role === 'admin' || Boolean(profile.can_delete);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-      <div className={`${palette.bgCard} rounded-2xl sm:rounded-3xl max-w-xl w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}>
-        <div className={`px-4 sm:px-6 py-3.5 sm:py-4 border-b ${palette.border} flex items-center justify-between gap-3 shrink-0`}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-xl p-3 sm:p-4 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+      <div
+        className={`${palette.bgCard} rounded-2xl sm:rounded-3xl max-w-xl w-full border ${palette.border} overflow-hidden shadow-2xl animate-modal max-h-[86dvh] flex flex-col`}
+      >
+        <div
+          className={`px-4 sm:px-6 py-3.5 sm:py-4 border-b ${palette.border} flex items-center justify-between gap-3 shrink-0`}
+        >
           <div className="flex items-center gap-2">
             <Settings className={`w-5 h-5 ${palette.text}`} />
             <h3 className="font-editorial font-bold text-base sm:text-xl">Pengaturan Pixora</h3>
           </div>
           <button
+            type="button"
             onClick={() => {
               onClose();
               setEditingAlbumName(null);
@@ -125,6 +130,7 @@ export default function SettingsModal({
               return (
                 <button
                   key={tabKey}
+                  type="button"
                   onClick={() => setSettingsTab(tabKey)}
                   className={`flex items-center justify-center gap-1.5 py-2 rounded-xl text-[11px] sm:text-xs font-semibold transition cursor-pointer touch-manipulation [-webkit-tap-highlight-color:transparent] ${
                     active ? `${palette.bg} text-white shadow-sm` : `${palette.textSecondary} hover:opacity-85`
@@ -141,7 +147,9 @@ export default function SettingsModal({
         <div className="p-4 sm:p-6 space-y-5 overflow-y-auto">
           {settingsTab === 'appearance' && (
             <div>
-              <label className={`block text-xs font-semibold ${palette.textSecondary} uppercase tracking-wider mb-2.5`}>
+              <label
+                className={`block text-xs font-semibold ${palette.textSecondary} uppercase tracking-wider mb-2.5`}
+              >
                 Pilihan Tema ({PALETTE_KEYS.length} Palet)
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -161,11 +169,19 @@ export default function SettingsModal({
                     >
                       <div className="min-w-0">
                         <p className="text-xs font-bold truncate">{spec.label}</p>
-                        <p className={`text-[10px] truncate mt-0.5 ${active ? 'text-white/85' : palette.textSecondary}`}>
+                        <p
+                          className={`text-[10px] truncate mt-0.5 ${
+                            active ? 'text-white/85' : palette.textSecondary
+                          }`}
+                        >
                           {spec.subtitle}
                         </p>
                       </div>
-                      <span className={`w-4 h-4 rounded-full shrink-0 border border-white/30 ${active ? 'bg-white' : spec.dot}`} />
+                      <span
+                        className={`w-4 h-4 rounded-full shrink-0 border border-white/30 ${
+                          active ? 'bg-white' : spec.dot
+                        }`}
+                      />
                     </button>
                   );
                 })}
@@ -198,11 +214,21 @@ export default function SettingsModal({
                 />
               </div>
 
-              <div className={`flex items-center justify-end pt-2 border-t ${palette.border}`}>
+              <div className={`flex items-center justify-between gap-2 pt-2 border-t ${palette.border}`}>
+                <button
+                  type="button"
+                  onClick={onLogout}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-semibold border border-red-500/30 bg-red-500/10 text-red-400 hover:bg-red-500/20 transition cursor-pointer"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Keluar</span>
+                </button>
                 <button
                   type="submit"
                   disabled={savingProfile}
-                  className={`${neutralBtnClass} px-5 py-2 disabled:opacity-50 ${savingProfile ? `${palette.bg} text-white border-transparent` : ''}`}
+                  className={`${neutralBtnClass} px-5 py-2 disabled:opacity-50 ${
+                    savingProfile ? `${palette.bg} text-white border-transparent` : ''
+                  }`}
                 >
                   {savingProfile ? 'Menyimpan...' : 'Simpan Nama'}
                 </button>
@@ -236,7 +262,9 @@ export default function SettingsModal({
 
               <div className="max-h-60 overflow-y-auto space-y-2 pr-1">
                 {allAlbums.length === 0 ? (
-                  <p className={`text-center text-xs ${palette.textSecondary} py-6`}>Belum ada album.</p>
+                  <p className={`text-center text-xs ${palette.textSecondary} py-6`}>
+                    Belum ada album.
+                  </p>
                 ) : (
                   allAlbums.map((alb) => {
                     const count = albumPhotoCounts[alb] || 0;
@@ -281,8 +309,12 @@ export default function SettingsModal({
                         ) : (
                           <>
                             <div className="min-w-0">
-                              <p className={`text-xs font-semibold ${palette.textPrimary} truncate`}>{alb}</p>
-                              <p className={`text-[10px] font-mono ${palette.textSecondary}`}>{count} foto</p>
+                              <p className={`text-xs font-semibold ${palette.textPrimary} truncate`}>
+                                {alb}
+                              </p>
+                              <p className={`text-[10px] font-mono ${palette.textSecondary}`}>
+                                {count} foto
+                              </p>
                             </div>
                             <div className="flex items-center gap-1 shrink-0">
                               <button
@@ -331,6 +363,8 @@ export default function SettingsModal({
                   </span>
                 </div>
                 <p className={`text-[11px] ${palette.textSecondary} leading-relaxed`}>
+                  Sinkronisasi akan memeriksa foto baru atau perubahan folder di Google Drive agar
+                  tetap selaras dengan database Pixora.
                 </p>
               </div>
 

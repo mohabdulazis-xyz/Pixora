@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Photo } from '@/lib/supabase';
 import { THEME_PALETTES, ThemePaletteKey } from '@/lib/studio-types';
 import { CheckSquare, Square, Trash2 } from 'lucide-react';
@@ -58,6 +58,14 @@ export default function PhotoCard({
     touchStartPosRef.current = null;
   };
 
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current) {
+        clearTimeout(longPressTimerRef.current);
+      }
+    };
+  }, []);
+
   const handleTouchStart = (e: React.TouchEvent<HTMLElement>) => {
     if (e.touches.length !== 1) return;
     longPressTriggeredRef.current = false;
@@ -105,7 +113,7 @@ export default function PhotoCard({
       onTouchEnd={handleTouchEnd}
       onTouchCancel={clearLongPress}
       onContextMenu={(e) => {
-        if (window.innerWidth < 1024) {
+        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
           e.preventDefault();
         }
       }}
@@ -137,7 +145,7 @@ export default function PhotoCard({
           onSelect();
         }}
         title="Pilih Foto"
-        className={`absolute top-2.5 left-2.5 z-10 w-8 h-8 rounded-full bg-black/35 backdrop-blur-md flex items-center justify-center transition-opacity cursor-pointer ${
+        className={`absolute top-2.5 left-2.5 z-10 w-8 h-8 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center transition-opacity cursor-pointer ${
           isSelected
             ? 'opacity-100'
             : selectionMode
@@ -146,7 +154,7 @@ export default function PhotoCard({
         }`}
       >
         {isSelected ? (
-          <CheckSquare className={`w-4 h-4 ${palette.text} drop-shadow`} />
+          <CheckSquare className="w-4 h-4 text-white drop-shadow" />
         ) : (
           <Square className="w-4 h-4 text-white drop-shadow" />
         )}
@@ -156,7 +164,9 @@ export default function PhotoCard({
       {canDelete && (
         <div
           className={`absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5 transition-opacity ${
-            selectionMode ? 'opacity-0 pointer-events-none' : 'opacity-85 sm:opacity-0 sm:group-hover:opacity-100'
+            selectionMode
+              ? 'opacity-0 pointer-events-none'
+              : 'opacity-85 sm:opacity-0 sm:group-hover:opacity-100'
           }`}
         >
           <button
@@ -166,9 +176,9 @@ export default function PhotoCard({
               onDelete();
             }}
             title="Hapus Momen"
-            className="w-8 h-8 rounded-full bg-black/35 backdrop-blur-md flex items-center justify-center hover:bg-black/55 transition cursor-pointer"
+            className="w-8 h-8 rounded-full bg-black/45 backdrop-blur-md flex items-center justify-center hover:bg-red-600/80 transition cursor-pointer"
           >
-            <Trash2 className={`w-4 h-4 ${palette.text} drop-shadow`} />
+            <Trash2 className="w-4 h-4 text-white drop-shadow" />
           </button>
         </div>
       )}

@@ -53,17 +53,34 @@ export default function UploadPhotoModal({
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const previewUrlRef = useRef<string | null>(null);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    previewUrlRef.current = previewUrl;
+  }, [previewUrl]);
 
   useEffect(() => {
     if (isOpen) {
       setPhotoDate(defaultDate || todayStr);
-      const initialAlbum = defaultAlbumName || 'Umum';
+      const initialAlbum = defaultAlbumName || 'Trianah';
       setAlbumName(initialAlbum);
       setLastAlbumName(initialAlbum);
       setErrorMsg(null);
       setSuccessMsg(null);
     }
   }, [isOpen, defaultDate, defaultAlbumName, todayStr]);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrlRef.current?.startsWith('blob:')) {
+        URL.revokeObjectURL(previewUrlRef.current);
+      }
+      if (closeTimerRef.current) {
+        clearTimeout(closeTimerRef.current);
+      }
+    };
+  }, []);
 
   if (!isOpen) return null;
 
@@ -81,8 +98,12 @@ export default function UploadPhotoModal({
     if (!title) {
       setTitle(file.name.replace(/\.[^/.]+$/, ''));
     }
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setPreviewUrl(URL.createObjectURL(file));
+    if (previewUrlRef.current?.startsWith('blob:')) {
+      URL.revokeObjectURL(previewUrlRef.current);
+    }
+    const nextUrl = URL.createObjectURL(file);
+    previewUrlRef.current = nextUrl;
+    setPreviewUrl(nextUrl);
   };
 
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
@@ -91,8 +112,15 @@ export default function UploadPhotoModal({
   };
 
   const resetForm = () => {
+    if (closeTimerRef.current) {
+      clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
     setSelectedFile(null);
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    if (previewUrlRef.current?.startsWith('blob:')) {
+      URL.revokeObjectURL(previewUrlRef.current);
+    }
+    previewUrlRef.current = null;
     setPreviewUrl(null);
     setTitle('');
     setLocation('');
@@ -102,7 +130,6 @@ export default function UploadPhotoModal({
     setSuccessMsg(null);
   };
 
-  // Kosongkan kolom folder saat diklik agar semua rekomendasi album langsung muncul
   const handleAlbumFocus = () => {
     if (albumName.trim()) {
       setLastAlbumName(albumName.trim());
@@ -110,10 +137,9 @@ export default function UploadPhotoModal({
     setAlbumName('');
   };
 
-  // Kembalikan ke album sebelumnya jika pengguna batal memilih/mengetik
   const handleAlbumBlur = () => {
     if (!albumName.trim()) {
-      setAlbumName(lastAlbumName || defaultAlbumName || 'Umum');
+      setAlbumName(lastAlbumName || defaultAlbumName || 'Trianah');
     }
   };
 
@@ -124,7 +150,7 @@ export default function UploadPhotoModal({
       return;
     }
 
-    const finalAlbum = albumName.trim() || lastAlbumName || 'Umum';
+    const finalAlbum = albumName.trim() || lastAlbumName || 'Trianah';
     const finalDate = photoDate || todayStr;
 
     setIsUploading(true);
@@ -147,30 +173,31 @@ export default function UploadPhotoModal({
         body: formData,
       });
 
-      const data = await res.json();
+      const data = (await res.json()) as { ok?: boolean; error?: string };
 
       if (!res.ok || !data.ok) {
         throw new Error(data.error || 'Gagal mengunggah foto ke Google Drive & Supabase.');
       }
 
       setSuccessMsg(`Berhasil! Foto tersimpan ke album "${finalAlbum}" (${finalDate}).`);
-      if (onSuccess) onSuccess();
+      onSuccess?.();
 
-      setTimeout(() => {
+      closeTimerRef.current = setTimeout(() => {
         resetForm();
         onClose();
       }, 1000);
-    } catch (err: any) {
-      setErrorMsg(err?.message || 'Terjadi kesalahan saat mengunggah foto.');
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Terjadi kesalahan saat mengunggah foto.';
+      setErrorMsg(message);
     } finally {
       setIsUploading(false);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
       <div className="w-full max-w-lg rounded-2xl border border-zinc-800 bg-zinc-900 text-zinc-100 shadow-2xl overflow-hidden">
-        {/* Header */}
         <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4">
           <h2 className="text-base sm:text-lg font-semibold flex items-center gap-2">
             <ImageIcon className="w-5 h-5 text-indigo-400" />
@@ -182,7 +209,7 @@ export default function UploadPhotoModal({
               resetForm();
               onClose();
             }}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white transition"
+            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-white transition cursor-pointer"
             aria-label="Tutup"
           >
             <X className="w-5 h-5" />
@@ -203,7 +230,6 @@ export default function UploadPhotoModal({
             </div>
           )}
 
-          {/* Area Drag & Drop / Pilih Foto */}
           <div
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleDrop}
@@ -240,7 +266,6 @@ export default function UploadPhotoModal({
             )}
           </div>
 
-          {/* Folder Album & Tanggal Default */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-zinc-300">
@@ -279,11 +304,8 @@ export default function UploadPhotoModal({
             </div>
           </div>
 
-          {/* Judul Foto */}
           <div>
-            <label className="mb-1.5 block text-xs font-medium text-zinc-300">
-              Judul Momen
-            </label>
+            <label className="mb-1.5 block text-xs font-medium text-zinc-300">Judul Momen</label>
             <input
               type="text"
               value={title}
@@ -293,7 +315,6 @@ export default function UploadPhotoModal({
             />
           </div>
 
-          {/* Lokasi & Kamera */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-zinc-300">
@@ -321,7 +342,6 @@ export default function UploadPhotoModal({
             </div>
           </div>
 
-          {/* Catatan / Caption */}
           <div>
             <label className="mb-1.5 block text-xs font-medium text-zinc-300">
               Catatan / Caption
@@ -335,7 +355,6 @@ export default function UploadPhotoModal({
             />
           </div>
 
-          {/* Tombol Aksi */}
           <div className="flex items-center justify-end gap-3 pt-2">
             <button
               type="button"
@@ -344,14 +363,14 @@ export default function UploadPhotoModal({
                 onClose();
               }}
               disabled={isUploading}
-              className="rounded-xl border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-300 hover:bg-zinc-800 transition disabled:opacity-50"
+              className="rounded-xl border border-zinc-700 px-4 py-2.5 text-sm font-medium text-zinc-300 hover:bg-zinc-800 transition disabled:opacity-50 cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={isUploading || !selectedFile}
-              className="flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 transition disabled:opacity-50"
+              className="flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-indigo-500 transition disabled:opacity-50 cursor-pointer"
             >
               {isUploading ? (
                 <>

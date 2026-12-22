@@ -61,7 +61,7 @@ export interface AlbumDropdownProps {
   value: string;
   albums: string[];
   onChange: (val: string) => void;
-  onAddAlbum: (name: string) => void;
+  onAddAlbum: (name: string) => Promise<void> | void;
   placeholder?: string;
   direction?: 'down' | 'up';
   palette: ThemePaletteSpec;
@@ -80,6 +80,7 @@ export function AlbumDropdown({
 }: AlbumDropdownProps) {
   const [open, setOpen] = useState(false);
   const [inputText, setInputText] = useState(value || '');
+  const [submitting, setSubmitting] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -100,15 +101,20 @@ export function AlbumDropdown({
   const filtered = albums.filter((a) => a.toLowerCase().includes(trimmedInput.toLowerCase()));
   const exactExists = albums.some((a) => a.toLowerCase() === trimmedInput.toLowerCase());
 
-  const handleConfirmAdd = () => {
+  const handleConfirmAdd = async () => {
     const clean = trimmedInput;
-    if (!clean) return;
-    if (!exactExists) {
-      onAddAlbum(clean);
+    if (!clean || submitting) return;
+    setSubmitting(true);
+    try {
+      if (!exactExists) {
+        await onAddAlbum(clean);
+      }
+      onChange(clean);
+      setInputText(clean);
+      setOpen(false);
+    } finally {
+      setSubmitting(false);
     }
-    onChange(clean);
-    setInputText(clean);
-    setOpen(false);
   };
 
   return (
@@ -128,7 +134,7 @@ export function AlbumDropdown({
             onKeyDown={(e) => {
               if (e.key === 'Enter' && trimmedInput && !exactExists) {
                 e.preventDefault();
-                handleConfirmAdd();
+                void handleConfirmAdd();
               } else if (e.key === 'Escape') {
                 setOpen(false);
               }
@@ -145,19 +151,25 @@ export function AlbumDropdown({
             onClick={() => setOpen((prev) => !prev)}
             className="absolute right-2 top-1/2 -translate-y-1/2 p-0.5 cursor-pointer"
             aria-label="Buka daftar album"
+            aria-expanded={open}
           >
-            <ChevronDown className={`w-3.5 h-3.5 ${palette.text} transition-transform ${open ? 'rotate-180' : ''}`} />
+            <ChevronDown
+              className={`w-3.5 h-3.5 ${palette.text} transition-transform ${
+                open ? 'rotate-180' : ''
+              }`}
+            />
           </button>
         </div>
 
         {trimmedInput && !exactExists && (
           <button
             type="button"
-            onClick={handleConfirmAdd}
-            className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl ${palette.bg} text-white text-xs font-semibold shrink-0 shadow-xs cursor-pointer transition`}
+            disabled={submitting}
+            onClick={() => void handleConfirmAdd()}
+            className={`inline-flex items-center gap-1 px-2.5 py-2 rounded-xl ${palette.bg} text-white text-xs font-semibold shrink-0 shadow-xs cursor-pointer transition disabled:opacity-50`}
           >
             <Plus className="w-3.5 h-3.5 text-white" />
-            <span>Tambah</span>
+            <span>{submitting ? 'Menambah...' : 'Tambah'}</span>
           </button>
         )}
       </div>
@@ -192,8 +204,9 @@ export function AlbumDropdown({
             {trimmedInput && !exactExists && (
               <button
                 type="button"
-                onClick={handleConfirmAdd}
-                className={`w-full flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold ${palette.softBg} ${palette.textPrimary} transition cursor-pointer`}
+                disabled={submitting}
+                onClick={() => void handleConfirmAdd()}
+                className={`w-full flex items-center gap-1.5 px-2.5 py-2 rounded-xl text-xs font-semibold ${palette.softBg} ${palette.textPrimary} transition cursor-pointer disabled:opacity-50`}
               >
                 <Plus className={`w-3.5 h-3.5 shrink-0 ${palette.text}`} />
                 <span className="truncate">+ Tambah &ldquo;{trimmedInput}&rdquo;</span>
