@@ -85,7 +85,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
 
   const [showMobileCalendar, setShowMobileCalendar] = useState(false);
   const [showHeader, setShowHeader] = useState(true);
-  const lastScrollYRef = useRef(0);
   const galleryScrollRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
@@ -164,21 +163,10 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
   const [editingCommentId, setEditingCommentId] = useState<string | null>(null);
   const [editingCommentText, setEditingCommentText] = useState('');
 
-  // Sembunyikan top header saat scroll ke bawah di HP & tablet, tampilkan lagi saat scroll ke atas
+  // Top bar & filter header hanya muncul ketika halaman berada di paling atas
   useEffect(() => {
     const handleScroll = () => {
-      const currentY = window.scrollY;
-      const prevY = lastScrollYRef.current;
-
-      if (currentY <= 40) {
-        setShowHeader(true);
-      } else if (currentY > prevY + 8) {
-        setShowHeader(false);
-      } else if (currentY < prevY - 8) {
-        setShowHeader(true);
-      }
-
-      lastScrollYRef.current = currentY;
+      setShowHeader(window.scrollY <= 10);
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true });
@@ -1732,10 +1720,12 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           <div className={`absolute bottom-0 right-0 w-[300px] h-[300px] sm:w-[460px] sm:h-[460px] rounded-full ${palette.softBg} blur-[120px] opacity-60`} />
         </div>
 
-        {/* TOPBAR (otomatis sembunyi saat scroll ke bawah di HP & tablet, muncul lagi saat scroll ke atas) */}
+        {/* TOPBAR (hanya muncul ketika halaman berada di paling atas di HP & tablet) */}
         <header
-          className={`shrink-0 sticky top-0 z-30 ${palette.bgCard} border-b ${palette.border} pt-[max(0.25rem,env(safe-area-inset-top))] transition-transform duration-300 ease-out ${
-            showHeader ? 'translate-y-0' : '-translate-y-full lg:translate-y-0'
+          className={`shrink-0 sticky top-0 z-30 ${palette.bgCard} border-b ${palette.border} pt-[max(0.25rem,env(safe-area-inset-top))] transition-all duration-300 ease-out ${
+            showHeader
+              ? 'translate-y-0 opacity-100'
+              : '-translate-y-full opacity-0 pointer-events-none lg:translate-y-0 lg:opacity-100 lg:pointer-events-auto'
           }`}
         >
           <div className="w-full px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
@@ -1799,7 +1789,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
             </div>
           </div>
         </header>
-        
+
         <main className="relative z-10 flex-1 w-full px-2.5 sm:px-6 py-2.5 sm:py-4 lg:py-5 flex flex-col lg:flex-row gap-3 sm:gap-5 lg:gap-6 lg:overflow-hidden min-h-0">
           <CalendarSidebar
             palette={palette}
@@ -1832,7 +1822,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
           />
 
           <section className="flex-1 w-full min-w-0 flex flex-col lg:h-full lg:overflow-hidden gap-2.5 sm:gap-4 lg:gap-5">
-            {/* HEADER FILTER */}
+            {/* HEADER FILTER (ikut hilang saat scroll ke bawah di HP & tablet) */}
             <GalleryFilterHeader
               filterAlbumPills={filterAlbumPills}
               selectedAlbum={selectedAlbum}
@@ -1840,6 +1830,7 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
               viewMode={viewMode}
               onChangeViewMode={setViewMode}
               palette={palette}
+              hiddenOnMobile={!showHeader}
             >
               <div className={`flex items-center gap-1.5 sm:gap-2 lg:pt-2 lg:border-t ${palette.border}`}>
                 {/* Kolom Cari */}
@@ -2068,7 +2059,6 @@ export default function PixoraStudio({ profile, onOpenAdmin, onLogout }: PixoraS
                           </button>
                         </div>
 
-                        {/* Seragam: selalu pakai grid PhotoCard baik 1 foto maupun banyak foto */}
                         <div className="grid grid-cols-2 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-2.5 sm:gap-4">
                           {items.map((photo) => (
                             <PhotoCard

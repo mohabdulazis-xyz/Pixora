@@ -5,7 +5,7 @@ import { LayoutGrid, Calendar, Plus, Search, Settings } from 'lucide-react';
 import { THEME_PALETTES, ThemePaletteKey } from '@/lib/studio-types';
 
 type Palette = (typeof THEME_PALETTES)[ThemePaletteKey];
-type NavScrollState = 'normal' | 'shrunk' | 'hidden';
+type NavScrollState = 'normal' | 'shrunk';
 
 interface MobileBottomNavProps {
   visible: boolean;
@@ -35,9 +35,7 @@ export default function MobileBottomNav({
   const hasDraggedRef = useRef(false);
 
   const lastScrollYRef = useRef(0);
-  const downDistanceRef = useRef(0);
   const upDistanceRef = useRef(0);
-  const restoreTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const navStateRef = useRef<NavScrollState>('normal');
 
   const [dragging, setDragging] = useState(false);
@@ -52,7 +50,7 @@ export default function MobileBottomNav({
     }
   };
 
-  // Deteksi arah & jarak scroll di HP & tablet
+  // Deteksi arah scroll di HP & tablet: menyusut ke tengah saat scroll ke bawah, tidak hilang
   useEffect(() => {
     const getScrollTop = (target: EventTarget | null) => {
       if (target instanceof HTMLElement) {
@@ -68,57 +66,29 @@ export default function MobileBottomNav({
 
       if (Math.abs(delta) < 2) return;
 
-      if (restoreTimerRef.current) {
-        clearTimeout(restoreTimerRef.current);
-        restoreTimerRef.current = null;
-      }
-
       // Jika sudah paling atas, selalu normal
       if (currentY <= 12) {
-        downDistanceRef.current = 0;
         upDistanceRef.current = 0;
         updateNavState('normal');
         return;
       }
 
       if (delta > 0) {
-        // Sedang scroll ke bawah
+        // Scroll ke bawah sampai akhir halaman -> tetap menyusut ke tengah (tidak hilang)
         upDistanceRef.current = 0;
-        downDistanceRef.current += delta;
-
-        if (downDistanceRef.current > 90) {
-          // Lanjut scroll ke bawah -> menghilang
-          updateNavState('hidden');
-        } else if (downDistanceRef.current > 10) {
-          // Mulai scroll ke bawah -> menyusut ke tengah
-          updateNavState('shrunk');
-        }
+        updateNavState('shrunk');
       } else {
-        // Sedang scroll ke atas
-        downDistanceRef.current = 0;
+        // Scroll ke atas -> kembali normal
         upDistanceRef.current += Math.abs(delta);
-
-        if (navStateRef.current === 'hidden') {
-          // Muncul lagi dari tersembunyi dengan ukuran menyusut ke tengah
-          updateNavState('shrunk');
-        } else if (upDistanceRef.current > 24) {
-          // Lanjut scroll ke atas -> kembali normal
+        if (upDistanceRef.current > 24) {
           updateNavState('normal');
         }
-
-        // Saat berhenti scroll setelah muncul, otomatis kembali ke ukuran normal
-        restoreTimerRef.current = setTimeout(() => {
-          if (navStateRef.current === 'shrunk') {
-            updateNavState('normal');
-          }
-        }, 220);
       }
     };
 
     window.addEventListener('scroll', handleScroll, { passive: true, capture: true });
     return () => {
       window.removeEventListener('scroll', handleScroll, { capture: true });
-      if (restoreTimerRef.current) clearTimeout(restoreTimerRef.current);
     };
   }, []);
 
@@ -186,11 +156,9 @@ export default function MobileBottomNav({
 
   const effectiveState: NavScrollState = dragging ? 'normal' : navState;
   const stateClasses =
-    effectiveState === 'hidden'
-      ? 'scale-[0.65] opacity-0 translate-y-6 pointer-events-none'
-      : effectiveState === 'shrunk'
-        ? 'scale-[0.82] opacity-85 translate-y-0 pointer-events-auto'
-        : 'scale-100 opacity-100 translate-y-0 pointer-events-auto';
+    effectiveState === 'shrunk'
+      ? 'scale-[0.82] opacity-85 translate-y-0 pointer-events-auto'
+      : 'scale-100 opacity-100 translate-y-0 pointer-events-auto';
 
   return (
     <nav className="lg:hidden fixed bottom-4 left-3 right-3 z-30 pb-0 pointer-events-none">

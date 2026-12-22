@@ -17,7 +17,9 @@ interface GalleryFilterHeaderProps {
   viewMode: StudioViewMode;
   onChangeViewMode: (mode: StudioViewMode) => void;
   palette: ThemePaletteSpec;
-  /** Slot untuk baris pencarian, lokasi, urutan, + album */
+  /** Sembunyikan header filter saat scroll ke bawah di HP & tablet */
+  hiddenOnMobile?: boolean;
+  /** Slot untuk baris pencarian, filter album, urutan */
   children?: React.ReactNode;
 }
 
@@ -35,11 +37,16 @@ export default function GalleryFilterHeader({
   viewMode,
   onChangeViewMode,
   palette,
+  hiddenOnMobile = false,
   children,
 }: GalleryFilterHeaderProps) {
   return (
     <div
-      className={`shrink-0 ${palette.bgCard} rounded-2xl lg:rounded-3xl border ${palette.border} p-2 sm:p-2.5 lg:p-3.5 space-y-1.5 sm:space-y-2 lg:space-y-2.5 shadow-sm`}
+      className={`shrink-0 ${palette.bgCard} rounded-2xl lg:rounded-3xl border ${palette.border} p-2 sm:p-2.5 lg:p-3.5 space-y-1.5 sm:space-y-2 lg:space-y-2.5 shadow-sm transition-all duration-300 ease-out ${
+        hiddenOnMobile
+          ? 'opacity-0 -translate-y-4 pointer-events-none lg:opacity-100 lg:translate-y-0 lg:pointer-events-auto'
+          : 'opacity-100 translate-y-0'
+      }`}
     >
       {/* Baris 1: Desktop menampilkan Album Pills + Switcher */}
       <div className="hidden lg:flex items-center justify-between gap-3">
@@ -90,7 +97,7 @@ export default function GalleryFilterHeader({
       <div className="flex items-center gap-1.5 sm:gap-2">
         <div className="flex-1 min-w-0">{children}</div>
 
-        {/* Switcher Mode Tampilan khusus HP & Tablet (pembungkus per ikon bergaya glass, selaras dengan tombol Tambah Album) */}
+        {/* Switcher Mode Tampilan khusus HP & Tablet (pembungkus per ikon bergaya glass) */}
         <div className="lg:hidden flex items-center gap-1.5 shrink-0">
           {VIEW_MODE_OPTIONS.map(([mode, Icon, label]) => {
             const active = viewMode === mode;
